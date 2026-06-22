@@ -11,12 +11,12 @@ const Probe = () => {
     const mows = useMows();
     return (
         <div>
-            <span data-testid="configured">{String(mows.authConfigured)}</span>
-            <span data-testid="authed">{String(mows.auth?.isAuthenticated)}</span>
-            <button type="button" onClick={() => void mows.auth.signinRedirect()}>
+            <span data-testid={`configured`}>{String(mows.authConfigured)}</span>
+            <span data-testid={`authed`}>{String(mows.auth?.isAuthenticated)}</span>
+            <button type={`button`} onClick={() => void mows.auth.signinRedirect()}>
                 signin
             </button>
-            <button type="button" onClick={() => void mows.auth.signoutRedirect()}>
+            <button type={`button`} onClick={() => void mows.auth.signoutRedirect()}>
                 signout
             </button>
         </div>

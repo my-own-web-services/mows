@@ -1,6 +1,7 @@
 /** Agenda / list view: upcoming events grouped by day. The most "mobile
  *  first" of the views and the one that answers "just show me the events". */
 
+import { useMemo } from "react";
 import { addDays, getISOWeek } from "date-fns";
 import { CalendarRange } from "lucide-react";
 
@@ -34,12 +35,19 @@ const AgendaView = ({ date, events, locale, strings, onSelectItem }: AgendaViewP
     const start = startOfDay(date);
     const today = new Date();
 
-    const groups = Array.from({ length: AGENDA_DAYS }, (_, i) => addDays(start, i))
-        .map((day) => ({
-            day,
-            items: events.filter((e) => eventOnDay(e, day)).sort(byStartThenLength)
-        }))
-        .filter((g) => g.items.length > 0);
+    // Group events per agenda day once per data change instead of re-filtering
+    // the whole array for all 42 days on every render.
+    const groups = useMemo(
+        () =>
+            Array.from({ length: AGENDA_DAYS }, (_, i) => addDays(start, i))
+                .map((day) => ({
+                    day,
+                    items: events.filter((e) => eventOnDay(e, day)).sort(byStartThenLength)
+                }))
+                .filter((g) => g.items.length > 0),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [events, dayKey(start)]
+    );
 
     if (groups.length === 0) {
         return (

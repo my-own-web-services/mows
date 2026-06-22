@@ -912,35 +912,35 @@ export default class ConsoleManager extends PureComponent<
                             className={`ml-auto hidden shrink-0 items-center gap-0.5 group-hover/console-row:flex group-focus-within/console-row:flex`}
                         >
                             <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
+                                type={`button`}
+                                variant={`ghost`}
+                                size={`icon-xs`}
                                 aria-label={`${cmLabels.split} ${tab.name}`}
                                 title={`${cmLabels.split} ${tab.name}`}
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     this.splitTerminal(tab.id);
                                 }}
-                                className="size-4 rounded-sm opacity-80 hover:opacity-100"
+                                className={`size-4 rounded-sm opacity-80 hover:opacity-100`}
                             >
                                 <SplitSquareHorizontal
-                                    className="size-3"
+                                    className={`size-3`}
                                     aria-hidden
                                 />
                             </Button>
                             <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
+                                type={`button`}
+                                variant={`ghost`}
+                                size={`icon-xs`}
                                 aria-label={`${cmLabels.kill} ${tab.name}`}
                                 title={`${cmLabels.kill} ${tab.name}`}
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     this.closeTerminal(tab.id);
                                 }}
-                                className="size-4 rounded-sm opacity-80 hover:opacity-100"
+                                className={`size-4 rounded-sm opacity-80 hover:opacity-100`}
                             >
-                                <Trash2 className="size-3" aria-hidden />
+                                <Trash2 className={`size-3`} aria-hidden />
                             </Button>
                         </div>
                     </div>
@@ -1047,7 +1047,7 @@ export default class ConsoleManager extends PureComponent<
                     <div
                         className={`flex flex-1 items-center justify-center px-3 text-xs text-sidebar-foreground/50 select-none`}
                     >
-                        {`No terminals`}
+                        No terminals
                     </div>
                 ) : (
                     this.state.groups.map((group, groupIdx) => {
@@ -1090,7 +1090,7 @@ export default class ConsoleManager extends PureComponent<
                 <div
                     className={`flex h-full w-full items-center justify-center text-xs text-muted-foreground select-none`}
                 >
-                    {`No terminals open — press + to start one.`}
+                    No terminals open — press + to start one.
                 </div>
             );
         }

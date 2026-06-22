@@ -115,6 +115,19 @@ export const emojisInCategory = (id: EmojiCategoryId): ReadonlyArray<EmojiEntry>
     return indexByCategory.get(id) ?? [];
 };
 
+// Precompute the lower-cased "name + keywords" haystack once per entry at
+// module load. The previous implementation rebuilt this string for every one
+// of the ~1900 entries on every keystroke; the haystack never changes, so we
+// pay the concatenation + lower-casing a single time and the per-search work
+// drops to a substring scan over the cached strings. The query is lower-cased
+// before matching, so the haystack is too (entry names are already lower-case
+// in the CLDR source, so this never narrows the result set).
+const SEARCH_INDEX: ReadonlyArray<{ entry: EmojiEntry; haystack: string }> =
+    EMOJI_DATA.map((entry) => ({
+        entry,
+        haystack: `${entry.name} ${entry.keywords.join(` `)}`.toLowerCase()
+    }));
+
 /**
  * Case-insensitive prefix-and-contains search across name + keywords.
  * Splits the query on whitespace and AND-matches every token so multi-word
@@ -124,8 +137,9 @@ export const searchEmojis = (query: string): ReadonlyArray<EmojiEntry> => {
     const normalized = query.trim().toLowerCase();
     if (normalized.length === 0) return [];
     const tokens = normalized.split(/\s+/);
-    return EMOJI_DATA.filter((entry) => {
-        const haystack = `${entry.name} ${entry.keywords.join(` `)}`;
-        return tokens.every((tok) => haystack.includes(tok));
-    });
+    const matches: EmojiEntry[] = [];
+    for (const { entry, haystack } of SEARCH_INDEX) {
+        if (tokens.every((tok) => haystack.includes(tok))) matches.push(entry);
+    }
+    return matches;
 };

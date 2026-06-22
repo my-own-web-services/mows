@@ -49,7 +49,7 @@ export interface DataTableProps<T extends RowData> {
     readonly tableOptions?: Partial<TableOptions<T>>;
 }
 
-export function DataTable<T extends RowData>({
+export const DataTable = <T extends RowData>({
     columns,
     data,
     className,
@@ -59,7 +59,7 @@ export function DataTable<T extends RowData>({
     onRowContextMenu,
     hideHeader,
     tableOptions
-}: DataTableProps<T>) {
+}: DataTableProps<T>) => {
     const table = useReactTable<T>({
         data,
         columns,
@@ -129,4 +129,4 @@ export function DataTable<T extends RowData>({
             </table>
         </div>
     );
-}
+};

@@ -5,6 +5,7 @@ import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultCodeThemes } from "../../lib/codeThemes";
 import baseEn from "../../lib/languages/en-US/default";
+import baseDe from "../../lib/languages/de/default";
 import { defaultMapStyles, type MowsMapStyle } from "../../lib/mapStyles";
 import { ActionManager } from "../../lib/mowsContext/ActionManager";
 import { HotkeyManager } from "../../lib/mowsContext/HotkeyManager";
@@ -356,6 +357,19 @@ describe(`<Map>`, () => {
         expect(
             screen.getByRole(`button`, { name: /Compass/ })
         ).toBeInTheDocument();
+    });
+
+    it(`localises the control labels from the active translation (A11Y-4)`, async () => {
+        renderMap({}, buildContext({ t: baseDe }));
+        await waitForReady();
+        // German bundle drives the aria-labels — no hardcoded English leaks.
+        expect(
+            await screen.findByRole(`button`, { name: `Vergrößern` })
+        ).toBeInTheDocument();
+        expect(screen.getByRole(`button`, { name: `Verkleinern` })).toBeInTheDocument();
+        expect(screen.getByRole(`button`, { name: /Kompass/ })).toBeInTheDocument();
+        // The English labels must be absent.
+        expect(screen.queryByRole(`button`, { name: `Zoom in` })).toBeNull();
     });
 
     it(`hides the controls when showControls is false`, async () => {

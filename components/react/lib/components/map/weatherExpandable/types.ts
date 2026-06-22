@@ -88,6 +88,8 @@ export interface WeatherExpandableForecastDay {
 export interface WeatherExpandableStrings {
     /** `aria-label` for the outer card region. */
     readonly title: string;
+    /** Accessible label for the horizontally-scrollable forecast strip. */
+    readonly forecastLabel: string;
     /** Condition labels (kept short). */
     readonly conditionDry: string;
     readonly conditionFog: string;
@@ -135,6 +137,7 @@ export interface WeatherExpandableStrings {
  */
 export const DEFAULT_WEATHER_EXPANDABLE_STRINGS: WeatherExpandableStrings = {
     title: `Wetter`,
+    forecastLabel: `Vorhersage`,
     conditionDry: `Trocken`,
     conditionFog: `Nebel`,
     conditionRain: `Regen`,

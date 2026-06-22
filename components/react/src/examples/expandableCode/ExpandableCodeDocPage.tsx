@@ -115,12 +115,12 @@ const TEST_FILE = `lib/components/code/expandableCode/ExpandableCode.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.rendersChildren, testFile: TEST_FILE, testName: `renders the children verbatim`, testLine: 38 },
-    { statement: statements.noButtonWhenFits, testFile: TEST_FILE, testName: `hides the Expand button when content fits within collapsedHeight`, testLine: 50 },
-    { statement: statements.buttonWhenOverflow, testFile: TEST_FILE, testName: `shows the Expand button when content exceeds collapsedHeight`, testLine: 62 },
-    { statement: statements.togglesLabels, testFile: TEST_FILE, testName: `toggles between Expand and Collapse labels`, testLine: 76 },
-    { statement: statements.defaultExpanded, testFile: TEST_FILE, testName: `honours defaultExpanded`, testLine: 93 },
-    { statement: statements.labelOverrides, testFile: TEST_FILE, testName: `honours expandLabel / collapseLabel overrides`, testLine: 106 }
+    { statement: statements.rendersChildren, testFile: TEST_FILE, testName: `renders the children verbatim`, testLine: 34 },
+    { statement: statements.noButtonWhenFits, testFile: TEST_FILE, testName: `hides the Expand button when content fits within collapsedHeight`, testLine: 46 },
+    { statement: statements.buttonWhenOverflow, testFile: TEST_FILE, testName: `shows the Expand button when content exceeds collapsedHeight`, testLine: 58 },
+    { statement: statements.togglesLabels, testFile: TEST_FILE, testName: `toggles between Expand and Collapse labels`, testLine: 72 },
+    { statement: statements.defaultExpanded, testFile: TEST_FILE, testName: `honours defaultExpanded`, testLine: 89 },
+    { statement: statements.labelOverrides, testFile: TEST_FILE, testName: `honours expandLabel / collapseLabel overrides`, testLine: 102 }
 ];
 
 export const ExpandableCodeDocPage = () => {

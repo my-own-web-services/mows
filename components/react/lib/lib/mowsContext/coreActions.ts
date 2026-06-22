@@ -150,7 +150,9 @@ export const defineCoreActions = (
                             if (provider.props.auth?.isAuthenticated) {
                                 return {
                                     visibility: ActionVisibility.Disabled,
-                                    disabledReasonText: `Already logged in`
+                                    disabledReasonText:
+                                        provider.state.currentTranslation.actionTooltips
+                                            .alreadyLoggedIn
                                 };
                             }
                             return { visibility: ActionVisibility.Shown };
@@ -184,7 +186,9 @@ export const defineCoreActions = (
                             if (!provider.props.auth?.isAuthenticated) {
                                 return {
                                     visibility: ActionVisibility.Disabled,
-                                    disabledReasonText: `Not logged in`
+                                    disabledReasonText:
+                                        provider.state.currentTranslation.actionTooltips
+                                            .notLoggedIn
                                 };
                             }
                             return { visibility: ActionVisibility.Shown };
@@ -233,7 +237,8 @@ export const defineCoreActions = (
                                     : ActionVisibility.Disabled,
                             disabledReasonText:
                                 provider.actionManager.getUndoStack().length === 0
-                                    ? `Nothing to undo`
+                                    ? provider.state.currentTranslation.actionTooltips
+                                          .nothingToUndo
                                     : undefined
                         })
                     }
@@ -259,7 +264,8 @@ export const defineCoreActions = (
                                     : ActionVisibility.Disabled,
                             disabledReasonText:
                                 provider.actionManager.getRedoStack().length === 0
-                                    ? `Nothing to redo`
+                                    ? provider.state.currentTranslation.actionTooltips
+                                          .nothingToRedo
                                     : undefined
                         })
                     }

@@ -500,11 +500,11 @@ export default class KeyboardShortcutEditor extends PureComponent<
                                     </span>
                                 )}
                                 <Input
-                                    className="sr-only"
+                                    className={`sr-only`}
                                     onKeyDown={this.handleKeyDown}
                                     onKeyUp={this.handleKeyUp}
                                     autoFocus
-                                    aria-label="hotkey-input"
+                                    aria-label={`hotkey-input`}
                                 />
                             </div>
                             {this.state.error && (

@@ -21,7 +21,7 @@ const SAMPLES: ReadonlyArray<{
     {
         language: `yaml`,
         label: `yaml`,
-        code: `services:\n  api:\n    image: filez:latest\n    ports: [\"3000:3000\"]`
+        code: `services:\n  api:\n    image: filez:latest\n    ports: ["3000:3000"]`
     },
     {
         language: `javascript`,

@@ -3,14 +3,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionManager } from "./ActionManager";
 import { UndoStackManager } from "./UndoStackManager";
 import { CoreActionIds, defineCoreActions } from "./coreActions";
+import type { Translation } from "../languages";
+import enUsDefault from "../languages/en-US/default";
+import deDefault from "../languages/de/default";
 
 interface FakeProvider {
-    readonly props: {
-        readonly authConfigured: boolean;
-        readonly auth: undefined;
-        readonly themes: Array<{ id: string; name: string }>;
+    props: {
+        authConfigured: boolean;
+        auth: { isAuthenticated: boolean } | undefined;
+        themes: Array<{ id: string; name: string }>;
     };
-    state: { currentTheme: { id: string; name: string } };
+    state: {
+        currentTheme: { id: string; name: string };
+        currentTranslation: Translation;
+    };
     changeActiveModal: (modal?: string) => void;
     actionManager: ActionManager;
     setTheme: (theme: { id: string; name: string }) => Promise<void>;
@@ -44,7 +50,7 @@ const buildFakeProvider = (
             auth: undefined,
             themes
         },
-        state: { currentTheme: themes[0]! },
+        state: { currentTheme: themes[0]!, currentTranslation: enUsDefault },
         changeActiveModal: () => undefined,
         actionManager,
         setTheme: setThemeSpy
@@ -281,5 +287,49 @@ describe(`REPLACE_SETTINGS_BLOB core action`, () => {
         );
         expect(replaceSpy).not.toHaveBeenCalled();
         expect(provider.actionManager.getUndoStack()).toHaveLength(0);
+    });
+});
+
+describe(`built-in action tooltips are localised (A11Y-3)`, () => {
+    it(`UNDO/REDO disabled reasons come from the active translation`, () => {
+        const { provider } = buildFakeProvider();
+        const undo = provider.actionManager.getAction(CoreActionIds.UNDO)!;
+        const redo = provider.actionManager.getAction(CoreActionIds.REDO)!;
+        // Empty stacks → disabled with the localised reason (English bundle).
+        expect(undo.getState().disabledReasonText).toBe(
+            enUsDefault.actionTooltips.nothingToUndo
+        );
+        expect(redo.getState().disabledReasonText).toBe(
+            enUsDefault.actionTooltips.nothingToRedo
+        );
+        // Swapping the active translation must change the surfaced string —
+        // proving it is read live from the bundle, not hardcoded English.
+        provider.state.currentTranslation = deDefault;
+        expect(undo.getState().disabledReasonText).toBe(deDefault.actionTooltips.nothingToUndo);
+        expect(undo.getState().disabledReasonText).toBe(`Nichts zum Rückgängigmachen`);
+    });
+
+    it(`LOGIN/LOGOUT disabled reasons come from the active translation`, () => {
+        const { provider } = buildFakeProvider();
+        provider.props.authConfigured = true;
+        provider.props.auth = { isAuthenticated: true };
+        const login = provider.actionManager.getAction(CoreActionIds.LOGIN)!;
+        const logout = provider.actionManager.getAction(CoreActionIds.LOGOUT)!;
+
+        // Authenticated → login is disabled ("already logged in"), logout shown.
+        expect(login.getState().disabledReasonText).toBe(
+            enUsDefault.actionTooltips.alreadyLoggedIn
+        );
+        expect(logout.getState().visibility).toBe(`Shown`);
+
+        // Flip to signed-out → logout disabled ("not logged in").
+        provider.props.auth = { isAuthenticated: false };
+        expect(logout.getState().disabledReasonText).toBe(
+            enUsDefault.actionTooltips.notLoggedIn
+        );
+
+        // German bundle drives the string when active.
+        provider.state.currentTranslation = deDefault;
+        expect(logout.getState().disabledReasonText).toBe(`Nicht angemeldet`);
     });
 });

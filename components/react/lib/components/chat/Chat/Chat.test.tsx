@@ -386,4 +386,85 @@ describe(`Chat`, () => {
         );
         expect(screen.getByTestId(`chat-older-banner`)).toBeInTheDocument();
     });
+
+    // The react-window outer (scrollable) node carries inline `overflow` styling.
+    const getScrollOuter = (): HTMLElement => {
+        const outer = screen
+            .getByTestId(`chat`)
+            .querySelector<HTMLElement>(`div[style*="overflow"]`);
+        if (!outer) throw new Error(`scroll outer not found`);
+        return outer;
+    };
+    const stubScrollMetrics = (outer: HTMLElement, scrollHeight: number, clientHeight: number) => {
+        Object.defineProperty(outer, `scrollHeight`, { value: scrollHeight, configurable: true });
+        Object.defineProperty(outer, `clientHeight`, { value: clientHeight, configurable: true });
+    };
+
+    it(`raises the jump-to-latest pill when messages arrive while scrolled up, and clears it on click`, () => {
+        const msgs = Array.from({ length: 5 }, (_, i) => makeMessage({ id: `m${i}` }));
+        const { rerender } = render(
+            <Chat messages={msgs} users={USERS} currentUserId={`alice`} />
+        );
+        const outer = getScrollOuter();
+        // Simulate the user having scrolled far from the bottom → not sticky.
+        // scrollTop must differ from the initial 0 or react-window skips onScroll.
+        stubScrollMetrics(outer, 2000, 600);
+        outer.scrollTop = 100;
+        fireEvent.scroll(outer);
+        expect(screen.queryByTestId(`chat-jump-to-latest`)).toBeNull();
+
+        // Two new messages arrive while scrolled up.
+        rerender(
+            <Chat
+                messages={[...msgs, makeMessage({ id: `n1` }), makeMessage({ id: `n2` })]}
+                users={USERS}
+                currentUserId={`alice`}
+            />
+        );
+        const pill = screen.getByTestId(`chat-jump-to-latest`);
+        expect(pill).toHaveTextContent(`2`); // counted the missed messages
+
+        // Clicking the pill scrolls to bottom, restoring sticky + clearing count.
+        fireEvent.click(pill);
+        expect(screen.queryByTestId(`chat-jump-to-latest`)).toBeNull();
+    });
+
+    it(`single-flights loadOlder while a page is in flight (no duplicate loads on repeated near-top scrolls)`, async () => {
+        let resolveLoad: (() => void) | null = null;
+        const loadOlder = vi.fn(
+            () =>
+                new Promise<{ messages: ChatMessage[]; hasMore: boolean }>((resolve) => {
+                    resolveLoad = () => resolve({ messages: [], hasMore: true });
+                })
+        );
+        const msgs = Array.from({ length: 5 }, (_, i) => makeMessage({ id: `m${i}` }));
+        render(
+            <Chat
+                messages={msgs}
+                users={USERS}
+                currentUserId={`alice`}
+                loadOlder={loadOlder}
+                hasMore
+            />
+        );
+        // Mount fires onItemsRendered → one load (scrollTop 0). It never resolves.
+        await act(async () => {
+            await Promise.resolve();
+        });
+        const callsAfterMount = loadOlder.mock.calls.length;
+        expect(callsAfterMount).toBeGreaterThanOrEqual(1);
+
+        const outer = getScrollOuter();
+        stubScrollMetrics(outer, 2000, 600);
+        // Repeated near-top scrolls while the first load is in flight must NOT
+        // trigger more loads (single-flight latch).
+        outer.scrollTop = 10;
+        fireEvent.scroll(outer);
+        fireEvent.scroll(outer);
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(loadOlder.mock.calls.length).toBe(callsAfterMount);
+        resolveLoad?.();
+    });
 });

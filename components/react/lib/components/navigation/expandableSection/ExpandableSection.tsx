@@ -58,6 +58,13 @@ export interface ExpandableSectionProps {
     readonly style?: CSSProperties;
     /** `data-testid` forwarded to the outer wrapper. */
     readonly testId?: string;
+    /**
+     * When set, the OUTER wrapper becomes a labelled `region` landmark. Put the
+     * region label here rather than on your `header` — a `role="region"` placed
+     * inside the trigger `<button>` is invalid ARIA (a button's content is
+     * presentational) and screen readers prune it.
+     */
+    readonly regionLabel?: string;
 }
 
 /**
@@ -96,7 +103,8 @@ export const ExpandableSection = ({
     triggerClassName,
     contentClassName,
     style,
-    testId
+    testId,
+    regionLabel
 }: ExpandableSectionProps) => {
     const isControlled = open !== undefined;
     const [internalOpen, setInternalOpen] = useState(defaultOpen);
@@ -135,6 +143,8 @@ export const ExpandableSection = ({
             )}
             data-testid={testId}
             data-disabled={disabled || undefined}
+            role={regionLabel ? `region` : undefined}
+            aria-label={regionLabel}
             style={style}
         >
             <CollapsibleTrigger

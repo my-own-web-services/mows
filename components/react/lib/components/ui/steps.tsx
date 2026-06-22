@@ -337,7 +337,6 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
         ) : null;
 
         if (isHorizontal) {
-            const isMiddle = !isFirst && !isLast;
             const isSingle = isFirst && isLast;
             const isSided = endAlignment === `side` && !isSingle;
             const beforeConnectorPrimary =

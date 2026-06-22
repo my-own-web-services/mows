@@ -3,6 +3,7 @@
  *  so clicks fall through to it, while each chip re-enables pointer events) —
  *  that keeps every interactive surface a real library Button. */
 
+import { useMemo } from "react";
 import { startOfDay } from "date-fns";
 
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,20 @@ const MonthView = ({
     const headings = weekdayHeadings(locale, weekStartsOn);
     const today = new Date();
 
+    // Bucket events per day once instead of filtering the whole array in each of
+    // the ~42 cells on every render. Keyed on the stable month range.
+    const eventsByDay = useMemo(() => {
+        const map = new Map<string, ScheduleItem[]>();
+        for (const day of weeks.flat()) {
+            map.set(
+                dayKey(day),
+                events.filter((e) => eventOnDay(e, day)).sort(byStartThenLength)
+            );
+        }
+        return map;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [events, date.getFullYear(), date.getMonth(), weekStartsOn]);
+
     const slotFor = (day: Date): SlotInfo => {
         const start = startOfDay(day);
         return { start, end: new Date(start.getTime() + 86_400_000), allDay: true, view: `month` };
@@ -74,9 +89,7 @@ const MonthView = ({
                 {weeks.flat().map((day) => {
                     const inMonth = isSameMonth(day, date);
                     const isToday = isSameDay(day, today);
-                    const dayEvents = events
-                        .filter((e) => eventOnDay(e, day))
-                        .sort(byStartThenLength);
+                    const dayEvents = eventsByDay.get(dayKey(day)) ?? [];
                     const shown = dayEvents.slice(0, maxPerCell);
                     const overflow = dayEvents.length - shown.length;
 

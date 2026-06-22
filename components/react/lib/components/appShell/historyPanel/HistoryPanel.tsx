@@ -136,6 +136,21 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
         void performAll();
     };
 
+    /**
+     * The label shown for an entry — translated via `formatActionLabel` when the
+     * action's handler is still registered, otherwise the unknown-action fallback
+     * with the raw id. Used for BOTH the rendered row and the search haystack so
+     * the user can search the same text they see (a known action's translated
+     * label, not its raw `actionId`).
+     */
+    private resolveLabel = (entry: AuditEntry): string => {
+        const t = this.context!.t;
+        const isKnown = !!this.getManager()?.getAction(entry.actionId)?.getCurrentHandler();
+        return isKnown
+            ? formatActionLabel({ labelKey: entry.actionId }, t)
+            : `${t.historyPanel.unknownAction}: ${entry.actionId}`;
+    };
+
     render = () => {
         if (!this.context) return null;
         const { t } = this.context;
@@ -149,11 +164,11 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
 
         const entries = this.entriesAfterCategoryFilter.filter((entry) => {
             if (!search) return true;
-            const handler = manager.getAction(entry.actionId)?.getCurrentHandler();
-            const label = handler
-                ? `${entry.actionId} ${entry.category}`
-                : `${t.historyPanel.unknownAction} ${entry.actionId}`;
-            return label.toLowerCase().includes(search);
+            // Search the same resolved label the user sees (plus the category),
+            // not the raw actionId — otherwise searching the visible text of a
+            // translated action never matches.
+            const haystack = `${this.resolveLabel(entry)} ${entry.category}`;
+            return haystack.toLowerCase().includes(search);
         });
 
         return (
@@ -223,12 +238,7 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
                                 const isKnown = !!handler;
                                 const stillUndoable =
                                     entry.undoable && undoableIds.has(entry.id) && !fromOtherTab;
-                                const label = isKnown
-                                    ? formatActionLabel(
-                                          { labelKey: entry.actionId },
-                                          this.context!.t
-                                      )
-                                    : `${this.context!.t.historyPanel.unknownAction}: ${entry.actionId}`;
+                                const label = this.resolveLabel(entry);
                                 return (
                                     <li
                                         key={entry.id}

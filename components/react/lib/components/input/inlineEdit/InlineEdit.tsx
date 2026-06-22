@@ -250,9 +250,9 @@ const InlineEdit = ({
                 >
                     <span className={cn(`relative`, SLOT_SIZE)}>
                         <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
+                            type={`button`}
+                            variant={`ghost`}
+                            size={`icon-xs`}
                             aria-label={editAriaLabel}
                             tabIndex={showPencil ? 0 : -1}
                             aria-hidden={!showPencil}
@@ -273,12 +273,12 @@ const InlineEdit = ({
                                     : `opacity-0 pointer-events-none`
                             )}
                         >
-                            <Pencil className="size-3" aria-hidden />
+                            <Pencil className={`size-3`} aria-hidden />
                         </Button>
                         <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
+                            type={`button`}
+                            variant={`ghost`}
+                            size={`icon-xs`}
                             aria-label={saveAriaLabel}
                             tabIndex={showCheck ? 0 : -1}
                             aria-hidden={!showCheck}
@@ -292,14 +292,14 @@ const InlineEdit = ({
                                 showCheck ? `opacity-100` : `opacity-0 pointer-events-none`
                             )}
                         >
-                            <Check className="size-3.5" aria-hidden />
+                            <Check className={`size-3.5`} aria-hidden />
                         </Button>
                     </span>
                     <span className={cn(`relative`, SLOT_SIZE)}>
                         <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
+                            type={`button`}
+                            variant={`ghost`}
+                            size={`icon-xs`}
                             aria-label={cancelAriaLabel}
                             tabIndex={showCancel ? 0 : -1}
                             aria-hidden={!showCancel}
@@ -313,7 +313,7 @@ const InlineEdit = ({
                                 showCancel ? `opacity-100` : `opacity-0 pointer-events-none`
                             )}
                         >
-                            <X className="size-3.5" aria-hidden />
+                            <X className={`size-3.5`} aria-hidden />
                         </Button>
                     </span>
                 </span>

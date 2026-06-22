@@ -22,12 +22,12 @@ import deDefault from "./de/default";
 const enUs: BaseTranslation = enUsDefault;
 const de: BaseTranslation = deDefault;
 
-describe("locale files satisfy BaseTranslation", () => {
-    it("en-US/default exports a non-empty translation tree", () => {
+describe(`locale files satisfy BaseTranslation`, () => {
+    it(`en-US/default exports a non-empty translation tree`, () => {
         expect(Object.keys(enUs).length).toBeGreaterThan(0);
     });
 
-    it("de/default exports a non-empty translation tree", () => {
+    it(`de/default exports a non-empty translation tree`, () => {
         expect(Object.keys(de).length).toBeGreaterThan(0);
     });
 });

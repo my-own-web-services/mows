@@ -20,7 +20,7 @@ interface ImperativeModalSlotProps {
     readonly request: ImperativeRequest;
 }
 
-type AlertSeverity = NonNullable<Extract<ImperativeRequest, { kind: "alert" }>["severity"]>;
+type AlertSeverity = NonNullable<Extract<ImperativeRequest, { kind: `alert` }>[`severity`]>;
 
 const severityIcon = (severity: AlertSeverity) => {
     switch (severity) {

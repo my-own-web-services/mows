@@ -183,4 +183,87 @@ describe(`Chat — composer opt-ins`, () => {
         );
         expect(screen.getByTestId(`chat-composer-record`)).toBeInTheDocument();
     });
+
+    it(`shows the emoji button only when enableEmojiPicker is set`, () => {
+        const { rerender } = render(
+            <Chat messages={[]} users={USERS} currentUserId={`alice`} onSend={() => {}} />
+        );
+        expect(screen.queryByTestId(`chat-composer-emoji`)).toBeNull();
+        rerender(
+            <Chat
+                messages={[]}
+                users={USERS}
+                currentUserId={`alice`}
+                onSend={() => {}}
+                enableEmojiPicker
+            />
+        );
+        expect(screen.getByTestId(`chat-composer-emoji`)).toBeInTheDocument();
+    });
+
+    it(`inserts the picked emoji at the caret`, () => {
+        render(
+            <Chat
+                messages={[]}
+                users={USERS}
+                currentUserId={`alice`}
+                onSend={() => {}}
+                enableEmojiPicker
+            />
+        );
+        const textarea = screen.getByRole(`textbox`) as HTMLTextAreaElement;
+        fireEvent.change(textarea, { target: { value: `ab` } });
+        fireEvent.click(screen.getByTestId(`chat-composer-emoji`));
+        // Caret between 'a' and 'b'.
+        textarea.setSelectionRange(1, 1);
+        const cell = document.querySelector<HTMLButtonElement>(`[data-testid="emoji-cell"]`);
+        expect(cell).not.toBeNull();
+        const emoji = cell!.textContent ?? ``;
+        expect(emoji.length).toBeGreaterThan(0);
+        fireEvent.click(cell!);
+        expect(textarea.value).toBe(`a${emoji}b`);
+    });
+
+    it(`does not insert an emoji past maxBodyLength`, () => {
+        render(
+            <Chat
+                messages={[]}
+                users={USERS}
+                currentUserId={`alice`}
+                onSend={() => {}}
+                enableEmojiPicker
+                maxBodyLength={2}
+            />
+        );
+        const textarea = screen.getByRole(`textbox`) as HTMLTextAreaElement;
+        fireEvent.change(textarea, { target: { value: `xy` } }); // already at the limit
+        fireEvent.click(screen.getByTestId(`chat-composer-emoji`));
+        textarea.setSelectionRange(2, 2);
+        const cell = document.querySelector<HTMLButtonElement>(`[data-testid="emoji-cell"]`);
+        fireEvent.click(cell!);
+        expect(textarea.value).toBe(`xy`); // guard prevented the insert
+    });
+
+    it(`announces attachment errors with role="alert" and exposes a recording status region`, () => {
+        render(
+            <Chat
+                messages={[]}
+                users={USERS}
+                currentUserId={`alice`}
+                onSend={() => {}}
+                enableAttachments
+                enableVoice
+                maxAttachmentBytes={4}
+            />
+        );
+        // The recording status live region is always present for assistive tech.
+        expect(screen.getByRole(`status`)).toBeInTheDocument();
+        // No error alert until something fails.
+        expect(screen.queryByRole(`alert`)).toBeNull();
+        // Attaching an over-budget file surfaces an announced error.
+        const fileInput = screen.getByTestId(`chat-composer-file-input`);
+        const big = new File([new Uint8Array(100)], `big.png`, { type: `image/png` });
+        fireEvent.change(fileInput, { target: { files: [big] } });
+        expect(screen.getByRole(`alert`)).toBeInTheDocument();
+    });
 });

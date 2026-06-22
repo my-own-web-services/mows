@@ -195,6 +195,7 @@ export interface ChatStrings {
     readonly recordVoice: string;
     readonly stopRecording: string;
     readonly recording: string;
+    readonly recordingStopped: string;
     readonly removeAttachment: string;
     readonly attachmentTooLarge: string;
     readonly microphoneUnavailable: string;
@@ -236,6 +237,7 @@ export const DEFAULT_CHAT_STRINGS: ChatStrings = {
     recordVoice: `Record voice message`,
     stopRecording: `Stop recording`,
     recording: `Recording…`,
+    recordingStopped: `Recording stopped`,
     removeAttachment: `Remove attachment`,
     attachmentTooLarge: `File is too large.`,
     microphoneUnavailable: `Microphone unavailable.`,

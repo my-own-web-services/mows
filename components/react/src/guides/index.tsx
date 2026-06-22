@@ -11,6 +11,9 @@ import { registerGuideLinks } from "../componentLinkRegistry";
 // every `LucideIcon` already satisfies this `ComponentType` shape.
 export type GuideIconComponent = ComponentType<{
     readonly className?: string;
+    // A hyphenated property key can only be a string literal; the
+    // `quotes: backtick` rule has no valid backtick fix for it.
+    // eslint-disable-next-line quotes
     readonly "aria-hidden"?: boolean;
 }>;
 

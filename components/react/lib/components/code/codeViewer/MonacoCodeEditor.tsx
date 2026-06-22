@@ -31,12 +31,12 @@ void ensureShikiMonacoReady(monaco);
 // upgrade that reshapes the contract fails to compile rather than
 // silently mis-wiring workers.
 declare global {
-    // eslint-disable-next-line no-var
+     
     var MonacoEnvironment: monaco.Environment | undefined;
 }
 if (!globalThis.MonacoEnvironment) {
     globalThis.MonacoEnvironment = {
-        getWorker(_moduleId: string, label: string) {
+        getWorker: (_moduleId: string, label: string) => {
             if (label === `json`) return new jsonWorker();
             return new editorWorker();
         }

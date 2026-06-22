@@ -1,6 +1,5 @@
 import DefaultExample from "./Default";
 import HistoryPanel from "../../../lib/components/appShell/historyPanel/HistoryPanel";
-import { useMows } from "../../../lib/lib/mowsContext/MowsContext";
 import type { ExampleModule } from "../harness/types";
 import { useEffect } from "react";
 
@@ -11,7 +10,6 @@ import { useEffect } from "react";
  * sample actions; this one just renders the panel on top of them.
  */
 const Example = () => {
-    const mows = useMows();
     // Reuse the same dispatch logic by mounting the Default example
     // hidden, then rendering our own panel — that way both modes show
     // the same data.

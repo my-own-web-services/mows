@@ -59,12 +59,25 @@ const mergeStrings = (
     };
 };
 
-const readJson = <T,>(key: string, fallback: T): T => {
+/**
+ * Read + parse a JSON value from localStorage. `validate` is a runtime type
+ * guard: a stored value that parses but fails the guard (e.g. a `recents` key
+ * that holds an object instead of a string array because another tab / an
+ * older build wrote a different shape) is discarded in favour of `fallback`
+ * rather than handed back as a lie. Without it a corrupt `recents` blob would
+ * survive the `as T` cast and crash the first `.map` over it.
+ */
+const readJson = <T,>(
+    key: string,
+    fallback: T,
+    validate?: (value: unknown) => value is T
+): T => {
     if (typeof window === `undefined`) return fallback;
     try {
         const raw = window.localStorage.getItem(key);
         if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
+        const parsed: unknown = JSON.parse(raw);
+        if (validate && !validate(parsed)) return fallback;
         return parsed as T;
     } catch {
         // Corrupted or unavailable storage — treat as empty rather than
@@ -72,6 +85,11 @@ const readJson = <T,>(key: string, fallback: T): T => {
         return fallback;
     }
 };
+
+const isStringArray = (value: unknown): value is ReadonlyArray<string> =>
+    Array.isArray(value) && value.every((item) => typeof item === `string`);
+
+const isNumber = (value: unknown): value is number => typeof value === `number`;
 
 const writeJson = (key: string, value: unknown): void => {
     if (typeof window === `undefined`) return;
@@ -115,12 +133,12 @@ const EmojiPicker = forwardRef<EmojiPickerHandle, EmojiPickerProps>((props, ref)
     const skinKey = storagePrefix ? `${storagePrefix}-skin` : null;
 
     const [recents, setRecents] = useState<ReadonlyArray<string>>(() =>
-        recentKey ? readJson<ReadonlyArray<string>>(recentKey, []) : []
+        recentKey ? readJson<ReadonlyArray<string>>(recentKey, [], isStringArray) : []
     );
     const [internalSkinTone, setInternalSkinTone] = useState<SkinToneIndex>(() => {
         if (controlledSkinTone !== undefined) return controlledSkinTone;
         if (!skinKey) return 0;
-        const raw = readJson<number>(skinKey, 0);
+        const raw = readJson<number>(skinKey, 0, isNumber);
         if (raw >= 0 && raw <= 5) return raw as SkinToneIndex;
         return 0;
     });

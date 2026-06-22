@@ -57,6 +57,7 @@
         "lint:fix": "eslint src lib --fix",
         "typecheck": "tsc -p tsconfig.lib.json --noEmit",
         "prepublishOnly": "pnpm run test && pnpm run build",
+        "pretest": "pnpm run lint",
         "test": "vitest run --passWithNoTests",
         "test:watch": "vitest",
         "test:e2e": "playwright test",

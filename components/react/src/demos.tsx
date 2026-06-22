@@ -19,8 +19,6 @@ import SettingsPanelDocPage from "./examples/settingsPanel/SettingsPanelDocPage"
 import TerminalDocPage from "./examples/terminal/TerminalDocPage";
 import LogViewDocPage from "./examples/logView/LogViewDocPage";
 import MachineMonitorDocPage from "./examples/machineMonitor/MachineMonitorDocPage";
-import SidebarDocPage from "./examples/sidebar/SidebarDocPage";
-import TabsDocPage from "./examples/tabs/TabsDocPage";
 import CompassDocPage from "./examples/compass/CompassDocPage";
 import AvatarDocPage from "./examples/avatar/AvatarDocPage";
 import IconBadgeDocPage from "./examples/iconBadge/IconBadgeDocPage";

@@ -13,6 +13,9 @@ describe(`serializeState`, () => {
     });
 
     it(`replaces functions with a labelled placeholder`, () => {
+        // named function expression is intentional: the serializer reads value.name,
+        // so this asserts the "[Function handler]" label below — an arrow loses the name.
+        // eslint-disable-next-line prefer-arrow/prefer-arrow-functions
         const out = serializeState({ onClick: function handler() {} });
         expect(out).toContain(`"[Function handler]"`);
     });

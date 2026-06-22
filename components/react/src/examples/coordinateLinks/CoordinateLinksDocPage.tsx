@@ -140,7 +140,7 @@ const buildBehaviourEntries = (
         statement: statements.validatesCoordinate,
         testFile: TEST_FILE,
         testName: `throws synchronously for an out-of-range latitude`,
-        testLine: 126
+        testLine: 144
     }
 ];
 

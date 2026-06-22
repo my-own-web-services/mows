@@ -6,8 +6,7 @@ import {
     Action,
     ActionManager,
     ActionVisibility,
-    type ActionHandler,
-    type UndoableAction
+    type ActionHandler
 } from "../../../lib/mowsContext/ActionManager";
 import { HotkeyManager } from "../../../lib/mowsContext/HotkeyManager";
 import { UndoStackManager } from "../../../lib/mowsContext/UndoStackManager";
@@ -171,6 +170,35 @@ describe(`HistoryPanel`, () => {
         const items = screen.getAllByRole(`listitem`);
         expect(items).toHaveLength(1);
         expect(items[0]!).toHaveTextContent(`actions.move`);
+    });
+
+    it(`searches the resolved (translated) label, not the raw actionId`, async () => {
+        const user = userEvent.setup();
+        const rig = buildRig((manager) => {
+            manager.defineAction(makeUndoable(`test.translated`));
+            manager.dispatchAction(`test.translated`);
+        });
+        // Give the action a translated label so the visible text differs from
+        // the raw actionId. Clone `t` (never mutate the shared baseEn).
+        rig.context.t = {
+            ...rig.context.t,
+            actions: { ...rig.context.t.actions, [`test.translated`]: `Verschoben Label` }
+        };
+        renderPanel(rig);
+        const searchBox = screen.getByLabelText(baseEn.historyPanel.searchPlaceholder);
+
+        // Searching the visible (translated) text finds the row.
+        await user.type(searchBox, `Verschoben`);
+        const matched = screen.getAllByRole(`listitem`);
+        expect(matched).toHaveLength(1);
+        expect(matched[0]!).toHaveTextContent(`Verschoben Label`);
+
+        // Searching the raw actionId (never shown to the user) must NOT match —
+        // proving search runs against the resolved label, not the id.
+        await user.clear(searchBox);
+        await user.type(searchBox, `test.translated`);
+        expect(screen.queryByRole(`listitem`)).toBeNull();
+        expect(screen.getByText(baseEn.historyPanel.emptyState)).toBeInTheDocument();
     });
 
     it(`shows the "undo to here" affordance only for undoable entries in this tab`, () => {

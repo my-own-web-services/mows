@@ -3,6 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { log } from "@/lib/logging";
 import { type MowsMapStyle } from "@/lib/mapStyles";
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
+import baseEnglishTranslation from "@/lib/languages/en-US/default";
 import { cn } from "@/lib/utils";
 import { Info, LocateFixed, LocateOff, Minus, Plus, X } from "lucide-react";
 import type * as MapLibre from "maplibre-gl";
@@ -199,9 +200,12 @@ export default class Map extends PureComponent<MapProps, MapState> {
         const container = this.containerRef.current;
         const style = this.activeStyle();
         if (!container || !style) {
+            const mapStrings = this.context?.t.map ?? baseEnglishTranslation.map;
             this.setState({
                 status: `error`,
-                errorMessage: !container ? `Map container missing` : `No map style available`
+                errorMessage: !container
+                    ? mapStrings.containerMissing
+                    : mapStrings.noStyleAvailable
             });
             return;
         }
@@ -484,7 +488,10 @@ export default class Map extends PureComponent<MapProps, MapState> {
         // rest of the UI uses (instead of MapLibre's default blue dot).
         const el = document.createElement(`div`);
         el.className = `h-3 w-3 rounded-full bg-primary border-2 border-background shadow-md`;
-        el.setAttribute(`aria-label`, `Your location`);
+        el.setAttribute(
+            `aria-label`,
+            this.context?.t.map.yourLocation ?? baseEnglishTranslation.map.yourLocation
+        );
         this.userMarker = new this.mapboxNs.Marker({ element: el })
             .setLngLat(lngLat)
             .addTo(this.map);
@@ -508,6 +515,10 @@ export default class Map extends PureComponent<MapProps, MapState> {
             buildings3D
         } = this.state;
         const activeStyle = this.activeStyle();
+        // Control labels come from the active translation; fall back to the
+        // bundled English strings when `<Map>` is rendered standalone (no
+        // `<MowsProvider>` above it).
+        const t = this.context?.t.map ?? baseEnglishTranslation.map;
 
         return (
             <div
@@ -536,8 +547,8 @@ export default class Map extends PureComponent<MapProps, MapState> {
                             variant={`secondary`}
                             size={`icon`}
                             onClick={this.handleZoomIn}
-                            title={`Zoom in`}
-                            aria-label={`Zoom in`}
+                            title={t.zoomIn}
+                            aria-label={t.zoomIn}
                             className={`h-8 w-8 shadow-md hover:bg-accent hover:text-accent-foreground`}
                         >
                             <Plus className={`h-4 w-4`} />
@@ -546,8 +557,8 @@ export default class Map extends PureComponent<MapProps, MapState> {
                             variant={`secondary`}
                             size={`icon`}
                             onClick={this.handleZoomOut}
-                            title={`Zoom out`}
-                            aria-label={`Zoom out`}
+                            title={t.zoomOut}
+                            aria-label={t.zoomOut}
                             className={`h-8 w-8 shadow-md hover:bg-accent hover:text-accent-foreground`}
                         >
                             <Minus className={`h-4 w-4`} />
@@ -556,8 +567,8 @@ export default class Map extends PureComponent<MapProps, MapState> {
                             variant={`secondary`}
                             size={`icon`}
                             onClick={this.handleCompassReset}
-                            title={`Reset bearing to north`}
-                            aria-label={`Compass — reset bearing to north`}
+                            title={t.resetBearing}
+                            aria-label={t.resetBearingAria}
                             className={`h-8 w-8 shadow-md hover:bg-accent hover:text-accent-foreground`}
                         >
                             <CompassRose bearing={bearing} pitch={pitch} />
@@ -573,14 +584,10 @@ export default class Map extends PureComponent<MapProps, MapState> {
                                 // the click switches TO: showing buildings
                                 // offers "2D" (flatten), hiding them "3D".
                                 title={
-                                    buildings3D
-                                        ? `Hide 3D buildings`
-                                        : `Show 3D buildings`
+                                    buildings3D ? t.hide3DBuildings : t.show3DBuildings
                                 }
                                 aria-label={
-                                    buildings3D
-                                        ? `Hide 3D buildings`
-                                        : `Show 3D buildings`
+                                    buildings3D ? t.hide3DBuildings : t.show3DBuildings
                                 }
                                 className={`h-8 w-8 shadow-md hover:bg-accent hover:text-accent-foreground`}
                             >
@@ -610,12 +617,12 @@ export default class Map extends PureComponent<MapProps, MapState> {
                             title={
                                 tracking
                                     ? userLocation
-                                        ? `Recenter on your location (right-click to stop)`
-                                        : `Waiting for location fix… (right-click to stop)`
-                                    : `Show your location`
+                                        ? t.recenterHint
+                                        : t.waitingForFix
+                                    : t.showYourLocation
                             }
                             aria-label={
-                                tracking ? `Recenter on your location` : `Show your location`
+                                tracking ? t.recenterOnLocation : t.showYourLocation
                             }
                             className={`h-8 w-8 shadow-md hover:bg-accent hover:text-accent-foreground`}
                         >
@@ -644,7 +651,7 @@ export default class Map extends PureComponent<MapProps, MapState> {
                             <div
                                 className={`rounded-sm border bg-background/90 px-2 py-1 text-[10px] leading-tight text-muted-foreground shadow-sm backdrop-blur-sm max-w-[60vw]`}
                                 role={`note`}
-                                aria-label={`Map attribution`}
+                                aria-label={t.attribution}
                             >
                                 {activeStyle.attribution}
                             </div>
@@ -664,10 +671,10 @@ export default class Map extends PureComponent<MapProps, MapState> {
                             onClick={this.toggleAttribution}
                             aria-expanded={attributionOpen}
                             aria-label={
-                                attributionOpen ? `Hide map attribution` : `Show map attribution`
+                                attributionOpen ? t.hideAttribution : t.showAttribution
                             }
                             title={
-                                attributionOpen ? `Hide map attribution` : `Show map attribution`
+                                attributionOpen ? t.hideAttribution : t.showAttribution
                             }
                             className={`h-8 w-8 shadow-md hover:bg-accent hover:text-accent-foreground`}
                         >
@@ -691,7 +698,7 @@ export default class Map extends PureComponent<MapProps, MapState> {
                         role={`alert`}
                         className={`absolute inset-0 flex items-center justify-center bg-background/90 p-4 text-center text-sm text-destructive`}
                     >
-                        {errorMessage ?? `Map failed to load`}
+                        {errorMessage ?? t.loadError}
                     </div>
                 )}
             </div>

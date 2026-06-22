@@ -11,14 +11,14 @@
  * is noisy, so the dialog renders these sentinels as the subject-
  * kind keyword instead. Exported so example/test code can share the
  * constant rather than re-typing the literal. */
-export const SENTINEL_UUID = "00000000-0000-0000-0000-000000000000";
+export const SENTINEL_UUID = `00000000-0000-0000-0000-000000000000`;
 
 /** Discriminator for the four subject kinds the engine recognises
  * (mirrors `mows_auth_core::SubjectType`). The component lays
  * users / user-groups out as autocomplete pickers, and Public /
  * ServerMember as one-click toggles since their identity is fixed
  * sentinel — there's nothing to pick. */
-export type ShareSubjectKind = "user" | "userGroup" | "public" | "serverMember";
+export type ShareSubjectKind = `user` | `userGroup` | `public` | `serverMember`;
 
 /** One pickable subject. Caller-supplied: the dialog never queries
  * the consumer service itself, it just renders what it's given. */
@@ -63,7 +63,7 @@ export interface ShareActionOption {
  * `allowDeny`. The engine treats Deny as a precedence override
  * (POLICY_SEMANTICS.md §3 step 3) so this surface should stay
  * gated behind the consumer's deliberate UX choice. */
-export type ShareEffect = "Allow" | "Deny";
+export type ShareEffect = `Allow` | `Deny`;
 
 /** Payload the caller receives on submit. The dialog never writes
  * to a database itself — it hands the shaped policy intent back

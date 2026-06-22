@@ -13,7 +13,7 @@ const FULL_SPAN = TO - FROM;
 const mockRect = (width = TRACK_WIDTH_PX) =>
     vi
         .spyOn(HTMLElement.prototype, `getBoundingClientRect`)
-        .mockImplementation(function (this: HTMLElement) {
+        .mockImplementation(() => {
             return {
                 x: 0,
                 y: 0,

@@ -49,7 +49,10 @@ export const useScheduler = (opts: UseSchedulerOptions): UseSchedulerReturn => {
             }
             opts.onViewChange?.(next);
         },
-        [opts]
+        // Depend on the specific fields read, not the inline `opts` literal
+        // (which is a fresh identity every Scheduler render → dead memoisation).
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [opts.view, opts.onViewChange]
     );
 
     const setDate = useCallback(
@@ -59,7 +62,10 @@ export const useScheduler = (opts: UseSchedulerOptions): UseSchedulerReturn => {
             }
             opts.onNavigate?.(next, view);
         },
-        [opts, view]
+        // Depend on the specific fields read, not the inline `opts` literal
+        // (which is a fresh identity every Scheduler render → dead memoisation).
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [opts.date, opts.onNavigate, view]
     );
 
     const goToday = useCallback(() => setDate(new Date()), [setDate]);

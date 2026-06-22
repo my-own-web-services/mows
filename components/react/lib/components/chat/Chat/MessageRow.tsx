@@ -49,7 +49,7 @@ import {
 // Voice playback pulls a procedural-waveform player — lazy so the base Chat
 // bundle stays lean for text-only consumers; it only loads when a voice
 // attachment actually renders.
-const LazyAudioPlayer = lazy(() => import("../../files/audioPlayer/AudioPlayer"));
+const LazyAudioPlayer = lazy(() => import(`../../files/audioPlayer/AudioPlayer`));
 
 interface MessageRowProps {
     readonly index: number;

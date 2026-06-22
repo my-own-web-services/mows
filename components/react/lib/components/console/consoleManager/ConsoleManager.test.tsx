@@ -25,13 +25,13 @@ const makeDataTransfer = () => {
         data,
         effectAllowed: ``,
         dropEffect: ``,
-        setData(type: string, value: string) {
+        setData: (type: string, value: string) => {
             data[type] = value;
         },
-        getData(type: string) {
+        getData: (type: string) => {
             return data[type] ?? ``;
         },
-        clearData() {
+        clearData: () => {
             for (const k of Object.keys(data)) delete data[k];
         }
     };

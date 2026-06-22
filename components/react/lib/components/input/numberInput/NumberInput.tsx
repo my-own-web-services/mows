@@ -124,13 +124,13 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
                 />
                 {!hideStepper && (
                     <div
-                        className="absolute inset-y-0 right-0 flex items-stretch"
+                        className={`absolute inset-y-0 right-0 flex items-stretch`}
                         aria-hidden
                     >
                         <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
+                            type={`button`}
+                            variant={`ghost`}
+                            size={`icon-xs`}
                             tabIndex={-1}
                             disabled={
                                 disabled ||
@@ -139,14 +139,14 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
                                     value <= min)
                             }
                             onClick={() => bump(-1)}
-                            className="text-muted-foreground hover:text-foreground inline-flex h-auto w-7 rounded-none p-0"
+                            className={`text-muted-foreground hover:text-foreground inline-flex h-auto w-7 rounded-none p-0`}
                         >
-                            <Minus className="size-3.5" />
+                            <Minus className={`size-3.5`} />
                         </Button>
                         <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
+                            type={`button`}
+                            variant={`ghost`}
+                            size={`icon-xs`}
                             tabIndex={-1}
                             disabled={
                                 disabled ||
@@ -155,9 +155,9 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
                                     value >= max)
                             }
                             onClick={() => bump(1)}
-                            className="text-muted-foreground hover:text-foreground inline-flex h-auto w-7 rounded-none p-0"
+                            className={`text-muted-foreground hover:text-foreground inline-flex h-auto w-7 rounded-none p-0`}
                         >
-                            <Plus className="size-3.5" />
+                            <Plus className={`size-3.5`} />
                         </Button>
                     </div>
                 )}

@@ -122,7 +122,7 @@ export interface AuditEntry {
     readonly tabId: string;
     readonly payload?: unknown;
     /** Why `payload` is missing, if it is. */
-    readonly payloadDropped?: "oversize" | "opt-out";
+    readonly payloadDropped?: `oversize` | `opt-out`;
     readonly modifiers: ModifierMask;
     /** Historical fact: did the dispatch return an `UndoableAction`?
      * The matching undo-stack entry may have rotated out already; the
@@ -239,7 +239,7 @@ export const formatActionLabel = (
  * the rest of the app uses. Tests inject a stub via the manager config.
  */
 export type ActionToastFn = (
-    severity: "info" | "warning" | "error",
+    severity: `info` | `warning` | `error`,
     message: string
 ) => void;
 
@@ -800,7 +800,7 @@ export class ActionManager {
             return;
         }
 
-        const promise = this.runInverts(groupEntries, stack, groupEntries.length).finally(
+        const promise = this.runInverts(groupEntries, stack).finally(
             () => {
                 this.pendingInverts.delete(lockKey);
                 this.notifySubscribers();
@@ -812,23 +812,50 @@ export class ActionManager {
 
     private runInverts = async (
         entries: UndoableAction[],
-        stackSnapshot: UndoableAction[],
-        popCount: number
+        stackSnapshot: UndoableAction[]
     ): Promise<void> => {
         if (!this.undoStackManager) return;
         // Invert in reverse order — most recent applied first.
         const reverse = [...entries].reverse();
+        const invertedIds = new Set<string>();
+
+        // Reconcile the stacks for an exit path. Removal is by id (not a tail
+        // `slice`) so that on a partial-group exit the already-inverted entries
+        // are popped too — otherwise a later undo would invert them AGAIN,
+        // corrupting document state. `dropId` additionally removes an entry that
+        // could not be inverted (missing handler / retries exhausted). Every
+        // successfully-inverted entry moves onto the redo stack in forward order.
+        // Mutated entries (bumped `invertRetries`) round-trip via `stackSnapshot`.
+        const reconcile = (dropId: string | undefined): void => {
+            const remove = new Set(invertedIds);
+            if (dropId) remove.add(dropId);
+            const newStack = stackSnapshot.filter((e) => !remove.has(e.id));
+            this.undoStackManager!.replace(newStack);
+            if (invertedIds.size > 0) {
+                const invertedInOrder = entries.filter((e) => invertedIds.has(e.id));
+                let nextRedo = [...this.undoStackManager!.getRedoStack(), ...invertedInOrder];
+                if (nextRedo.length > this.historyConfig.maxUndoStackDepth) {
+                    nextRedo = nextRedo.slice(
+                        nextRedo.length - this.historyConfig.maxUndoStackDepth
+                    );
+                }
+                this.undoStackManager!.replaceRedo(nextRedo);
+            }
+        };
+
         for (const entry of reverse) {
             const action = this.actions.get(entry.actionId);
             const handler = action?.getCurrentHandler();
             if (!handler || !handler.invertAction) {
                 this.toast(`error`, this.toastStringsFn().undoNoHandler);
                 log.warn(`No invertAction registered for ${entry.actionId}; dropping entry`);
-                this.removeFromStack(entry.id);
+                // Drop this entry and pop everything already inverted in this group.
+                reconcile(entry.id);
                 return;
             }
             try {
                 await handler.invertAction(entry.inversePayload);
+                invertedIds.add(entry.id);
             } catch (error) {
                 log.error(`invertAction threw for ${entry.actionId}`, error);
                 const retries = (entry.invertRetries ?? 0) + 1;
@@ -838,15 +865,14 @@ export class ActionManager {
                         `error`,
                         this.toastStringsFn().undoDropped.replace(`{n}`, String(retries))
                     );
-                    this.removeFromStack(entry.id);
+                    // Give up on this entry; still pop the already-inverted ones.
+                    reconcile(entry.id);
                 } else {
+                    // Keep the throwing entry on the undo stack for retry (with
+                    // its bumped counter persisted via stackSnapshot), but pop
+                    // the already-inverted entries so they are not re-inverted.
                     entry.invertRetries = retries;
-                    // Persist the bumped retry counter — `stackSnapshot`
-                    // shares object references with the persisted entry,
-                    // but UndoStackManager.getStack() deserializes on every
-                    // read, so the mutation must be written back to be
-                    // visible on the next undo attempt.
-                    this.undoStackManager.replace(stackSnapshot);
+                    reconcile(undefined);
                     this.toast(
                         `error`,
                         this.toastStringsFn().undoFailed.replace(`{error}`, message)
@@ -855,14 +881,8 @@ export class ActionManager {
                 return;
             }
         }
-        // Success — pop the entries off the stack, move onto redo.
-        const newStack = stackSnapshot.slice(0, stackSnapshot.length - popCount);
-        this.undoStackManager.replace(newStack);
-        let nextRedo = [...this.undoStackManager.getRedoStack(), ...entries];
-        if (nextRedo.length > this.historyConfig.maxUndoStackDepth) {
-            nextRedo = nextRedo.slice(nextRedo.length - this.historyConfig.maxUndoStackDepth);
-        }
-        this.undoStackManager.replaceRedo(nextRedo);
+        // Whole group inverted successfully — pop them all, move onto redo.
+        reconcile(undefined);
     };
 
     redo = async (): Promise<void> => {
@@ -1140,7 +1160,12 @@ export class ActionManager {
             this.recentActions = [];
             return;
         }
-        this.recentActions = stored as RecentAction[];
+        // Establish the newest-first invariant once, at load. Storage may hold
+        // a hand-edited / legacy out-of-order list, so we sort the loaded copy
+        // here rather than on every read.
+        this.recentActions = (stored as RecentAction[])
+            .slice()
+            .sort((a, b) => b.timestamp - a.timestamp);
     };
 
     saveRecentActions = () => {
@@ -1148,9 +1173,12 @@ export class ActionManager {
     };
 
     getRecentCommands = (): RecentAction[] => {
-        return this.recentActions
-            .sort((a, b) => b.timestamp - a.timestamp)
-            .slice(0, this.config.maxRecentActions);
+        // Pure read: `recentActions` is kept newest-first (sorted at load,
+        // prepend-newest in `trackCommandUsage`), so reads never re-sort and
+        // — critically — never mutate the shared array in place. The old
+        // `this.recentActions.sort(...)` reordered live state as a side effect
+        // of a getter, which corrupted concurrent iterators over the list.
+        return this.recentActions.slice(0, this.config.maxRecentActions);
     };
 
     // ---- Audit/history-config persistence -----------------------------

@@ -910,7 +910,7 @@ describe(`ResourceList`, () => {
         // clears the indicator whenever the pointer truly exits.
         const ITEMS_A: Item[] = [{ id: `a1`, name: `A1` }, { id: `a2`, name: `A2` }];
         const ITEMS_B: Item[] = [{ id: `b1`, name: `B1` }, { id: `b2`, name: `B2` }];
-        const { container, refs } = renderMultiList([
+        const { container } = renderMultiList([
             { id: `list-A`, items: ITEMS_A, reorderAcceptsFrom: [`list-B`] },
             { id: `list-B`, items: ITEMS_B, reorderAcceptsFrom: [`list-A`] }
         ]);

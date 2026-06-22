@@ -34,9 +34,9 @@ const DEFAULT_NODE_TYPES: Record<string, ComponentType<NodeProps>> = {
 // CSS custom properties aren't part of React's `CSSProperties` index
 // signature; intersecting with this lets us declare the xyflow theme
 // overrides without per-key `as never` casts that bypass the type system.
-type CssCustomProperties = {
+interface CssCustomProperties {
     readonly [key: `--${string}`]: string | number;
-};
+}
 
 // Override xyflow's default stroke colours — its dark-mode `#3e3e3e` is
 // near-invisible against the canvas background. Map everything to the
@@ -55,7 +55,7 @@ const REACT_FLOW_STYLE: CSSProperties & CssCustomProperties = {
     "--xy-handle-border-color-default": `var(--background)`
 };
 
-type NodeMeasurement = { readonly width: number; readonly height: number };
+interface NodeMeasurement { readonly width: number; readonly height: number }
 
 // Walks the rendered DOM under `container` and returns one entry per
 // xyflow node that has non-zero `offsetWidth`/`offsetHeight`. Skipping

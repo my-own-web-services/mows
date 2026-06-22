@@ -151,6 +151,10 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
     const outerScrollRef = useRef<HTMLDivElement | null>(null);
     const isLoadingOlderRef = useRef(false);
     const stickyBottomRef = useRef(true);
+    // True while the user is actively scrolling (wheel/touch/pointer), reset
+    // shortly after. Late row remeasures must not re-anchor during a gesture.
+    const isUserScrollingRef = useRef(false);
+    const userScrollResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [stickyBottom, setStickyBottom] = useState(true);
     const [replyTo, setReplyTo] = useState<ChatMessage | undefined>(undefined);
     const [pendingNewCount, setPendingNewCount] = useState(0);
@@ -190,6 +194,9 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
                 const outer = outerScrollRef.current;
                 if (
                     outer &&
+                    // Don't yank a user who is actively scrolling, even if they
+                    // are momentarily within the near-bottom band.
+                    !isUserScrollingRef.current &&
                     outer.scrollHeight - outer.scrollTop - outer.clientHeight <
                         NEAR_BOTTOM_TRIGGER_PX
                 ) {
@@ -239,12 +246,16 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
         if (!grew && !newestChanged) return;
         if (stickyBottomRef.current) {
             // Defer the scroll one tick so the VariableSizeList sees the
-            // new itemCount before we call scrollToItem.
-            requestAnimationFrame(() => scrollToBottom());
+            // new itemCount before we call scrollToItem. Capture + cancel the
+            // frame on cleanup so a quick unmount/re-run doesn't run
+            // scrollToBottom on a stale render.
+            const raf = requestAnimationFrame(() => scrollToBottom());
+            return () => cancelAnimationFrame(raf);
         } else if (grew) {
             const added = messages.length - prevCount;
             setPendingNewCount((c) => c + Math.max(1, added));
         }
+        return undefined;
     }, [messages, scrollToBottom]);
 
     // Load one older page if allowed and not already in flight. Triggered from
@@ -318,6 +329,47 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
 
     const isEmpty = messages.length === 0;
 
+    // Attach passive gesture listeners to the scroll container so `setMeasured`
+    // can tell an in-progress user scroll from a programmatic position. Re-runs
+    // when the list mounts/unmounts (empty ↔ non-empty) so the node exists.
+    useEffect(() => {
+        const outer = outerScrollRef.current;
+        if (!outer) return undefined;
+        const markScrolling = () => {
+            isUserScrollingRef.current = true;
+            if (userScrollResetRef.current !== null) clearTimeout(userScrollResetRef.current);
+            userScrollResetRef.current = setTimeout(() => {
+                isUserScrollingRef.current = false;
+                userScrollResetRef.current = null;
+            }, 150);
+        };
+        const opts = { passive: true } as const;
+        outer.addEventListener(`wheel`, markScrolling, opts);
+        outer.addEventListener(`touchmove`, markScrolling, opts);
+        outer.addEventListener(`pointerdown`, markScrolling, opts);
+        return () => {
+            outer.removeEventListener(`wheel`, markScrolling);
+            outer.removeEventListener(`touchmove`, markScrolling);
+            outer.removeEventListener(`pointerdown`, markScrolling);
+            if (userScrollResetRef.current !== null) clearTimeout(userScrollResetRef.current);
+        };
+    }, [isEmpty]);
+
+    // O(1) reply-target lookup instead of an O(n) `messages.find` per rendered
+    // row.
+    const messageById = useMemo(() => {
+        const map = new Map<string, ChatMessage>();
+        for (const message of messages) map.set(message.id, message);
+        return map;
+    }, [messages]);
+
+    // Stable itemKey so VariableSizeList's PureComponent shouldComponentUpdate
+    // is not defeated by a fresh inline arrow on every Chat render.
+    const itemKey = useCallback(
+        (index: number) => rowKey(renderRows[index]!),
+        [renderRows, rowKey]
+    );
+
     const renderRow = useCallback(
         ({ index, style: rowStyle }: { index: number; style: React.CSSProperties }) => {
             const row = renderRows[index]!;
@@ -342,7 +394,7 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
             }
             const author = users[row.message.authorId];
             const replyTarget = row.message.replyToId
-                ? messages.find((m) => m.id === row.message.replyToId)
+                ? messageById.get(row.message.replyToId)
                 : undefined;
             const replyAuth = replyTarget ? users[replyTarget.authorId] : undefined;
             return (
@@ -377,7 +429,6 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
         [
             availableReactions,
             currentUserId,
-            messages,
             onDelete,
             onEdit,
             onMessageClick,
@@ -389,6 +440,7 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
             renderMessageExtra,
             renderRows,
             rowKey,
+            messageById,
             setMeasured,
             showAvatars,
             strings,
@@ -433,7 +485,7 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
                                 overscanCount={overscanCount}
                                 onScroll={handleScroll}
                                 onItemsRendered={handleItemsRendered}
-                                itemKey={(index) => rowKey(renderRows[index]!)}
+                                itemKey={itemKey}
                             >
                                 {renderRow}
                             </VariableSizeList>

@@ -44,6 +44,9 @@ class HorizontalStripRowHandler<T extends BaseResource> implements ListRowHandle
     readonly name = `Strip`;
     readonly icon = (<LayoutGrid height={`100%`} />);
     readonly direction = RowRendererDirection.Horizontal;
+    // An import-type specifier must be a string literal; a backtick template
+    // is invalid TS here.
+    // eslint-disable-next-line quotes
     resourceList: import("../../../lib/components/list/ResourceList/ResourceList").default<T> | undefined;
 
     constructor(

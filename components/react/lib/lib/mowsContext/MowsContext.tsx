@@ -65,12 +65,26 @@ export interface MowsAuthAdapter {
 }
 
 /**
- * Map a {@link MowsAuthAdapter} onto the `AuthContextProps` shape consumed
- * internally. Only the four members read by MOWS components on the custom-auth
- * path are populated (see PrimaryMenu + coreActions); the remaining members are
- * OIDC-only and never invoked here.
+ * The slice of `react-oidc-context`'s `AuthContextProps` that MOWS components
+ * actually read (PrimaryMenu + coreActions): the auth flags, the user, and the
+ * two redirect actions. Narrowing to this surface lets the custom-adapter path
+ * build a *fully type-checked* value instead of laundering a 5-of-17-member
+ * partial through `as unknown as AuthContextProps` — the OIDC path still
+ * supplies a complete `AuthContextProps`, which is structurally assignable to
+ * this Pick, so both paths converge on one honest type.
  */
-function adapterToAuthContext(adapter: MowsAuthAdapter): AuthContextProps {
+export type MowsAuthState = Pick<
+    AuthContextProps,
+    `isLoading` | `isAuthenticated` | `user` | `signinRedirect` | `signoutRedirect`
+>;
+
+/**
+ * Map a {@link MowsAuthAdapter} onto the {@link MowsAuthState} surface consumed
+ * internally. Every member is now checked against `AuthContextProps`'s real
+ * types (no `unknown` cast), so a signature drift in any of the five is a
+ * compile error rather than a silent runtime mismatch.
+ */
+const adapterToAuthContext = (adapter: MowsAuthAdapter): MowsAuthState => {
     return {
         isLoading: false,
         isAuthenticated: adapter.isAuthenticated,
@@ -81,8 +95,8 @@ function adapterToAuthContext(adapter: MowsAuthAdapter): AuthContextProps {
         signoutRedirect: async () => {
             await adapter.signOut();
         }
-    } as unknown as AuthContextProps;
-}
+    };
+};
 
 export interface MowsCodeEditorSettings {
     readonly showWhitespace: boolean;
@@ -147,7 +161,7 @@ const readTemperatureUnitFromBlob = (
         : DEFAULT_TEMPERATURE_UNIT;
 
 export interface MowsContextType {
-    readonly auth: AuthContextProps;
+    readonly auth: MowsAuthState;
     /** True if a `MowsOidcConfig` was passed to `MowsProvider`. UIs (e.g. the
      * PrimaryMenu login entry) must hide auth-only affordances when this is
      * false — `auth` is still a stub object in that case but calling
@@ -210,7 +224,7 @@ export interface MowsClientManagerProps {
     readonly defaultCodeThemeId: string;
     readonly mapStyles: MowsMapStyle[];
     readonly defaultMapStyleId: string;
-    readonly auth?: AuthContextProps;
+    readonly auth?: MowsAuthState;
     readonly authConfigured: boolean;
     readonly appSettings: AnyAppSettings | null;
     readonly globalHotkeys: boolean;
@@ -343,6 +357,10 @@ export class MowsClientManagerBase extends Component<
     private undoStackManager: UndoStackManager;
     private postLoginRedirectKey: string;
     private unsubscribeSettings: (() => void) | null = null;
+    // Guards `setState` calls that resume after an `await` (theme CSS load,
+    // lazy translation import). If the provider unmounts mid-flight, the
+    // resolution must drop on the floor rather than set state on a dead tree.
+    private isUnmounted = false;
     /** Tracks the most-recently-requested language code so an older
      * `import()` resolving late doesn't overwrite the newer choice
      * (rapid double-click on the language picker). */
@@ -460,6 +478,7 @@ export class MowsClientManagerBase extends Component<
     };
 
     componentWillUnmount = () => {
+        this.isUnmounted = true;
         this.unsubscribeSettings?.();
         this.unsubscribeSettings = null;
         this.settingsManager.destroy();
@@ -556,6 +575,7 @@ export class MowsClientManagerBase extends Component<
 
         root.classList.add(`theme-${theme.id}`);
         if (theme.url) await loadThemeCSS(theme.url);
+        if (this.isUnmounted) return;
         this.setState({ currentTheme: theme });
     };
 
@@ -608,6 +628,8 @@ export class MowsClientManagerBase extends Component<
         // was in flight, the newer pick already won — drop this
         // resolution on the floor so we don't apply stale strings.
         if (this.pendingLanguageCode !== languageToSet.code) return;
+        // Likewise, if the provider unmounted mid-import, don't set state.
+        if (this.isUnmounted) return;
 
         this.settingsManager.setCore(`language`, languageToSet.code);
         this.setState({ currentTranslation: translation.default });

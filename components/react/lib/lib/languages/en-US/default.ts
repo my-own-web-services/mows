@@ -60,6 +60,25 @@ const translation: BaseTranslation = {
         selectMapStyle: `Select map style`,
         noMapStyleFound: `No map style found`
     },
+    map: {
+        zoomIn: `Zoom in`,
+        zoomOut: `Zoom out`,
+        resetBearing: `Reset bearing to north`,
+        resetBearingAria: `Compass — reset bearing to north`,
+        show3DBuildings: `Show 3D buildings`,
+        hide3DBuildings: `Hide 3D buildings`,
+        showYourLocation: `Show your location`,
+        recenterOnLocation: `Recenter on your location`,
+        recenterHint: `Recenter on your location (right-click to stop)`,
+        waitingForFix: `Waiting for location fix… (right-click to stop)`,
+        yourLocation: `Your location`,
+        attribution: `Map attribution`,
+        showAttribution: `Show map attribution`,
+        hideAttribution: `Hide map attribution`,
+        loadError: `Map failed to load`,
+        containerMissing: `Map container missing`,
+        noStyleAvailable: `No map style available`
+    },
     settings: {
         title: `Settings`,
         description: `Configure all preferences in one place`,
@@ -174,6 +193,12 @@ const translation: BaseTranslation = {
         undoNoHandler: `Cannot undo: action not available`,
         undoDropped: `Could not undo after {n} attempts; entry removed`,
         auditPersistenceDisabled: `Action history will not persist for this session due to storage quota`
+    },
+    actionTooltips: {
+        alreadyLoggedIn: `Already logged in`,
+        notLoggedIn: `Not logged in`,
+        nothingToUndo: `Nothing to undo`,
+        nothingToRedo: `Nothing to redo`
     },
     historyPanel: {
         title: `Action history`,

@@ -111,6 +111,24 @@ describe(`CoordinateLinks`, () => {
         expect(link.getAttribute(`aria-label`)).toMatch(/default map app/);
     });
 
+    it(`translates the geo: link announcement via openInLabel + defaultMapAppLabel (A11Y-8)`, () => {
+        render(
+            <CoordinateLinks
+                {...LONDON}
+                providers={[`geo`]}
+                openInLabel={`Öffnen in`}
+                defaultMapAppLabel={`Standard-Karten-App`}
+            />
+        );
+        const link = screen.getByRole(`link`);
+        // The only accessible name must be fully localised — no hardcoded
+        // English ("Open in" / "default map app") leaks through.
+        expect(link.getAttribute(`aria-label`)).toBe(
+            `Öffnen in Standard-Karten-App: 51.50740, -0.12780`
+        );
+        expect(link.getAttribute(`aria-label`)).not.toMatch(/Open in|default map app/);
+    });
+
     it(`renders the optional label heading when provided`, () => {
         render(<CoordinateLinks {...LONDON} label={`Open in`} />);
         expect(screen.getByTestId(`coordinate-links-label`).textContent).toBe(

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EmojiPicker from "./EmojiPicker";
 import { applySkinTone, EMOJI_DATA, searchEmojis } from "./emojiData";
@@ -56,6 +56,19 @@ describe(`EmojiPicker dataset`, () => {
     it(`searchEmojis returns nothing for an empty query`, () => {
         expect(searchEmojis(``)).toEqual([]);
         expect(searchEmojis(`   `)).toEqual([]);
+    });
+
+    it(`searchEmojis is case-insensitive against the precomputed haystack`, () => {
+        // PERF-5: the haystack is built + lower-cased once per entry at module
+        // load. An upper-case / mixed-case query must still hit the same rows
+        // as the lower-case form — proving the cached haystack is lower-cased
+        // and the per-keystroke string rebuild is gone.
+        const lower = searchEmojis(`grinning`);
+        const upper = searchEmojis(`GRINNING`);
+        const mixed = searchEmojis(`  GriNNing  `);
+        expect(lower.length).toBeGreaterThan(0);
+        expect(upper).toEqual(lower);
+        expect(mixed).toEqual(lower);
     });
 
     it(`applySkinTone leaves non-skin emojis unchanged`, () => {
@@ -191,6 +204,36 @@ describe(`EmojiPicker`, () => {
         // Even after two clicks, the same emoji only appears once in the
         // recents list — pushing the same char to the front dedupes.
         expect(stored).toEqual([`🎉`]);
+    });
+
+    it(`survives a corrupt recents blob in storage (non-array)`, () => {
+        // TS-3: a stored value that parses but is the wrong shape (here an
+        // object instead of a string[]) must not survive the `as T` cast and
+        // crash the first `.map` over `recents`. The runtime guard discards it
+        // and the picker mounts on an empty recents list.
+        window.localStorage.setItem(
+            `test-prefix-recent`,
+            JSON.stringify({ not: `an array` })
+        );
+        expect(() =>
+            render(<EmojiPicker onSelect={vi.fn()} storagePrefix={`test-prefix`} />)
+        ).not.toThrow();
+        // No recents section is shown because the corrupt blob was dropped.
+        expect(screen.queryByTestId(`emoji-picker-recents`)).not.toBeInTheDocument();
+    });
+
+    it(`drops a recents array that contains non-string members`, () => {
+        // A partially-valid array (strings mixed with a number) is still the
+        // wrong shape for `recents: string[]` — the guard rejects the whole
+        // blob rather than letting a non-string reach `.map`.
+        window.localStorage.setItem(
+            `test-prefix-recent`,
+            JSON.stringify([`🎉`, 42, `😀`])
+        );
+        expect(() =>
+            render(<EmojiPicker onSelect={vi.fn()} storagePrefix={`test-prefix`} />)
+        ).not.toThrow();
+        expect(screen.queryByTestId(`emoji-picker-recents`)).not.toBeInTheDocument();
     });
 
     it(`renders a recents section once an emoji has been picked`, () => {

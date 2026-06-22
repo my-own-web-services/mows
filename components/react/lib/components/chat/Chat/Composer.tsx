@@ -88,6 +88,9 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
     const [recording, setRecording] = useState(false);
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [error, setError] = useState(``);
+    // Visually-hidden live-region text announcing recording start/stop to
+    // assistive tech (the button-variant/placeholder changes alone are silent).
+    const [recordingAnnouncement, setRecordingAnnouncement] = useState(``);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const recorderRef = useRef<MediaRecorder | null>(null);
@@ -97,16 +100,20 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
     stagedRef.current = staged;
     useEffect(() => () => stagedRef.current.forEach((s) => URL.revokeObjectURL(s.url)), []);
 
-    useImperativeHandle(ref, () => ({
-        focus: () => textareaRef.current?.focus(),
-        clear: () => {
-            setValue(``);
-            setStaged((prev) => {
-                prev.forEach((s) => URL.revokeObjectURL(s.url));
-                return [];
-            });
-        }
-    }));
+    useImperativeHandle(
+        ref,
+        () => ({
+            focus: () => textareaRef.current?.focus(),
+            clear: () => {
+                setValue(``);
+                setStaged((prev) => {
+                    prev.forEach((s) => URL.revokeObjectURL(s.url));
+                    return [];
+                });
+            }
+        }),
+        []
+    );
 
     const stageFile = useCallback(
         (file: File) => {
@@ -166,6 +173,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
         recorder.onstop = () => {
             stream.getTracks().forEach((track) => track.stop());
             setRecording(false);
+            setRecordingAnnouncement(strings.recordingStopped);
             const type = recorder.mimeType || `audio/webm`;
             const blob = new Blob(chunks, { type });
             if (blob.size > 0) {
@@ -175,6 +183,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
         recorderRef.current = recorder;
         recorder.start();
         setRecording(true);
+        setRecordingAnnouncement(strings.recording);
     };
 
     const submit = useCallback(async () => {
@@ -267,7 +276,16 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                 </div>
             )}
 
-            {error && <div className={`text-destructive px-1 text-xs`}>{error}</div>}
+            {error && (
+                <div role={`alert`} aria-live={`assertive`} className={`text-destructive px-1 text-xs`}>
+                    {error}
+                </div>
+            )}
+
+            {/* Live region: announces recording start/stop to assistive tech. */}
+            <span className={`sr-only`} role={`status`} aria-live={`polite`}>
+                {recordingAnnouncement}
+            </span>
 
             {staged.length > 0 && (
                 <div
@@ -286,11 +304,19 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                             {item.kind === `video` && (
                                 <video
                                     src={item.url}
+                                    aria-label={item.file.name}
+                                    title={item.file.name}
                                     className={`border-border size-16 rounded-md border object-cover`}
                                 />
                             )}
                             {item.kind === `voice` && (
-                                <audio src={item.url} controls className={`h-10 max-w-[200px]`} />
+                                <audio
+                                    src={item.url}
+                                    aria-label={item.file.name}
+                                    title={item.file.name}
+                                    controls
+                                    className={`h-10 max-w-[200px]`}
+                                />
                             )}
                             {item.kind === `file` && (
                                 <div

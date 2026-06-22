@@ -42,6 +42,12 @@ export interface CoordinateLinksProps {
      * <coordinate>"). Override to translate the announcement.
      */
     readonly openInLabel?: string;
+    /**
+     * Name used for the built-in `geo:` link in its `aria-label` (the link
+     * whose visible text is the bare coordinate). Defaults to
+     * `"default map app"`; override to translate the announcement.
+     */
+    readonly defaultMapAppLabel?: string;
     readonly className?: string;
     readonly style?: CSSProperties;
 }
@@ -96,6 +102,7 @@ export const CoordinateLinks = ({
     label,
     precision = 5,
     openInLabel = `Open in`,
+    defaultMapAppLabel = `default map app`,
     className,
     style
 }: CoordinateLinksProps) => {
@@ -123,7 +130,7 @@ export const CoordinateLinks = ({
                 {resolved.map((provider) => {
                     const href = provider.buildUrl(latitude, longitude, zoom);
                     const text = resolveLabel(provider, latitude, longitude, precision);
-                    const ariaLabel = `${openInLabel} ${provider.id === `geo` ? `default map app` : text}: ${readout}`;
+                    const ariaLabel = `${openInLabel} ${provider.id === `geo` ? defaultMapAppLabel : text}: ${readout}`;
                     return (
                         <li key={provider.id}>
                             <a

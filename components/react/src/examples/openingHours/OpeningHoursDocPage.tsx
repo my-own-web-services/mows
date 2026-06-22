@@ -182,21 +182,21 @@ const TEST_FILE = `lib/components/dateTime/openingHours/OpeningHours.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.emptyRules, testFile: TEST_FILE, testName: `renders nothing when rules are empty`, testLine: 22 },
-    { statement: statements.garbageRules, testFile: TEST_FILE, testName: `renders nothing when rules are garbage`, testLine: 27 },
-    { statement: statements.openHeadline, testFile: TEST_FILE, testName: `shows the open headline and a "closes at" detail when currently open`, testLine: 34 },
-    { statement: statements.closingSoonHeadline, testFile: TEST_FILE, testName: `marks the status as closingSoon when within an hour of close`, testLine: 50 },
-    { statement: statements.closedHeadline, testFile: TEST_FILE, testName: `shows the closed headline and an "opens at" detail when closed`, testLine: 61 },
-    { statement: statements.weekStrip, testFile: TEST_FILE, testName: `renders the seven-day strip with today highlighted`, testLine: 77 },
-    { statement: statements.statusVariant, testFile: TEST_FILE, testName: `omits the table when variant="status"`, testLine: 98 },
-    { statement: statements.weekVariant, testFile: TEST_FILE, testName: `omits the status when variant="week"`, testLine: 106 },
-    { statement: statements.alwaysOpen, testFile: TEST_FILE, testName: `uses the alwaysOpen headline for 24/7 rules`, testLine: 115 },
-    { statement: statements.preParsedSchedule, testFile: TEST_FILE, testName: `accepts a pre-parsed schedule and skips internal parsing`, testLine: 129 },
-    { statement: statements.crossMidnight, testFile: TEST_FILE, testName: `clamps cross-midnight intervals at the day boundary as 24:00`, testLine: 152 },
-    { statement: statements.stringsOverride, testFile: TEST_FILE, testName: `renders translation overrides for headline + detail`, testLine: 164 },
-    { statement: statements.collapsibleDefault, testFile: TEST_FILE, testName: `hides the week table behind a disclosure by default and reveals it on toggle`, testLine: 180 },
-    { statement: statements.defaultOpen, testFile: TEST_FILE, testName: `starts open when defaultOpen is true`, testLine: 203 },
-    { statement: statements.localeFallback, testFile: TEST_FILE, testName: `picks bundled German strings when locale="de" without explicit strings prop`, testLine: 220 }
+    { statement: statements.emptyRules, testFile: TEST_FILE, testName: `renders nothing when rules are empty`, testLine: 26 },
+    { statement: statements.garbageRules, testFile: TEST_FILE, testName: `renders nothing when rules are garbage`, testLine: 31 },
+    { statement: statements.openHeadline, testFile: TEST_FILE, testName: `shows the open headline and a "closes at" detail when currently open`, testLine: 38 },
+    { statement: statements.closingSoonHeadline, testFile: TEST_FILE, testName: `marks the status as closingSoon when within an hour of close`, testLine: 54 },
+    { statement: statements.closedHeadline, testFile: TEST_FILE, testName: `shows the closed headline and an "opens at" detail when closed`, testLine: 65 },
+    { statement: statements.weekStrip, testFile: TEST_FILE, testName: `renders the seven-day strip with today highlighted`, testLine: 81 },
+    { statement: statements.statusVariant, testFile: TEST_FILE, testName: `omits the table when variant="status"`, testLine: 102 },
+    { statement: statements.weekVariant, testFile: TEST_FILE, testName: `omits the status when variant="week"`, testLine: 110 },
+    { statement: statements.alwaysOpen, testFile: TEST_FILE, testName: `uses the alwaysOpen headline for 24/7 rules`, testLine: 119 },
+    { statement: statements.preParsedSchedule, testFile: TEST_FILE, testName: `accepts a pre-parsed schedule and skips internal parsing`, testLine: 133 },
+    { statement: statements.crossMidnight, testFile: TEST_FILE, testName: `clamps cross-midnight intervals at the day boundary as 24:00`, testLine: 156 },
+    { statement: statements.stringsOverride, testFile: TEST_FILE, testName: `renders translation overrides for headline + detail`, testLine: 168 },
+    { statement: statements.collapsibleDefault, testFile: TEST_FILE, testName: `hides the week table behind a disclosure by default and reveals it on toggle`, testLine: 184 },
+    { statement: statements.defaultOpen, testFile: TEST_FILE, testName: `starts open when defaultOpen is true`, testLine: 207 },
+    { statement: statements.localeFallback, testFile: TEST_FILE, testName: `picks bundled German strings when locale="de" without explicit strings prop`, testLine: 224 }
 ];
 
 export const OpeningHoursDocPage = () => {

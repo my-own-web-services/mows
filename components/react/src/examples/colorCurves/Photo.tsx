@@ -118,7 +118,7 @@ const Example = () => {
                 </div>
                 <p
                     className={`text-[11px] leading-snug text-muted-foreground`}
-                    dir="ltr"
+                    dir={`ltr`}
                 >
                     <span>{t.photoLabels.photoLabel} </span>
                     <a

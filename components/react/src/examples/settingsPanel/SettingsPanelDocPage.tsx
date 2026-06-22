@@ -165,31 +165,31 @@ const buildBehaviourEntries = (
         statement: statements.jsonIncludesToast,
         testFile: TEST_FILE,
         testName: `exposes the toast slot inside core in the JSON view`,
-        testLine: 297
+        testLine: 322
     },
     {
         statement: statements.toastPositionFromJson,
         testFile: TEST_FILE,
         testName: `a pasted blob with core.toast lands in the manager after save`,
-        testLine: 310
+        testLine: 335
     },
     {
         statement: statements.bracketPairToggle,
         testFile: TEST_FILE,
         testName: `exposes a bracket-pair colorization toggle that calls setCodeEditorSettings`,
-        testLine: 341
+        testLine: 366
     },
     {
         statement: statements.appSectionWhenRegistered,
         testFile: TEST_FILE,
         testName: `renders an app-settings section when a schema is registered`,
-        testLine: 436
+        testLine: 461
     },
     {
         statement: statements.jsonErrorOnInvalid,
         testFile: TEST_FILE,
         testName: `shows an error when JSON is invalid`,
-        testLine: 529
+        testLine: 554
     }
 ];
 

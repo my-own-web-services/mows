@@ -4,8 +4,10 @@
 
 import {
     useEffect,
+    useMemo,
     useRef,
     useState,
+    type KeyboardEvent as ReactKeyboardEvent,
     type MouseEvent,
     type PointerEvent as ReactPointerEvent
 } from "react";
@@ -17,6 +19,7 @@ import {
     byStartThenLength,
     dayKey,
     eventOnDay,
+    getDateTimeFormat,
     gridDays,
     isSameDay,
     startOfDay
@@ -112,7 +115,7 @@ const TimeGridView = ({
     }, [dayKey(days[0]), view]);
 
     const hourLabel = (h: number): string =>
-        new Intl.DateTimeFormat(locale, { hour: `numeric` }).format(new Date(2021, 0, 1, h));
+        getDateTimeFormat(locale, { hour: `numeric` }).format(new Date(2021, 0, 1, h));
 
     const selectSlot = (day: Date, e: MouseEvent<HTMLElement>) => {
         const rect = e.currentTarget.getBoundingClientRect();
@@ -135,9 +138,56 @@ const TimeGridView = ({
         colIndex: number;
         preview: MoveChange;
     } | null>(null);
+    // Mirror the live drag into a ref so the window-listener effect can read the
+    // latest value without listing `drag` in its deps (which re-attached the
+    // pointermove/pointerup listeners on every move).
+    const dragRef = useRef<typeof drag>(null);
+    dragRef.current = drag;
     // True once a drag actually moves, so the click that fires on pointerup is
     // swallowed instead of selecting the item.
     const movedRef = useRef(false);
+    // Visually-hidden announcement of a keyboard reschedule's new time.
+    const [moveAnnouncement, setMoveAnnouncement] = useState(``);
+
+    // Keyboard reschedule for editable items: Arrow Up/Down nudge the start by
+    // one slot; in week view Arrow Left/Right shift by a day. Keeps drag-to-move
+    // reachable for keyboard / switch users and announces the new time.
+    const nudgeItem = (event: ScheduleItem, e: ReactKeyboardEvent<HTMLElement>) => {
+        if (!onItemMove || !event.editable || event.disabled) {
+            return;
+        }
+        const slotMs = slotMinutes * 60_000;
+        let startMs = event.start.getTime();
+        if (e.key === `ArrowUp`) {
+            startMs -= slotMs;
+        } else if (e.key === `ArrowDown`) {
+            startMs += slotMs;
+        } else if (view === `week` && e.key === `ArrowLeft`) {
+            startMs -= 86_400_000;
+        } else if (view === `week` && e.key === `ArrowRight`) {
+            startMs += 86_400_000;
+        } else {
+            return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        const durationMs = event.end.getTime() - event.start.getTime();
+        // Clamp the start within the target day's visible window.
+        const base = startOfDay(new Date(startMs)).getTime();
+        const windowStart = base + minHour * 3_600_000;
+        const windowEnd = base + maxHour * 3_600_000;
+        const clamped = Math.max(windowStart, Math.min(startMs, windowEnd - durationMs));
+        const start = new Date(clamped);
+        const end = new Date(clamped + durationMs);
+        onItemMove(event, { start, end, allDay: false });
+        setMoveAnnouncement(
+            `${event.title}: ${getDateTimeFormat(locale, {
+                weekday: `short`,
+                hour: `numeric`,
+                minute: `2-digit`
+            }).format(start)}`
+        );
+    };
 
     const pointerToGrid = (clientX: number, clientY: number) => {
         const el = gridRef.current;
@@ -173,35 +223,41 @@ const TimeGridView = ({
         });
     };
 
+    const isDragging = drag !== null;
     useEffect(() => {
-        if (!drag) {
+        if (!isDragging) {
             return;
         }
         const onMove = (e: PointerEvent) => {
+            const d = dragRef.current;
+            if (!d) {
+                return;
+            }
             const at = pointerToGrid(e.clientX, e.clientY);
             if (!at) {
                 return;
             }
             const preview = computeMove(
-                drag.event,
+                d.event,
                 days[at.colIndex],
                 at.mins,
-                drag.grabOffsetMin,
+                d.grabOffsetMin,
                 slotMinutes,
                 minHour,
                 maxHour
             );
             if (
-                at.colIndex !== drag.colIndex ||
-                preview.start.getTime() !== drag.preview.start.getTime()
+                at.colIndex !== d.colIndex ||
+                preview.start.getTime() !== d.preview.start.getTime()
             ) {
                 movedRef.current = true;
             }
-            setDrag((d) => (d ? { ...d, colIndex: at.colIndex, preview } : d));
+            setDrag((cur) => (cur ? { ...cur, colIndex: at.colIndex, preview } : cur));
         };
         const onUp = () => {
-            if (movedRef.current) {
-                onItemMove?.(drag.event, drag.preview);
+            const d = dragRef.current;
+            if (d && movedRef.current) {
+                onItemMove?.(d.event, d.preview);
             }
             setDrag(null);
             // Safety net: clear the swallow flag if no click follows (the moved
@@ -216,13 +272,41 @@ const TimeGridView = ({
             window.removeEventListener(`pointermove`, onMove);
             window.removeEventListener(`pointerup`, onUp);
         };
+        // Attach once per drag session (gated on whether a drag is active); the
+        // handlers read live state via dragRef so they need not list `drag`.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [drag, slotMinutes, minHour, maxHour, onItemMove]);
+    }, [isDragging, slotMinutes, minHour, maxHour, onItemMove]);
+
+    // Pack each day's events once per data change instead of re-running the
+    // O(events) filter + column packing for all columns on every render — which
+    // otherwise fired on each drag `pointermove`. `days` is a fresh array each
+    // render, so key on the stable day-range instead of its identity.
+    const rangeKey = dayKey(days[0]);
+    const dayLayouts = useMemo(() => {
+        const map = new Map<string, ReturnType<typeof layoutDayEvents>>();
+        for (const day of days) {
+            map.set(
+                dayKey(day),
+                layoutDayEvents(
+                    events.filter((e) => eventOnDay(e, day)),
+                    day,
+                    minHour,
+                    maxHour
+                )
+            );
+        }
+        return map;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [events, rangeKey, days.length, minHour, maxHour]);
 
     const gridCols = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
 
     return (
         <div className={`flex min-h-0 flex-1 flex-col`}>
+            {/* Announces keyboard-reschedule results to assistive tech. */}
+            <span className={`sr-only`} role={`status`} aria-live={`polite`}>
+                {moveAnnouncement}
+            </span>
             {/* Day headers */}
             <div
                 className={`flex border-b border-border`}
@@ -242,7 +326,7 @@ const TimeGridView = ({
                                 )}
                             >
                                 <span className={`text-xs uppercase text-muted-foreground`}>
-                                    {new Intl.DateTimeFormat(locale, { weekday: `short` }).format(day)}
+                                    {getDateTimeFormat(locale, { weekday: `short` }).format(day)}
                                 </span>
                                 <span
                                     className={cn(
@@ -319,12 +403,7 @@ const TimeGridView = ({
                     {/* Day columns */}
                     <div ref={gridRef} className={`relative grid flex-1`} style={gridCols}>
                         {days.map((day) => {
-                            const positioned = layoutDayEvents(
-                                events.filter((e) => eventOnDay(e, day)),
-                                day,
-                                minHour,
-                                maxHour
-                            );
+                            const positioned = dayLayouts.get(dayKey(day)) ?? [];
                             const isToday = isSameDay(day, today);
                             const nowMins =
                                 (today.getHours() * 60 + today.getMinutes()) - minHour * 60;
@@ -352,7 +431,7 @@ const TimeGridView = ({
                                         // A ~40-minute block (≈32px at 48px/h) is too short for
                                         // a stacked title + time, so render one compact line.
                                         const compactBlock = durationMin < 45;
-                                        const time = new Intl.DateTimeFormat(locale, {
+                                        const time = getDateTimeFormat(locale, {
                                             hour: `numeric`,
                                             minute: `2-digit`
                                         }).format(event.start);
@@ -364,6 +443,16 @@ const TimeGridView = ({
                                                 disabled={event.disabled}
                                                 onPointerDown={
                                                     draggable ? (e) => startDrag(event, e) : undefined
+                                                }
+                                                onKeyDown={
+                                                    draggable ? (e) => nudgeItem(event, e) : undefined
+                                                }
+                                                aria-keyshortcuts={
+                                                    draggable
+                                                        ? view === `week`
+                                                            ? `ArrowUp ArrowDown ArrowLeft ArrowRight`
+                                                            : `ArrowUp ArrowDown`
+                                                        : undefined
                                                 }
                                                 onClick={() => {
                                                     if (movedRef.current) {
@@ -444,7 +533,7 @@ const TimeGridView = ({
                             >
                                 <span className={`block truncate py-0.5 pl-2 text-[11px] font-medium text-foreground`}>
                                     <span className={`tabular-nums opacity-70`}>
-                                        {new Intl.DateTimeFormat(locale, {
+                                        {getDateTimeFormat(locale, {
                                             hour: `numeric`,
                                             minute: `2-digit`
                                         }).format(drag.preview.start)}

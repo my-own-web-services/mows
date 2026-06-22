@@ -3,7 +3,23 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+    Cloud,
+    CloudFog,
+    CloudHail,
+    CloudLightning,
+    CloudMoon,
+    CloudRain,
+    CloudSnow,
+    CloudSun,
+    Moon,
+    Snowflake,
+    Sun,
+    Thermometer,
+    Wind
+} from "lucide-react";
 import WeatherExpandable from "./WeatherExpandable";
+import { resolveWeatherLucideIcon } from "./icons";
 import { resolveWeatherEmoji, type WeatherExpandableForecastDay } from "./types";
 
 afterEach(() => {
@@ -468,5 +484,49 @@ describe(`WeatherExpandable`, () => {
         expect(resolveWeatherEmoji(`unknown`)).toBe(`🌡️`);
         expect(resolveWeatherEmoji(null)).toBe(`🌡️`);
         expect(resolveWeatherEmoji(undefined)).toBe(`🌡️`);
+    });
+
+    it(`resolveWeatherLucideIcon mirrors the same vocabulary as the emoji map (icon parity)`, () => {
+        // Every key the emoji map handles must resolve to a concrete lucide
+        // component, and the two helpers must stay in lock-step — a key added
+        // to one without the other is the exact drift this test guards.
+        expect(resolveWeatherLucideIcon(`clear-day`)).toBe(Sun);
+        expect(resolveWeatherLucideIcon(`clear-night`)).toBe(Moon);
+        expect(resolveWeatherLucideIcon(`partly-cloudy-day`)).toBe(CloudSun);
+        expect(resolveWeatherLucideIcon(`partly-cloudy-night`)).toBe(CloudMoon);
+        expect(resolveWeatherLucideIcon(`cloudy`)).toBe(Cloud);
+        expect(resolveWeatherLucideIcon(`fog`)).toBe(CloudFog);
+        expect(resolveWeatherLucideIcon(`wind`)).toBe(Wind);
+        expect(resolveWeatherLucideIcon(`rain`)).toBe(CloudRain);
+        expect(resolveWeatherLucideIcon(`sleet`)).toBe(CloudSnow);
+        expect(resolveWeatherLucideIcon(`snow`)).toBe(Snowflake);
+        expect(resolveWeatherLucideIcon(`hail`)).toBe(CloudHail);
+        expect(resolveWeatherLucideIcon(`thunderstorm`)).toBe(CloudLightning);
+        // Unknown / nullish fall through to the stable thermometer placeholder,
+        // matching the emoji map's 🌡️ fallback so the layout never collapses.
+        expect(resolveWeatherLucideIcon(`unknown`)).toBe(Thermometer);
+        expect(resolveWeatherLucideIcon(null)).toBe(Thermometer);
+        expect(resolveWeatherLucideIcon(undefined)).toBe(Thermometer);
+
+        // Lock-step guard: the set of keys with a non-fallback emoji must be
+        // exactly the set with a non-fallback icon.
+        const VOCABULARY = [
+            `clear-day`,
+            `clear-night`,
+            `partly-cloudy-day`,
+            `partly-cloudy-night`,
+            `cloudy`,
+            `fog`,
+            `wind`,
+            `rain`,
+            `sleet`,
+            `snow`,
+            `hail`,
+            `thunderstorm`
+        ];
+        for (const key of VOCABULARY) {
+            expect(resolveWeatherEmoji(key)).not.toBe(resolveWeatherEmoji(`__nope__`));
+            expect(resolveWeatherLucideIcon(key)).not.toBe(Thermometer);
+        }
     });
 });

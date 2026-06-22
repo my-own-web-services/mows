@@ -3,6 +3,10 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import OpeningHours from "./OpeningHours";
 import {
+    MowsContext,
+    type MowsContextType
+} from "../../../lib/mowsContext/MowsContext";
+import {
     buildOpeningHoursStatus,
     buildOpeningHoursWeek,
     DEFAULT_OPENING_HOURS_STRINGS,
@@ -236,5 +240,68 @@ describe(`OpeningHours`, () => {
         expect(within(root).getByText(/öffnet um 09:00/)).toBeInTheDocument();
         // The scheduleLabel for `<table aria-label>` should also be German.
         expect(root.querySelector(`table`)?.getAttribute(`aria-label`)).toBe(`Öffnungszeiten`);
+    });
+
+    it(`derives the locale from MowsContext when no locale prop is given (QA-6)`, () => {
+        // No `locale` prop: the component must fall back to the provider's
+        // `currentLanguage.code` ("de") and render the German bundle.
+        const beforeOpening = new Date(2026, 0, 14, 7, 0, 0);
+        const ctx = { currentLanguage: { code: `de` } } as unknown as MowsContextType;
+        render(
+            <MowsContext.Provider value={ctx}>
+                <OpeningHours
+                    rules={MO_FR_RULE}
+                    now={beforeOpening}
+                    collapsible={false}
+                    data-testid={`oh`}
+                />
+            </MowsContext.Provider>
+        );
+        const root = screen.getByTestId(`oh`);
+        expect(within(root).getByText(`Geschlossen`)).toBeInTheDocument();
+        expect(root.querySelector(`table`)?.getAttribute(`aria-label`)).toBe(`Öffnungszeiten`);
+    });
+
+    it(`prefers an explicit locale prop over the MowsContext language (QA-6)`, () => {
+        // Provider says German, but the explicit `locale` prop wins → the
+        // English bundle is used.
+        const beforeOpening = new Date(2026, 0, 14, 7, 0, 0);
+        const ctx = { currentLanguage: { code: `de` } } as unknown as MowsContextType;
+        render(
+            <MowsContext.Provider value={ctx}>
+                <OpeningHours
+                    rules={MO_FR_RULE}
+                    now={beforeOpening}
+                    locale={`en-US`}
+                    collapsible={false}
+                    data-testid={`oh`}
+                />
+            </MowsContext.Provider>
+        );
+        const root = screen.getByTestId(`oh`);
+        expect(within(root).getByText(`Closed`)).toBeInTheDocument();
+        expect(root.querySelector(`table`)?.getAttribute(`aria-label`)).toBe(`Opening hours`);
+    });
+
+    it(`buildOpeningHoursWeek depends only on the calendar day, not the time (PERF-7)`, () => {
+        // This invariant is what lets the OpeningHours `week` memo key on a
+        // day-stamp and skip rebuilding the table on every minute-tick: two
+        // times on the same day must yield an identical week.
+        const oh = parseOsmOpeningHours(MO_FR_RULE);
+        const morning = new Date(2026, 0, 14, 7, 0, 0);
+        const lateEvening = new Date(2026, 0, 14, 23, 59, 0);
+        const weekMorning = buildOpeningHoursWeek(oh, morning, { locale: LOCALE });
+        const weekEvening = buildOpeningHoursWeek(oh, lateEvening, { locale: LOCALE });
+        expect(weekEvening).toEqual(weekMorning);
+
+        // Crossing into the next day flips which row carries `isToday`, proving
+        // the day-stamp granularity is the right cache key (not finer, not
+        // coarser).
+        const nextDay = new Date(2026, 0, 15, 7, 0, 0);
+        const weekNextDay = buildOpeningHoursWeek(oh, nextDay, { locale: LOCALE });
+        const todayIdxMorning = weekMorning.findIndex((d) => d.isToday);
+        const todayIdxNext = weekNextDay.findIndex((d) => d.isToday);
+        expect(todayIdxMorning).toBeGreaterThanOrEqual(0);
+        expect(todayIdxNext).toBe(todayIdxMorning + 1);
     });
 });

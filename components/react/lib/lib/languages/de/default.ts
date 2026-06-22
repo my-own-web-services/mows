@@ -60,6 +60,25 @@ const translation: BaseTranslation = {
         selectMapStyle: `Kartenstil auswählen`,
         noMapStyleFound: `Kein Kartenstil gefunden`
     },
+    map: {
+        zoomIn: `Vergrößern`,
+        zoomOut: `Verkleinern`,
+        resetBearing: `Ausrichtung auf Norden zurücksetzen`,
+        resetBearingAria: `Kompass — Ausrichtung auf Norden zurücksetzen`,
+        show3DBuildings: `3D-Gebäude anzeigen`,
+        hide3DBuildings: `3D-Gebäude ausblenden`,
+        showYourLocation: `Deinen Standort anzeigen`,
+        recenterOnLocation: `Auf deinen Standort zentrieren`,
+        recenterHint: `Auf deinen Standort zentrieren (Rechtsklick zum Stoppen)`,
+        waitingForFix: `Warte auf Standortbestimmung… (Rechtsklick zum Stoppen)`,
+        yourLocation: `Dein Standort`,
+        attribution: `Kartenattribution`,
+        showAttribution: `Kartenattribution anzeigen`,
+        hideAttribution: `Kartenattribution ausblenden`,
+        loadError: `Karte konnte nicht geladen werden`,
+        containerMissing: `Kartencontainer fehlt`,
+        noStyleAvailable: `Kein Kartenstil verfügbar`
+    },
     settings: {
         title: `Einstellungen`,
         description: `Alle Einstellungen an einem Ort verwalten`,
@@ -175,6 +194,12 @@ const translation: BaseTranslation = {
         undoNoHandler: `Aktion nicht verfügbar — kann nicht rückgängig gemacht werden`,
         undoDropped: `Nach {n} Versuchen entfernt`,
         auditPersistenceDisabled: `Speicherkontingent erreicht — Verlauf wird nicht gespeichert`
+    },
+    actionTooltips: {
+        alreadyLoggedIn: `Bereits angemeldet`,
+        notLoggedIn: `Nicht angemeldet`,
+        nothingToUndo: `Nichts zum Rückgängigmachen`,
+        nothingToRedo: `Nichts zum Wiederherstellen`
     },
     historyPanel: {
         title: `Aktionsverlauf`,

@@ -262,6 +262,69 @@ describe(`ActionManager.dispatchAction`, () => {
     });
 });
 
+describe(`ActionManager — recent commands (PERF-6)`, () => {
+    it(`loads recents newest-first regardless of stored order`, () => {
+        // Storage may hold a hand-edited / legacy out-of-order list. The load
+        // path establishes the newest-first invariant once so reads never have
+        // to sort.
+        const seeded = [
+            { actionId: `b`, timestamp: 200 },
+            { actionId: `a`, timestamp: 100 },
+            { actionId: `c`, timestamp: 300 }
+        ];
+        const manager = new ActionManager({
+            recentActionsSlot: { get: () => seeded.slice(), set: () => undefined },
+            maxRecentActions: 10
+        });
+        manager.loadRecentActions();
+        expect(manager.getRecentCommands().map((r) => r.actionId)).toEqual([`c`, `b`, `a`]);
+    });
+
+    it(`getRecentCommands is a pure read — it never mutates shared state`, () => {
+        const seeded = [
+            { actionId: `b`, timestamp: 200 },
+            { actionId: `c`, timestamp: 300 },
+            { actionId: `a`, timestamp: 100 }
+        ];
+        const manager = new ActionManager({
+            recentActionsSlot: { get: () => seeded.slice(), set: () => undefined },
+            maxRecentActions: 10
+        });
+        manager.loadRecentActions();
+        const first = manager.getRecentCommands();
+        // Mutating the returned array must not corrupt internal state — the old
+        // implementation handed back the live array and even re-sorted it in
+        // place as a side effect of reading.
+        first.reverse();
+        first.push({ actionId: `x`, timestamp: 0 });
+        const second = manager.getRecentCommands();
+        expect(second.map((r) => r.actionId)).toEqual([`c`, `b`, `a`]);
+    });
+
+    it(`keeps the list newest-first and capped as commands are tracked`, () => {
+        const manager = new ActionManager({
+            recentActionsSlot: { get: () => undefined, set: () => undefined },
+            maxRecentActions: 3
+        });
+        for (const id of [`one`, `two`, `three`, `four`]) {
+            manager.defineAction(
+                makeAction(id, {
+                    getState: () => ({ visibility: ActionVisibility.Shown }),
+                    executeAction: () => undefined
+                })
+            );
+            manager.dispatchAction(id);
+        }
+        // Most-recently dispatched first, capped at maxRecentActions (oldest
+        // "one" evicted).
+        expect(manager.getRecentCommands().map((r) => r.actionId)).toEqual([
+            `four`,
+            `three`,
+            `two`
+        ]);
+    });
+});
+
 // ============================================================================
 // Audit log + undo / redo + transactions
 // ============================================================================
@@ -274,6 +337,30 @@ const inMemoryAuditSlot = (initial: AuditEntry[] = []): AuditLogSlot & { dump: (
             value = v;
         },
         dump: () => value
+    };
+};
+
+/**
+ * Audit slot that throws a `QuotaExceededError` on the `set` calls listed in
+ * `failOnCalls` (1-based) and otherwise stores normally. Lets a test drive the
+ * exact quota-eviction branch in `persistAuditLog`.
+ */
+const flakyQuotaAuditSlot = (
+    failOnCalls: ReadonlySet<number>
+): AuditLogSlot & { dump: () => AuditEntry[]; callCount: () => number } => {
+    let value: AuditEntry[] = [];
+    let calls = 0;
+    return {
+        get: () => value,
+        set: (v) => {
+            calls += 1;
+            if (failOnCalls.has(calls)) {
+                throw new DOMException(`mock quota exceeded`, `QuotaExceededError`);
+            }
+            value = (v as AuditEntry[]).slice();
+        },
+        dump: () => value,
+        callCount: () => calls
     };
 };
 
@@ -524,6 +611,64 @@ describe(`ActionManager — audit log`, () => {
         expect(rig.manager.getAuditLog()).toHaveLength(1);
     });
 
+    it(`recovers from an audit-log quota error by evicting the oldest half (QA-4)`, () => {
+        // Fail only the 5th persist; by then the log holds 5 entries, so the
+        // eviction drops the oldest 2 and the retry (6th set) succeeds.
+        const auditSlot = flakyQuotaAuditSlot(new Set([5]));
+        const session = inMemorySession();
+        const undoStack = new UndoStackManager({ storagePrefix: `qa4`, storage: session });
+        const toastCalls: Array<{ severity: string; message: string }> = [];
+        const manager = new ActionManager({
+            recentActionsSlot: { get: () => undefined, set: () => undefined },
+            maxRecentActions: 10,
+            auditLogSlot: auditSlot,
+            undoStackManager: undoStack,
+            toast: (severity, message) => toastCalls.push({ severity, message }),
+            toastStrings: () => TEST_TOAST_STRINGS
+        });
+        manager.defineAction(undoableAction(`a.quota`));
+        for (let i = 0; i < 5; i += 1) manager.dispatchAction(`a.quota`);
+
+        // 5 recorded − 2 evicted = 3 survive, both in memory and in storage.
+        expect(manager.getAuditLog()).toHaveLength(3);
+        expect(auditSlot.dump()).toHaveLength(3);
+        // The 2 evicted audit entries took their matching undo entries with them.
+        expect(manager.getUndoStack()).toHaveLength(3);
+        // Recovery path: persistence still works, so no user-facing toast.
+        expect(toastCalls).toHaveLength(0);
+    });
+
+    it(`disables audit persistence + toasts when eviction still overflows quota (QA-4)`, () => {
+        // Every set throws: the first entry's persist fails, eviction drops the
+        // oldest half (nothing — only 1 entry), the retry fails again → the
+        // manager gives up persisting for the session and warns the user once.
+        const auditSlot = flakyQuotaAuditSlot(new Set([1, 2]));
+        const session = inMemorySession();
+        const undoStack = new UndoStackManager({ storagePrefix: `qa4b`, storage: session });
+        const toastCalls: Array<{ severity: string; message: string }> = [];
+        const manager = new ActionManager({
+            recentActionsSlot: { get: () => undefined, set: () => undefined },
+            maxRecentActions: 10,
+            auditLogSlot: auditSlot,
+            undoStackManager: undoStack,
+            toast: (severity, message) => toastCalls.push({ severity, message }),
+            toastStrings: () => TEST_TOAST_STRINGS
+        });
+        manager.defineAction(undoableAction(`a.quota-hard`));
+        manager.dispatchAction(`a.quota-hard`);
+
+        // Exactly one warning toast, carrying the configured string.
+        expect(toastCalls).toEqual([{ severity: `warning`, message: `audit disabled` }]);
+        // It tried twice (initial set + post-eviction retry) and then gave up.
+        expect(auditSlot.callCount()).toBe(2);
+
+        // A later dispatch keeps the entry in memory but never touches the slot
+        // again — persistence stays disabled for the rest of the session.
+        manager.dispatchAction(`a.quota-hard`);
+        expect(auditSlot.callCount()).toBe(2);
+        expect(manager.getAuditLog()).toHaveLength(2);
+    });
+
     it(`drops payload when handler sets excludeFromAuditPayload`, () => {
         const rig = buildRig();
         const action = undoableAction(
@@ -764,6 +909,93 @@ describe(`ActionManager — transactions`, () => {
         expect(rig.manager.getUndoStack()).toHaveLength(1);
         await rig.manager.undo();
         expect(rig.manager.getUndoStack()).toHaveLength(0);
+    });
+
+    it(`partial-group undo pops already-inverted entries when an older entry has no handler (no double-invert)`, async () => {
+        const rig = buildRig();
+        const invertA = vi.fn(); // older — handler deregistered before undo
+        const invertB = vi.fn(); // newer — inverts fine
+        rig.manager.defineAction(undoableAction(`tx.a`, invertA));
+        rig.manager.defineAction(undoableAction(`tx.b`, invertB));
+        rig.manager.beginTransaction(`grp`);
+        rig.manager.dispatchAction(`tx.a`);
+        rig.manager.dispatchAction(`tx.b`);
+        rig.manager.endTransaction(`grp`);
+        expect(rig.manager.getUndoStack()).toHaveLength(2);
+
+        // Forge: the older entry's handler is gone by undo time.
+        rig.manager.getAction(`tx.a`)!.actionHandlers.clear();
+        await rig.manager.undo();
+
+        expect(invertB).toHaveBeenCalledOnce();
+        // Regression: tx.b was inverted, so it MUST be popped — it used to stay
+        // on the stack, letting the next undo invert it again.
+        expect(rig.manager.getUndoStack()).toHaveLength(0);
+        const redo = rig.manager.getRedoStack();
+        expect(redo.some((e) => e.actionId === `tx.b`)).toBe(true);
+        expect(redo.some((e) => e.actionId === `tx.a`)).toBe(false);
+
+        // A second undo must NOT re-invert tx.b.
+        await rig.manager.undo();
+        expect(invertB).toHaveBeenCalledOnce();
+    });
+
+    it(`partial-group undo pops already-inverted entries when an older entry is dropped after exhausting retries`, async () => {
+        const rig = buildRig({
+            historyConfig: { ...DEFAULT_ACTION_HISTORY_CONFIG, maxInvertRetries: 1 }
+        });
+        const invertOlder = vi.fn(() => {
+            throw new Error(`boom`);
+        });
+        const invertNewer = vi.fn();
+        rig.manager.defineAction(undoableAction(`tx.old`, invertOlder));
+        rig.manager.defineAction(undoableAction(`tx.new`, invertNewer));
+        rig.manager.beginTransaction(`grp`);
+        rig.manager.dispatchAction(`tx.old`);
+        rig.manager.dispatchAction(`tx.new`);
+        rig.manager.endTransaction(`grp`);
+
+        // Inverts tx.new (ok), then tx.old throws and is dropped (maxInvertRetries=1).
+        await rig.manager.undo();
+
+        expect(invertNewer).toHaveBeenCalledOnce();
+        expect(invertOlder).toHaveBeenCalledOnce();
+        expect(rig.manager.getUndoStack()).toHaveLength(0);
+        expect(rig.manager.getRedoStack().some((e) => e.actionId === `tx.new`)).toBe(true);
+
+        await rig.manager.undo();
+        expect(invertNewer).toHaveBeenCalledOnce();
+    });
+
+    it(`partial-group undo under retry budget keeps the throwing entry but pops the already-inverted ones`, async () => {
+        const rig = buildRig({
+            historyConfig: { ...DEFAULT_ACTION_HISTORY_CONFIG, maxInvertRetries: 3 }
+        });
+        const invertOlder = vi.fn(() => {
+            throw new Error(`bang`);
+        });
+        const invertNewer = vi.fn();
+        rig.manager.defineAction(undoableAction(`tx.o`, invertOlder));
+        rig.manager.defineAction(undoableAction(`tx.n`, invertNewer));
+        rig.manager.beginTransaction(`g`);
+        rig.manager.dispatchAction(`tx.o`);
+        rig.manager.dispatchAction(`tx.n`);
+        rig.manager.endTransaction(`g`);
+
+        // tx.n inverts ok; tx.o throws but is under the retry budget (kept).
+        await rig.manager.undo();
+
+        expect(invertNewer).toHaveBeenCalledOnce();
+        const undoStack = rig.manager.getUndoStack();
+        expect(undoStack).toHaveLength(1);
+        expect(undoStack[0]!.actionId).toBe(`tx.o`);
+        expect(undoStack[0]!.invertRetries).toBe(1);
+        expect(rig.manager.getRedoStack().some((e) => e.actionId === `tx.n`)).toBe(true);
+
+        // The retry re-attempts tx.o but must NOT re-invert the already-done tx.n.
+        await rig.manager.undo();
+        expect(invertNewer).toHaveBeenCalledOnce();
+        expect(invertOlder).toHaveBeenCalledTimes(2);
     });
 });
 

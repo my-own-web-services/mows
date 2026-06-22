@@ -294,6 +294,31 @@ describe(`SettingsPanel`, () => {
         expect(screen.getByText(`Top left`)).toBeInTheDocument();
     });
 
+    it(`renders the Units section with the temperature-unit control reflecting the active unit (QA-3)`, () => {
+        renderPanel({ currentTemperatureUnit: `fahrenheit` });
+        expect(screen.getByRole(`heading`, { name: `Units` })).toBeInTheDocument();
+        // The Select trigger shows the localised label of the current unit.
+        expect(screen.getByText(`Fahrenheit (°F)`)).toBeInTheDocument();
+    });
+
+    it(`defaults the temperature-unit control to Celsius (QA-3)`, () => {
+        renderPanel();
+        expect(screen.getByText(`Celsius (°C)`)).toBeInTheDocument();
+    });
+
+    it(`exposes core.temperatureUnit in the JSON view (QA-3)`, async () => {
+        const user = userEvent.setup();
+        const { ctx } = renderPanel();
+        ctx.settingsManager.setCore(`temperatureUnit`, `kelvin`);
+        await user.click(screen.getByRole(`button`, { name: `JSON` }));
+        const textareas = await screen.findAllByTestId(`codeviewer-mock`);
+        const textarea = textareas.find(
+            (el) => !(el as HTMLTextAreaElement).readOnly
+        ) as HTMLTextAreaElement;
+        const parsed = JSON.parse(textarea.value);
+        expect(parsed.core.temperatureUnit).toBe(`kelvin`);
+    });
+
     it(`exposes the toast slot inside core in the JSON view`, async () => {
         const user = userEvent.setup();
         const { ctx } = renderPanel();

@@ -21,7 +21,7 @@ const notify = () => {
     subscribers.forEach((cb) => cb(session));
 };
 
-export const beginDrag = (info: Omit<DragSession, "consumedBy">) => {
+export const beginDrag = (info: Omit<DragSession, `consumedBy`>) => {
     session = { ...info };
     notify();
 };

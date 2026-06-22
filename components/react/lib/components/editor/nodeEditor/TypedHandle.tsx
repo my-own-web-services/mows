@@ -25,10 +25,11 @@ const TypedHandle: React.FC<TypedHandleProps> = ({ id, portType, ...rest }) => {
 
     React.useEffect(() => {
         if (registry === null || nodeId === null) return;
+        const registryMap = registry.current;
         const key = portRegistryKey(nodeId, id);
-        registry.current.set(key, portType);
+        registryMap.set(key, portType);
         return () => {
-            registry.current.delete(key);
+            registryMap.delete(key);
         };
     }, [registry, nodeId, id, portType]);
 

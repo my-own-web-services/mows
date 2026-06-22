@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -131,6 +131,32 @@ describe(`Scheduler`, () => {
         );
         expect(screen.getByRole(`button`, { name: /Movable/ }).className).toMatch(/cursor-grab/);
         expect(screen.getByRole(`button`, { name: /Fixed/ }).className).not.toMatch(/cursor-grab/);
+    });
+
+    it(`reschedules an editable item by keyboard (ArrowDown nudges one slot, keeps duration) and ignores fixed items`, () => {
+        const onItemMove = vi.fn();
+        const items: ScheduleItem[] = [
+            { id: `m`, title: `Movable`, start: at(9), end: at(10), editable: true },
+            { id: `f`, title: `Fixed`, start: at(11), end: at(12) }
+        ];
+        render(
+            <Scheduler
+                events={items}
+                defaultDate={FOCUS}
+                defaultView={`week`}
+                slotMinutes={30}
+                onItemMove={onItemMove}
+            />
+        );
+        fireEvent.keyDown(screen.getByRole(`button`, { name: /Movable/ }), { key: `ArrowDown` });
+        expect(onItemMove).toHaveBeenCalledTimes(1);
+        const change = onItemMove.mock.calls[0]![1];
+        expect(change.start.getTime()).toBe(at(9, 30).getTime()); // +1 slot
+        expect(change.end.getTime() - change.start.getTime()).toBe(60 * 60_000); // duration kept
+
+        // A non-editable item exposes no keyboard handler → no move.
+        fireEvent.keyDown(screen.getByRole(`button`, { name: /Fixed/ }), { key: `ArrowDown` });
+        expect(onItemMove).toHaveBeenCalledTimes(1);
     });
 
     it(`leaves editable items non-draggable without an onItemMove handler`, () => {

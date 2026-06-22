@@ -240,7 +240,7 @@ export const exampleActions: Action[] = [
                         visibility: ActionVisibility.Shown,
                         icon: () => createElement(Trash2)
                     }),
-                    executeAction: (event) => {
+                    executeAction: (_event) => {
                         const confirmed =
                             typeof window === `undefined`
                                 ? true

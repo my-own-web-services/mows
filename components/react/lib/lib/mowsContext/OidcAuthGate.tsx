@@ -20,17 +20,17 @@ const MowsClientManager = withAuth(MowsClientManagerBase);
 export interface OidcAuthGateProps {
     readonly oidc: MowsOidcConfig;
     /** All manager props except the `auth`/`children` injected here. */
-    readonly managerProps: Omit<MowsClientManagerProps, "auth" | "children">;
+    readonly managerProps: Omit<MowsClientManagerProps, `auth` | `children`>;
     readonly onSigninCallback: (user: User | void) => void;
     readonly children: ReactNode;
 }
 
-export default function OidcAuthGate({
+const OidcAuthGate = ({
     oidc,
     managerProps,
     onSigninCallback,
     children
-}: OidcAuthGateProps) {
+}: OidcAuthGateProps) => {
     const oidcConfig = {
         userStore: new WebStorageStateStore({ store: window.localStorage }),
         authority: oidc.issuerUrl,
@@ -49,4 +49,6 @@ export default function OidcAuthGate({
             <MowsClientManager {...managerProps}>{children}</MowsClientManager>
         </AuthProvider>
     );
-}
+};
+
+export default OidcAuthGate;

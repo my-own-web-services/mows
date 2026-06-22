@@ -196,7 +196,7 @@ export const Lyrics = ({
                                     })}
                                 </span>
                             ) : (
-                                line.text || ` `
+                                line.text || ` `
                             );
 
                         // Keep typography stable across active/inactive

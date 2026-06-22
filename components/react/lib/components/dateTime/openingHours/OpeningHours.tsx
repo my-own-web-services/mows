@@ -95,6 +95,9 @@ export interface OpeningHoursProps {
     readonly trailing?: ReactNode;
     readonly className?: string;
     readonly style?: CSSProperties;
+    // A hyphenated property key can only be a string literal; the
+    // `quotes: backtick` rule has no valid backtick fix for it.
+    // eslint-disable-next-line quotes
     readonly "data-testid"?: string;
 }
 
@@ -268,13 +271,23 @@ export const OpeningHours = ({
         });
     }, [schedule, parsed, referenceNow, effectiveLocale, mergedStrings]);
 
+    // The week table only depends on the calendar DAY of `referenceNow`
+    // (its start-of-week anchor and the per-row `isToday` flag) — never the
+    // time of day. A day-stamp string compares equal across minute-ticks, so
+    // the live ticker re-renders the status line without rebuilding the entire
+    // week every minute; the table recomputes only at a day boundary (or when
+    // rules / locale / weekStart change).
+    const dayKey = `${referenceNow.getFullYear()}-${referenceNow.getMonth()}-${referenceNow.getDate()}`;
     const week: OpeningHoursWeek = useMemo(() => {
         if (schedule) return schedule.week;
         return buildOpeningHoursWeek(parsed, referenceNow, {
             locale: effectiveLocale,
             weekStart
         });
-    }, [schedule, parsed, referenceNow, effectiveLocale, weekStart]);
+        // `referenceNow` is intentionally absent: we key on `dayKey` so the
+        // week is not rebuilt on every minute-tick, only when the day changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [schedule, parsed, dayKey, effectiveLocale, weekStart]);
 
     if (!status && week.length === 0) return null;
 

@@ -113,49 +113,49 @@ const buildBehaviourEntries = (
         statement: statements.emptyState,
         testFile: TEST_FILE,
         testName: `renders the empty state when the audit log is empty`,
-        testLine: 137
+        testLine: 136
     },
     {
         statement: statements.newestFirst,
         testFile: TEST_FILE,
         testName: `renders one row per audit entry, newest first`,
-        testLine: 143
+        testLine: 142
     },
     {
         statement: statements.searchFilters,
         testFile: TEST_FILE,
         testName: `filters by the search box`,
-        testLine: 158
+        testLine: 157
     },
     {
         statement: statements.undoToHereInvokes,
         testFile: TEST_FILE,
         testName: `clicking "undo to here" invokes the handler invertAction`,
-        testLine: 188
+        testLine: 216
     },
     {
         statement: statements.otherTabMuted,
         testFile: TEST_FILE,
         testName: `renders other-tab entries muted, with no undo button`,
-        testLine: 205
+        testLine: 233
     },
     {
         statement: statements.unknownActionFallback,
         testFile: TEST_FILE,
         testName: `renders entries for unknown actions with the literal id and a dimmed style`,
-        testLine: 226
+        testLine: 254
     },
     {
         statement: statements.clearTwoStep,
         testFile: TEST_FILE,
         testName: `clear button clears the audit log on the second click`,
-        testLine: 242
+        testLine: 270
     },
     {
         statement: statements.xssSafe,
         testFile: TEST_FILE,
         testName: `renders describe.params via React text — never as raw markup (XSS-safe)`,
-        testLine: 263
+        testLine: 291
     }
 ];
 

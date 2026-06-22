@@ -121,42 +121,42 @@ export interface ShareDialogStrings {
 }
 
 const DEFAULT_STRINGS: ShareDialogStrings = {
-    titlePrefix: "Share",
-    subjectHeading: "Share with",
-    subjectTabUser: "User",
-    subjectTabUserGroup: "User group",
-    subjectTabPublic: "Anyone with the link",
-    subjectTabServerMember: "Anyone on this server",
-    subjectPickerPlaceholder: "Search…",
-    subjectPickerEmpty: "No match.",
-    subjectPickerTriggerEmpty: "Pick one…",
-    publicCardTitle: "Public access",
+    titlePrefix: `Share`,
+    subjectHeading: `Share with`,
+    subjectTabUser: `User`,
+    subjectTabUserGroup: `User group`,
+    subjectTabPublic: `Anyone with the link`,
+    subjectTabServerMember: `Anyone on this server`,
+    subjectPickerPlaceholder: `Search…`,
+    subjectPickerEmpty: `No match.`,
+    subjectPickerTriggerEmpty: `Pick one…`,
+    publicCardTitle: `Public access`,
     publicCardBody:
-        "Anyone, signed in or not, gains the actions below. Use only when the resource is meant to be open to the internet.",
-    serverMemberCardTitle: "Any signed-in user",
+        `Anyone, signed in or not, gains the actions below. Use only when the resource is meant to be open to the internet.`,
+    serverMemberCardTitle: `Any signed-in user`,
     serverMemberCardBody:
-        "Every authenticated member of this server gains the actions below. Anonymous visitors do not.",
-    actionsHeading: "Grant",
-    effectHeading: "Effect",
-    effectAllow: "Allow",
-    effectDeny: "Deny (override)",
-    errorPickSubject: "Pick someone to share with.",
-    errorPickAction: "Grant at least one action.",
+        `Every authenticated member of this server gains the actions below. Anonymous visitors do not.`,
+    actionsHeading: `Grant`,
+    effectHeading: `Effect`,
+    effectAllow: `Allow`,
+    effectDeny: `Deny (override)`,
+    errorPickSubject: `Pick someone to share with.`,
+    errorPickAction: `Grant at least one action.`,
     noSubjectsAvailable:
-        "Nothing to share with — no users, groups, or sentinels were supplied.",
-    cancel: "Cancel",
-    submit: "Share",
-    submitting: "Sharing…"
+        `Nothing to share with — no users, groups, or sentinels were supplied.`,
+    cancel: `Cancel`,
+    submit: `Share`,
+    submitting: `Sharing…`
 };
 
 const SUBJECT_TAB_ORDER: readonly ShareSubjectKind[] = [
-    "user",
-    "userGroup",
-    "serverMember",
-    "public"
+    `user`,
+    `userGroup`,
+    `serverMember`,
+    `public`
 ];
 
-const VALID_EFFECTS: ReadonlySet<ShareEffect> = new Set(["Allow", "Deny"]);
+const VALID_EFFECTS: ReadonlySet<ShareEffect> = new Set([`Allow`, `Deny`]);
 
 export const ShareDialog = ({
     open,
@@ -220,7 +220,7 @@ export const ShareDialog = ({
     }, [initialSubjectId, subjects, availableKinds, grouped]);
 
     const [selectedKind, setSelectedKind] = useState<ShareSubjectKind>(
-        initialSubject?.kind ?? availableKinds[0] ?? "user"
+        initialSubject?.kind ?? availableKinds[0] ?? `user`
     );
     const [selectedSubject, setSelectedSubject] = useState<
         ShareSubjectOption | undefined
@@ -228,7 +228,7 @@ export const ShareDialog = ({
     const [selectedActionIds, setSelectedActionIds] = useState<Set<string>>(
         () => applyImplications(new Set(initialActionIds ?? []), implicationsByAction)
     );
-    const [effect, setEffect] = useState<ShareEffect>("Allow");
+    const [effect, setEffect] = useState<ShareEffect>(`Allow`);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // Monotonically increasing submission id. handleSubmit captures
@@ -251,12 +251,12 @@ export const ShareDialog = ({
     useEffect(() => {
         if (!open) return;
         submissionIdRef.current += 1;
-        setSelectedKind(initialSubject?.kind ?? availableKinds[0] ?? "user");
+        setSelectedKind(initialSubject?.kind ?? availableKinds[0] ?? `user`);
         setSelectedSubject(initialSubject);
         setSelectedActionIds(
             applyImplications(new Set(initialActionIds ?? []), implicationsByAction)
         );
-        setEffect("Allow");
+        setEffect(`Allow`);
         setError(null);
         setSubmitting(false);
     }, [open, initialSubject, initialActionIds, implicationsByAction, availableKinds]);
@@ -264,7 +264,7 @@ export const ShareDialog = ({
     const handleKindChange = (kind: string) => {
         const next = kind as ShareSubjectKind;
         setSelectedKind(next);
-        if (next === "public" || next === "serverMember") {
+        if (next === `public` || next === `serverMember`) {
             // The sentinel subjects don't need a picker — auto-
             // select the first (and only) entry of that kind so
             // submitting works without an extra interaction.
@@ -372,24 +372,24 @@ export const ShareDialog = ({
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="flex flex-col gap-4 py-2">
+                <div className={`flex flex-col gap-4 py-2`}>
                     {availableKinds.length === 0 ? (
                         <p
-                            className="text-muted-foreground py-6 text-center text-sm"
-                            role="status"
+                            className={`text-muted-foreground py-6 text-center text-sm`}
+                            role={`status`}
                         >
                             {s.noSubjectsAvailable}
                         </p>
                     ) : (
                     <>
-                    <section className="flex flex-col gap-2">
-                        <h3 className="text-sm font-medium">{s.subjectHeading}</h3>
+                    <section className={`flex flex-col gap-2`}>
+                        <h3 className={`text-sm font-medium`}>{s.subjectHeading}</h3>
                         <Tabs value={selectedKind} onValueChange={handleKindChange}>
-                            <TabsList className="flex flex-wrap">
+                            <TabsList className={`flex flex-wrap`}>
                                 {availableKinds.map((kind) => (
                                     <TabsTrigger key={kind} value={kind}>
                                         {SUBJECT_KIND_ICON[kind]}
-                                        <span className="ml-1">
+                                        <span className={`ml-1`}>
                                             {subjectKindLabel(kind, s)}
                                         </span>
                                     </TabsTrigger>
@@ -399,7 +399,7 @@ export const ShareDialog = ({
                                 <TabsContent
                                     key={kind}
                                     value={kind}
-                                    className="mt-3 flex flex-col gap-2"
+                                    className={`mt-3 flex flex-col gap-2`}
                                 >
                                     <SubjectKindContent
                                         kind={kind}
@@ -413,14 +413,14 @@ export const ShareDialog = ({
                         </Tabs>
                     </section>
 
-                    <section className="flex flex-col gap-2">
-                        <h3 className="text-sm font-medium">{s.actionsHeading}</h3>
-                        <ul className="flex flex-col gap-2">
+                    <section className={`flex flex-col gap-2`}>
+                        <h3 className={`text-sm font-medium`}>{s.actionsHeading}</h3>
+                        <ul className={`flex flex-col gap-2`}>
                             {actions.map((action) => (
                                 <li key={action.id}>
                                     <Label
                                         htmlFor={`share-action-${action.id}`}
-                                        className="flex items-start gap-2 text-sm font-normal"
+                                        className={`flex items-start gap-2 text-sm font-normal`}
                                     >
                                         <Checkbox
                                             id={`share-action-${action.id}`}
@@ -429,10 +429,10 @@ export const ShareDialog = ({
                                                 toggleAction(action.id, checked === true)
                                             }
                                         />
-                                        <span className="flex flex-col gap-0.5">
+                                        <span className={`flex flex-col gap-0.5`}>
                                             <span>{action.label}</span>
                                             {action.description !== undefined && (
-                                                <span className="text-xs text-muted-foreground">
+                                                <span className={`text-xs text-muted-foreground`}>
                                                     {action.description}
                                                 </span>
                                             )}
@@ -444,8 +444,8 @@ export const ShareDialog = ({
                     </section>
 
                     {allowDeny && (
-                        <section className="flex flex-col gap-2">
-                            <h3 className="text-sm font-medium">{s.effectHeading}</h3>
+                        <section className={`flex flex-col gap-2`}>
+                            <h3 className={`text-sm font-medium`}>{s.effectHeading}</h3>
                             <RadioGroup
                                 value={effect}
                                 // Runtime-narrow the radio value
@@ -463,23 +463,23 @@ export const ShareDialog = ({
                                     if (VALID_EFFECTS.has(value as ShareEffect)) {
                                         setEffect(value as ShareEffect);
                                     } else {
-                                        setEffect("Allow");
+                                        setEffect(`Allow`);
                                     }
                                 }}
-                                className="flex gap-4"
+                                className={`flex gap-4`}
                             >
                                 <Label
-                                    htmlFor="share-effect-allow"
-                                    className="flex items-center gap-2 text-sm font-normal"
+                                    htmlFor={`share-effect-allow`}
+                                    className={`flex items-center gap-2 text-sm font-normal`}
                                 >
-                                    <RadioGroupItem id="share-effect-allow" value="Allow" />
+                                    <RadioGroupItem id={`share-effect-allow`} value={`Allow`} />
                                     {s.effectAllow}
                                 </Label>
                                 <Label
-                                    htmlFor="share-effect-deny"
-                                    className="flex items-center gap-2 text-sm font-normal"
+                                    htmlFor={`share-effect-deny`}
+                                    className={`flex items-center gap-2 text-sm font-normal`}
                                 >
-                                    <RadioGroupItem id="share-effect-deny" value="Deny" />
+                                    <RadioGroupItem id={`share-effect-deny`} value={`Deny`} />
                                     {s.effectDeny}
                                 </Label>
                             </RadioGroup>
@@ -487,7 +487,7 @@ export const ShareDialog = ({
                     )}
 
                     {error !== null && (
-                        <p className="text-sm text-destructive" role="alert">
+                        <p className={`text-sm text-destructive`} role={`alert`}>
                             {error}
                         </p>
                     )}
@@ -497,7 +497,7 @@ export const ShareDialog = ({
 
                 <DialogFooter>
                     <Button
-                        variant="outline"
+                        variant={`outline`}
                         onClick={() => onOpenChange(false)}
                         disabled={submitting}
                     >
@@ -516,10 +516,10 @@ export const ShareDialog = ({
 };
 
 const SUBJECT_KIND_ICON: Record<ShareSubjectKind, ReactNode> = {
-    user: <UserIcon className="size-3.5" />,
-    userGroup: <Users className="size-3.5" />,
-    public: <Globe className="size-3.5" />,
-    serverMember: <Server className="size-3.5" />
+    user: <UserIcon className={`size-3.5`} />,
+    userGroup: <Users className={`size-3.5`} />,
+    public: <Globe className={`size-3.5`} />,
+    serverMember: <Server className={`size-3.5`} />
 };
 
 const subjectKindLabel = (
@@ -527,13 +527,13 @@ const subjectKindLabel = (
     s: ShareDialogStrings
 ): string => {
     switch (kind) {
-        case "user":
+        case `user`:
             return s.subjectTabUser;
-        case "userGroup":
+        case `userGroup`:
             return s.subjectTabUserGroup;
-        case "public":
+        case `public`:
             return s.subjectTabPublic;
-        case "serverMember":
+        case `serverMember`:
             return s.subjectTabServerMember;
         default: {
             // Compile-time guard: extending ShareSubjectKind
@@ -560,21 +560,21 @@ const SubjectKindContent = ({
     onSelect,
     strings
 }: SubjectKindContentProps) => {
-    if (kind === "public") {
+    if (kind === `public`) {
         return (
             <SentinelCard
                 title={strings.publicCardTitle}
                 body={strings.publicCardBody}
-                selected={selected?.kind === "public"}
+                selected={selected?.kind === `public`}
             />
         );
     }
-    if (kind === "serverMember") {
+    if (kind === `serverMember`) {
         return (
             <SentinelCard
                 title={strings.serverMemberCardTitle}
                 body={strings.serverMemberCardBody}
-                selected={selected?.kind === "serverMember"}
+                selected={selected?.kind === `serverMember`}
             />
         );
     }
@@ -588,14 +588,14 @@ const SubjectKindContent = ({
             onSelect={onSelect}
             getId={(item) => item.id}
             matchesSearch={(item, search) => {
-                const haystack = `${item.label} ${item.description ?? ""} ${item.id}`;
+                const haystack = `${item.label} ${item.description ?? ``} ${item.id}`;
                 return haystack.toLowerCase().includes(search.toLowerCase());
             }}
             renderItemContent={(item) => (
-                <span className="flex flex-col gap-0.5">
+                <span className={`flex flex-col gap-0.5`}>
                     <span>{item.label}</span>
                     {item.description !== undefined && (
-                        <span className="text-xs text-muted-foreground">
+                        <span className={`text-xs text-muted-foreground`}>
                             {item.description}
                         </span>
                     )}
@@ -620,15 +620,15 @@ const SentinelCard = ({
 }) => (
     <div
         className={cn(
-            "rounded-md border p-3",
-            selected ? "border-primary bg-primary/5" : "border-border bg-muted/30"
+            `rounded-md border p-3`,
+            selected ? `border-primary bg-primary/5` : `border-border bg-muted/30`
         )}
         // The Tab itself controls selection; this card is a static
         // explanation. No interactive ARIA — Tabs already wires
         // role="tabpanel" around it.
     >
-        <p className="text-sm font-medium">{title}</p>
-        <p className="text-xs text-muted-foreground">{body}</p>
+        <p className={`text-sm font-medium`}>{title}</p>
+        <p className={`text-xs text-muted-foreground`}>{body}</p>
     </div>
 );
 

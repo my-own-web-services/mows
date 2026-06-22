@@ -57,6 +57,26 @@ export interface BaseTranslation {
         selectMapStyle: string;
         noMapStyleFound: string;
     };
+    /** Accessible labels / tooltips for the `<Map>` control overlay. */
+    map: {
+        zoomIn: string;
+        zoomOut: string;
+        resetBearing: string;
+        resetBearingAria: string;
+        show3DBuildings: string;
+        hide3DBuildings: string;
+        showYourLocation: string;
+        recenterOnLocation: string;
+        recenterHint: string;
+        waitingForFix: string;
+        yourLocation: string;
+        attribution: string;
+        showAttribution: string;
+        hideAttribution: string;
+        loadError: string;
+        containerMissing: string;
+        noStyleAvailable: string;
+    };
     settings: {
         title: string;
         description: string;
@@ -162,6 +182,15 @@ export interface BaseTranslation {
         undoNoHandler: string;
         undoDropped: string;
         auditPersistenceDisabled: string;
+    };
+    /** `disabledReasonText` surfaced (as a tooltip / aria description) when a
+     * built-in global action — login, logout, undo, redo — is currently
+     * unavailable. */
+    actionTooltips: {
+        alreadyLoggedIn: string;
+        notLoggedIn: string;
+        nothingToUndo: string;
+        nothingToRedo: string;
     };
     historyPanel: {
         title: string;

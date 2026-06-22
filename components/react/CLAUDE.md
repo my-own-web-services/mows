@@ -30,7 +30,10 @@ app-specific imports (no `filez-client-typescript`, no filez-named constants).
 - Use only arrow functions where possible (especially in classes). Enforced by
   ESLint.
 - All constants live in `lib/lib/constants.ts` (e.g. localStorage suffix names).
-- Run `pnpm lint:fix` to format files.
+- Run `pnpm lint:fix` to format files — but see the "ESLint `quotes: backtick`
+  gotcha" under Testing: `--fix` can emit invalid TS for hyphenated property
+  keys and import-type specifiers, so always `pnpm build` + `pnpm run build:site`
+  afterwards.
 - Do not use `bg-gray-50` and similar literal colors — use the semantic tokens
   (`bg-background`, `bg-card`, `text-foreground`, etc.). This is enforced by an
   ESLint `no-restricted-syntax` rule that bans `(bg|text|border|ring|…)-(zinc|
@@ -276,7 +279,36 @@ that exercises that mode is incomplete.
 - vitest with `@testing-library/jest-dom/vitest` + `@testing-library/react`.
   Setup: `vitest.config.ts` + `vitest.setup.ts`.
 - `pnpm test` to run.
+- **Lint is a gate, not optional.** `pnpm test` runs a `pretest` hook
+  (`pnpm run lint` → `eslint src lib`) *before* the suite, and CI's
+  `publish-react-components.yml` runs `pnpm test`, so a lint error blocks both
+  the local run and publishing. Run `pnpm lint:fix` to auto-fix the mechanical
+  rules, then fix the rest by hand until `pnpm lint` exits 0. Do not commit with
+  lint errors.
 - Run `pnpm build` first to surface TS errors before tests.
+
+## ESLint `quotes: backtick` gotcha — never blindly trust `--fix`
+
+The repo enforces `quotes: ['error', 'backtick']`. The base ESLint rule is not
+TypeScript-aware, so `pnpm lint:fix` will happily rewrite string literals that
+**must** stay quoted into backtick template literals, producing invalid TS:
+
+- Hyphenated property keys: `readonly "data-testid"?: string` — a template
+  literal is not a legal interface/object key.
+- Import-type specifiers: `x: import("./Foo").default` — `import(...)` in *type*
+  position requires a string literal (only *runtime* `import()` expressions
+  accept backticks).
+
+Both are unavoidable false positives. Keep them as `"..."` and silence the rule
+on that single line:
+
+```ts
+// eslint-disable-next-line quotes
+readonly "data-testid"?: string;
+```
+
+After any `pnpm lint:fix`, run `pnpm build` **and** `pnpm run build:site` — tsc
+alone misses `src/`-only breakage; esbuild/vite catch the invalid backticks.
 
 # Yalc workflow
 

@@ -183,7 +183,7 @@ const BehaviourSourceDialog = ({ state, onOpenChange }: DialogProps) => (
                         className={`flex h-[60vh] items-center justify-center gap-2 rounded-md border bg-muted/30 text-sm text-muted-foreground`}
                     >
                         <Loader2 className={`h-4 w-4 animate-spin`} aria-hidden />
-                        <span>{`Loading test source…`}</span>
+                        <span>Loading test source…</span>
                     </div>
                 ) : state.source instanceof Error ? (
                     <div

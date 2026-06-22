@@ -19,7 +19,7 @@ export interface AlertOptions {
     readonly title: string;
     readonly description?: string;
     readonly dismissLabel?: string;
-    readonly severity?: "info" | "warning" | "error" | "success";
+    readonly severity?: `info` | `warning` | `error` | `success`;
 }
 
 export interface PromptOptions {
@@ -42,9 +42,9 @@ interface RequestInternal {
 }
 
 export type ImperativeRequest =
-    | (ConfirmOptions & RequestInternal & { readonly kind: "confirm"; readonly resolve: (ok: boolean) => void })
-    | (AlertOptions & RequestInternal & { readonly kind: "alert"; readonly resolve: () => void })
-    | (PromptOptions & RequestInternal & { readonly kind: "prompt"; readonly resolve: (value: string | null) => void });
+    | (ConfirmOptions & RequestInternal & { readonly kind: `confirm`; readonly resolve: (ok: boolean) => void })
+    | (AlertOptions & RequestInternal & { readonly kind: `alert`; readonly resolve: () => void })
+    | (PromptOptions & RequestInternal & { readonly kind: `prompt`; readonly resolve: (value: string | null) => void });
 
 type Listener = (request: ImperativeRequest | null) => void;
 

@@ -55,7 +55,7 @@ import {
 // the imports — `lazy` is bound by the react import above; placing this between
 // import statements tripped a temporal-dead-zone error in Vite dev (white
 // screen: "Cannot access 'lazy' before initialization").
-const CodeViewer = lazy(() => import("@/components/code/codeViewer/CodeViewer"));
+const CodeViewer = lazy(() => import(`@/components/code/codeViewer/CodeViewer`));
 
 export interface SettingsPanelProps {
     readonly className?: string;
@@ -295,8 +295,8 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
                     >
                         {sections.map((s) => (
                             <Button
-                                type="button"
-                                variant="ghost"
+                                type={`button`}
+                                variant={`ghost`}
                                 key={s.id}
                                 onClick={() => scrollToSection(s.id)}
                                 className={cn(
@@ -309,7 +309,7 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
                                 {activeSection === s.id && (
                                     <span
                                         aria-hidden
-                                        className="bg-primary absolute inset-y-2 left-0 w-[3px] rounded-r"
+                                        className={`bg-primary absolute inset-y-2 left-0 w-[3px] rounded-r`}
                                     />
                                 )}
                                 {s.label}

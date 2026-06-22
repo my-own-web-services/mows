@@ -21,6 +21,26 @@ import {
 
 import type { ScheduleItem, SchedulerView, WeekStart } from "./types";
 
+/**
+ * Memoized `Intl.DateTimeFormat`. Constructing a formatter is comparatively
+ * expensive, and the scheduler builds many per render (an hour label per row,
+ * a heading per day, a time per event…). Cache by locale + options so each
+ * distinct formatter is constructed once for the lifetime of the page.
+ */
+const dtfCache = new Map<string, Intl.DateTimeFormat>();
+export const getDateTimeFormat = (
+    locale: string,
+    options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat => {
+    const key = `${locale}|${JSON.stringify(options)}`;
+    let fmt = dtfCache.get(key);
+    if (!fmt) {
+        fmt = new Intl.DateTimeFormat(locale, options);
+        dtfCache.set(key, fmt);
+    }
+    return fmt;
+};
+
 /** Number of days an agenda window spans forward from the focused date. */
 export const AGENDA_DAYS = 42;
 
@@ -84,7 +104,7 @@ export const weekdayHeadings = (
     weekStartsOn: WeekStart,
     width: `short` | `narrow` = `short`
 ): string[] => {
-    const fmt = new Intl.DateTimeFormat(locale, { weekday: width });
+    const fmt = getDateTimeFormat(locale, { weekday: width });
     // 2021-08-01 is a Sunday — a stable anchor independent of "today".
     const sunday = new Date(2021, 7, 1);
     return Array.from({ length: 7 }, (_, i) =>
@@ -100,10 +120,10 @@ export const formatTitle = (
     weekStartsOn: WeekStart
 ): string => {
     if (view === `month`) {
-        return new Intl.DateTimeFormat(locale, { month: `long`, year: `numeric` }).format(date);
+        return getDateTimeFormat(locale, { month: `long`, year: `numeric` }).format(date);
     }
     if (view === `day`) {
-        return new Intl.DateTimeFormat(locale, {
+        return getDateTimeFormat(locale, {
             weekday: `long`,
             day: `numeric`,
             month: `long`,
@@ -116,14 +136,14 @@ export const formatTitle = (
         // the per-day calendar-week (KW) labels carry the finer detail.
         const end = addDays(date, AGENDA_DAYS - 1);
         if (isSameMonth(date, end)) {
-            return new Intl.DateTimeFormat(locale, { month: `long`, year: `numeric` }).format(date);
+            return getDateTimeFormat(locale, { month: `long`, year: `numeric` }).format(date);
         }
         const sameYear = date.getFullYear() === end.getFullYear();
-        const startMonth = new Intl.DateTimeFormat(locale, {
+        const startMonth = getDateTimeFormat(locale, {
             month: `long`,
             ...(sameYear ? {} : { year: `numeric` })
         }).format(date);
-        const endMonth = new Intl.DateTimeFormat(locale, {
+        const endMonth = getDateTimeFormat(locale, {
             month: `long`,
             year: `numeric`
         }).format(end);
@@ -139,15 +159,15 @@ export const formatTitle = (
 export const formatRange = (start: Date, end: Date, locale: string): string => {
     const sameMonth = isSameMonth(start, end);
     const sameYear = start.getFullYear() === end.getFullYear();
-    const dayFmt = new Intl.DateTimeFormat(locale, { day: `numeric` });
-    const dayMonthFmt = new Intl.DateTimeFormat(locale, { day: `numeric`, month: `short` });
-    const fullFmt = new Intl.DateTimeFormat(locale, {
+    const dayFmt = getDateTimeFormat(locale, { day: `numeric` });
+    const dayMonthFmt = getDateTimeFormat(locale, { day: `numeric`, month: `short` });
+    const fullFmt = getDateTimeFormat(locale, {
         day: `numeric`,
         month: `short`,
         year: `numeric`
     });
     if (sameMonth && sameYear) {
-        const year = new Intl.DateTimeFormat(locale, { year: `numeric` }).format(start);
+        const year = getDateTimeFormat(locale, { year: `numeric` }).format(start);
         return `${dayFmt.format(start)} – ${dayMonthFmt.format(end)} ${year}`;
     }
     return `${fullFmt.format(start)} – ${fullFmt.format(end)}`;
@@ -155,11 +175,11 @@ export const formatRange = (start: Date, end: Date, locale: string): string => {
 
 /** "16:00", locale-aware (24h vs 12h follows the locale). */
 export const timeLabel = (date: Date, locale: string): string =>
-    new Intl.DateTimeFormat(locale, { hour: `numeric`, minute: `2-digit` }).format(date);
+    getDateTimeFormat(locale, { hour: `numeric`, minute: `2-digit` }).format(date);
 
 /** "Mo., 16. Juni" style label for agenda day headers. */
 export const dayHeadingLabel = (date: Date, locale: string): string =>
-    new Intl.DateTimeFormat(locale, {
+    getDateTimeFormat(locale, {
         weekday: `short`,
         day: `numeric`,
         month: `long`

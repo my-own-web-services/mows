@@ -9,7 +9,7 @@ import "./main.css";
 const STORAGE_PREFIX = `mows-example`;
 const SELECTED_LANGUAGE_KEY = `${STORAGE_PREFIX}_language`;
 
-type SupportedLocale = "en-US" | "de";
+type SupportedLocale = `en-US` | `de`;
 
 const pickInitialLocale = (): SupportedLocale => {
     const stored = localStorage.getItem(SELECTED_LANGUAGE_KEY);

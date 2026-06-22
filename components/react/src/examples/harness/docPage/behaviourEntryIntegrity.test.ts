@@ -20,17 +20,17 @@ interface ExtractedEntry {
 const REPO_ROOT = (() => {
     // Walk up from this file's directory until we find the package root
     // (the directory that contains both `lib/` and `src/`).
-    let dir = new URL(".", import.meta.url).pathname;
-    while (dir !== "/" && dir.length > 1) {
-        if (existsSync(join(dir, "lib")) && existsSync(join(dir, "src"))) return dir;
-        const parent = join(dir, "..");
+    let dir = new URL(`.`, import.meta.url).pathname;
+    while (dir !== `/` && dir.length > 1) {
+        if (existsSync(join(dir, `lib`)) && existsSync(join(dir, `src`))) return dir;
+        const parent = join(dir, `..`);
         if (parent === dir) break;
         dir = parent;
     }
     return process.cwd();
 })();
 
-const EXAMPLES_DIR = join(REPO_ROOT, "src", "examples");
+const EXAMPLES_DIR = join(REPO_ROOT, `src`, `examples`);
 
 const walk = (root: string, suffix: string): string[] => {
     const out: string[] = [];
@@ -50,7 +50,7 @@ const walk = (root: string, suffix: string): string[] => {
     return out;
 };
 
-const docPageFiles = walk(EXAMPLES_DIR, "DocPage.tsx");
+const docPageFiles = walk(EXAMPLES_DIR, `DocPage.tsx`);
 
 // Match every `{ … testFile: …, testName: \`…\`, testLine: N … }` literal
 // (fields may appear in any order). DocPages typically declare a
@@ -92,7 +92,7 @@ const extractEntries = (docPagePath: string, source: string): ExtractedEntry[] =
     for (const block of matches) {
         const file =
             block.match(TEST_FILE_STRING_RE)?.[1] ??
-            consts.get(block.match(TEST_FILE_IDENT_RE)?.[1] ?? "");
+            consts.get(block.match(TEST_FILE_IDENT_RE)?.[1] ?? ``);
         const lineRaw = block.match(TEST_LINE_RE)?.[1];
         const name = matchTestName(block);
         if (!file || !lineRaw || !name) continue;
@@ -107,11 +107,11 @@ const extractEntries = (docPagePath: string, source: string): ExtractedEntry[] =
 };
 
 const allEntries: ExtractedEntry[] = docPageFiles.flatMap((path) =>
-    extractEntries(path, readFileSync(path, "utf8"))
+    extractEntries(path, readFileSync(path, `utf8`))
 );
 
 const buildLineIndex = (sourceText: string): Map<string, number[]> => {
-    const lines = sourceText.split("\n");
+    const lines = sourceText.split(`\n`);
     const index = new Map<string, number[]>();
     // Single-line `it(\`name\`, …)`.
     const singleLineRes: RegExp[] = [
@@ -157,17 +157,17 @@ const buildLineIndex = (sourceText: string): Map<string, number[]> => {
     return index;
 };
 
-describe("BehaviourEntry integrity across all DocPages", () => {
-    it("finds at least one entry to verify (sanity check)", () => {
+describe(`BehaviourEntry integrity across all DocPages`, () => {
+    it(`finds at least one entry to verify (sanity check)`, () => {
         expect(allEntries.length).toBeGreaterThan(0);
     });
 
     for (const entry of allEntries) {
-        const absoluteTestPath = entry.testFile.startsWith("/")
+        const absoluteTestPath = entry.testFile.startsWith(`/`)
             ? entry.testFile
             : join(REPO_ROOT, entry.testFile);
         const label =
-            `${entry.docPagePath.replace(/.*\/examples\//, "examples/")} → ` +
+            `${entry.docPagePath.replace(/.*\/examples\//, `examples/`)} → ` +
             `${entry.testFile}:${entry.testLine} (${entry.testName.slice(0, 60)})`;
 
         it(label, () => {
@@ -175,7 +175,7 @@ describe("BehaviourEntry integrity across all DocPages", () => {
                 existsSync(absoluteTestPath),
                 `test file not found: ${entry.testFile}`
             ).toBe(true);
-            const lineIndex = buildLineIndex(readFileSync(absoluteTestPath, "utf8"));
+            const lineIndex = buildLineIndex(readFileSync(absoluteTestPath, `utf8`));
             const realLines = lineIndex.get(entry.testName);
             expect(
                 realLines,
@@ -184,7 +184,7 @@ describe("BehaviourEntry integrity across all DocPages", () => {
             // If the same name appears multiple times (uncommon), accept any of them.
             expect(
                 realLines!.includes(entry.testLine),
-                `testLine ${entry.testLine} does not match actual line(s) ${realLines!.join(", ")}`
+                `testLine ${entry.testLine} does not match actual line(s) ${realLines!.join(`, `)}`
             ).toBe(true);
         });
     }

@@ -480,7 +480,7 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                     disabled && `pointer-events-none opacity-60`,
                     className
                 )}
-                role="group"
+                role={`group`}
                 aria-label={ariaLabel ?? mergedStrings.editorAriaLabel}
             >
                 <div
@@ -488,7 +488,7 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                 >
                     <div
                         className={`inline-flex items-center rounded-md border bg-muted/40 p-0.5 text-xs`}
-                        role="tablist"
+                        role={`tablist`}
                     >
                         {COLOR_CURVES_CHANNELS.map((ch) => {
                             const styleEntry = CHANNEL_STYLES[ch];
@@ -496,8 +496,8 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                             const isActive = ch === activeChannel;
                             return (
                                 <button
-                                    type="button"
-                                    role="tab"
+                                    type={`button`}
+                                    role={`tab`}
                                     aria-selected={isActive}
                                     key={ch}
                                     onClick={() => setActiveChannel(ch)}
@@ -524,9 +524,9 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                     </div>
                     <div className={`flex items-center gap-1`}>
                         <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
+                            type={`button`}
+                            variant={`ghost`}
+                            size={`sm`}
                             onClick={handleResetChannel}
                             disabled={disabled}
                             className={`h-7 gap-1 px-2 text-xs`}
@@ -537,9 +537,9 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                         </Button>
                         {!hideResetAll && (
                             <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
+                                type={`button`}
+                                variant={`ghost`}
+                                size={`sm`}
                                 onClick={handleResetAll}
                                 disabled={disabled}
                                 className={`h-7 px-2 text-xs text-muted-foreground hover:text-foreground`}
@@ -573,42 +573,42 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                         <defs>
                             <linearGradient
                                 id={`${editorId}-x-axis`}
-                                x1="0"
-                                y1="0"
-                                x2="1"
-                                y2="0"
+                                x1={`0`}
+                                y1={`0`}
+                                x2={`1`}
+                                y2={`0`}
                             >
-                                <stop offset="0%" stopColor="black" />
-                                <stop offset="100%" stopColor="white" />
+                                <stop offset={`0%`} stopColor={`black`} />
+                                <stop offset={`100%`} stopColor={`white`} />
                             </linearGradient>
                             <linearGradient
                                 id={`${editorId}-y-axis`}
-                                x1="0"
-                                y1="1"
-                                x2="0"
-                                y2="0"
+                                x1={`0`}
+                                y1={`1`}
+                                x2={`0`}
+                                y2={`0`}
                             >
-                                <stop offset="0%" stopColor="black" />
-                                <stop offset="100%" stopColor="white" />
+                                <stop offset={`0%`} stopColor={`black`} />
+                                <stop offset={`100%`} stopColor={`white`} />
                             </linearGradient>
                         </defs>
 
                         {/* Axis gradient bars — left edge for output, bottom for input. */}
                         <rect
-                            x="0"
+                            x={`0`}
                             y={size - 8}
                             width={size}
-                            height="8"
+                            height={`8`}
                             fill={`url(#${editorId}-x-axis)`}
-                            opacity="0.55"
+                            opacity={`0.55`}
                         />
                         <rect
-                            x="0"
-                            y="0"
-                            width="8"
+                            x={`0`}
+                            y={`0`}
+                            width={`8`}
                             height={size}
                             fill={`url(#${editorId}-y-axis)`}
-                            opacity="0.55"
+                            opacity={`0.55`}
                         />
 
                         {/* Quartile grid lines. */}
@@ -627,14 +627,14 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
 
                         {/* Diagonal identity reference. */}
                         <line
-                            x1="0"
+                            x1={`0`}
                             y1={size}
                             x2={size}
-                            y2="0"
+                            y2={`0`}
                             stroke={`var(--border)`}
-                            strokeWidth="1"
-                            strokeDasharray="3 4"
-                            opacity="0.7"
+                            strokeWidth={`1`}
+                            strokeDasharray={`3 4`}
+                            opacity={`0.7`}
                         />
 
                         {showHistogram && histogram && (
@@ -648,7 +648,7 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
 
                         <path
                             d={curvePath}
-                            fill="none"
+                            fill={`none`}
                             stroke={channelStyle.stroke}
                             strokeWidth={`2`}
                             strokeLinecap={`round`}

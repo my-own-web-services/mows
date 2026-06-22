@@ -210,11 +210,8 @@ export const WeatherExpandable = ({
     const hasBody = hasExtras || hasForecast || attribution != null;
 
     const header = (
-        <div
-            className={`flex items-center justify-between gap-2`}
-            role={`region`}
-            aria-label={t.title}
-        >
+        <div className={`flex items-center justify-between gap-2`}>
+
             <div className={`flex items-center gap-2`}>
                 <span
                     className={`inline-flex items-center justify-center`}
@@ -323,7 +320,12 @@ export const WeatherExpandable = ({
                     )}
                     data-testid={`weather-expandable-forecast`}
                 >
-                    <div className={`flex gap-1 overflow-x-auto pb-0.5`}>
+                    <div
+                        className={`flex gap-1 overflow-x-auto pb-0.5`}
+                        tabIndex={0}
+                        role={`group`}
+                        aria-label={t.forecastLabel}
+                    >
                         {forecast!.map((day) => {
                             const minText = formatTemperature(day.temp_min, { withUnit: false });
                             const maxText = formatTemperature(day.temp_max, { withUnit: false });
@@ -399,6 +401,7 @@ export const WeatherExpandable = ({
             disabled={!hasBody}
             expandLabel={t.expandLabel}
             collapseLabel={t.collapseLabel}
+            regionLabel={t.title}
             header={header}
         >
             {body}

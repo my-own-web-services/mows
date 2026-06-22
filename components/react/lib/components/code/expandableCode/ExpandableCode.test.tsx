@@ -18,9 +18,7 @@ const wrap = (children: ReactNode) =>
 const stubScrollHeight = (height: number) => {
     Object.defineProperty(HTMLElement.prototype, `scrollHeight`, {
         configurable: true,
-        get() {
-            return height;
-        }
+        get: () => height
     });
 };
 
@@ -28,9 +26,7 @@ const restoreScrollHeight = () => {
     // Re-establish jsdom's default 0 value.
     Object.defineProperty(HTMLElement.prototype, `scrollHeight`, {
         configurable: true,
-        get() {
-            return 0;
-        }
+        get: () => 0
     });
 };
 
