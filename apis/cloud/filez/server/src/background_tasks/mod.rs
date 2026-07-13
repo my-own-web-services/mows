@@ -104,11 +104,13 @@ pub fn run_background_tasks(server_state: &ServerState) {
     tokio::spawn(async move {
         let mut consecutive_failures: u32 = 0;
         loop {
-            let sleep_secs = sleep_with_backoff(
-                COVER_RECONCILER_INTERVAL_SECONDS,
-                consecutive_failures,
-            );
-            tokio::time::sleep(std::time::Duration::from_secs(sleep_secs)).await;
+            // SEC §5.1: reconcile BEFORE sleeping. Cover rows for expiring
+            // Public/ServerMember Allows go stale by the passage of time (no
+            // row write fires the maintenance trigger), so a sleep-first loop
+            // left an expired share visible for up to a full interval after
+            // boot/restart. Running first heals that drift immediately and
+            // caps the worst-case staleness window to the interval measured
+            // from the previous successful sweep, not from process start.
             match cover_tables::reconcile_listing_cover_tables(&database).await {
                 Ok(n) => {
                     info!(rows_processed = n, "Cover-table reconciler tick complete");
@@ -122,6 +124,11 @@ pub fn run_background_tasks(server_state: &ServerState) {
                     );
                 }
             }
+            let sleep_secs = sleep_with_backoff(
+                COVER_RECONCILER_INTERVAL_SECONDS,
+                consecutive_failures,
+            );
+            tokio::time::sleep(std::time::Duration::from_secs(sleep_secs)).await;
         }
     });
 

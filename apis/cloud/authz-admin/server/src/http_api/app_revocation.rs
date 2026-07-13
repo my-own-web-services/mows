@@ -79,8 +79,8 @@ pub async fn forward_granted_apps(
             ))
         })?;
 
-    require_identity_header(&parts.headers)?;
-    let fwd_headers = build_forwarding_headers(&parts.headers);
+    require_identity_header(&parts.headers, state.allow_dev_identity_headers)?;
+    let fwd_headers = build_forwarding_headers(&parts.headers, state.allow_dev_identity_headers);
 
     // The upstream's body shape is `{}` today — the only inbound
     // field the BFF accepts (`upstream`) routes the request and
@@ -172,8 +172,8 @@ pub async fn forward_revoke_by_app(
             ))
         })?;
 
-    require_identity_header(&parts.headers)?;
-    let fwd_headers = build_forwarding_headers(&parts.headers);
+    require_identity_header(&parts.headers, state.allow_dev_identity_headers)?;
+    let fwd_headers = build_forwarding_headers(&parts.headers, state.allow_dev_identity_headers);
 
     let resp = state
         .http

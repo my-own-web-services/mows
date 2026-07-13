@@ -48,6 +48,12 @@ pub struct AuthzAdminConfig {
     /// filez-server base URL (no trailing slash). Empty string =>
     /// filez is not aggregated.
     pub filez_base_url: String,
+    /// SEC §2.8: when true, the unverified dev identity headers
+    /// (`x-realtime-user-id` / `x-filez-user-id`) are accepted as identity
+    /// and forwarded to upstreams. MUST be false in production — otherwise
+    /// any client can impersonate a user by setting a header. Defaults to
+    /// false; set `ALLOW_DEV_IDENTITY_HEADERS=true` only in dev.
+    pub allow_dev_identity_headers: bool,
 }
 
 #[tracing::instrument(level = "trace")]
@@ -62,5 +68,12 @@ pub fn from_env() -> anyhow::Result<AuthzAdminConfig> {
         bind_address: load_env("0.0.0.0", "BIND_ADDRESS", false, true)?,
         realtime_base_url: std::env::var("REALTIME_BASE_URL").unwrap_or_default(),
         filez_base_url: std::env::var("FILEZ_BASE_URL").unwrap_or_default(),
+        allow_dev_identity_headers: load_env(
+            "false",
+            "ALLOW_DEV_IDENTITY_HEADERS",
+            false,
+            true,
+        )?
+        .parse::<bool>()?,
     })
 }

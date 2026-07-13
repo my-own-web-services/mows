@@ -88,10 +88,21 @@ pub async fn delete_user(
         "Database operation to check access control",
         timing
     );
-    let transferred_groups = with_timing!(
+    let deletion_outcome = with_timing!(
         FilezUser::soft_delete_one(&database, &user_id).await?,
         "Database operation to delete user (with §7.5 ownership transfer)",
         timing
+    );
+    let transferred_groups = deletion_outcome.transferred_groups;
+
+    // SEC §2.4/§3.2: record the deauthorization side effects so the audit
+    // trail shows the account was fully cut off, not just flagged.
+    tracing::info!(
+        user_id = %user_id,
+        revoked_key_access_rows = deletion_outcome.revoked_key_access_rows,
+        dropped_subject_policies = deletion_outcome.dropped_subject_policies,
+        removed_group_memberships = deletion_outcome.removed_group_memberships,
+        "User soft-deleted and deauthorized (keys revoked, subject-targeted policies dropped, memberships removed)"
     );
 
     if transferred_groups > 0 {

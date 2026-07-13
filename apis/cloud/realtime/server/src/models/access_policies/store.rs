@@ -352,6 +352,10 @@ impl From<&AccessPolicy> for PolicyView {
             subject_id: p.subject_id,
             effect: p.effect,
             resource_scope: p.resource_scope,
+            // The engine buckets fetched direct / resource-group policies
+            // strictly by this id so one channel's policy can never be
+            // evaluated against another (SEC §2.1).
+            resource_id: p.resource_id,
         }
     }
 }

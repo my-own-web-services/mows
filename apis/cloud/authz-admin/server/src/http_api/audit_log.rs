@@ -98,8 +98,8 @@ pub async fn forward_audit_log(
 
     // SEC-2 / review-1 R2 — refuse anonymous; whitelisted header
     // passthrough. See `http_api::forwarder` for the rationale.
-    require_identity_header(&parts.headers)?;
-    let fwd_headers = build_forwarding_headers(&parts.headers);
+    require_identity_header(&parts.headers, state.allow_dev_identity_headers)?;
+    let fwd_headers = build_forwarding_headers(&parts.headers, state.allow_dev_identity_headers);
 
     // Hand the body through with the upstream's expected shape.
     // The BFF doesn't second-guess the caller's filters — the

@@ -109,6 +109,8 @@ tokio-postgres = { version = "0.7.13" }
 uuid = { workspace = true, features = ["serde", "v7"] }
 chrono = { workspace = true, features = ["serde"] }
 sha2 = { workspace = true, features = ["default"] }
+# SEC §2.9: constant-time comparison for API-key hash checks.
+subtle = "2.6"
 
 
 axum-server-timing = { version = "=3.0.0", optional = true }

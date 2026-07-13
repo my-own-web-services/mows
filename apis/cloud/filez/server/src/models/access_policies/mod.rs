@@ -282,6 +282,10 @@ impl From<&AccessPolicy> for mows_auth_core::PolicyView {
             subject_type: p.subject_type.into(),
             subject_id: p.subject_id.0.into(),
             resource_scope: p.resource_scope,
+            // The engine groups direct / resource-group policies strictly
+            // by this id so a policy authored for one resource can never
+            // be evaluated against another (SEC §2.1).
+            resource_id: p.resource_id,
         }
     }
 }

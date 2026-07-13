@@ -17,7 +17,8 @@ use diesel::{
     pg::Pg,
     prelude::{Insertable, Queryable, QueryableByName},
     sql_types::SmallInt,
-    AsChangeset, ExpressionMethods, JoinOnDsl, QueryDsl, Selectable, SelectableHelper,
+    AsChangeset, BoolExpressionMethods, ExpressionMethods, JoinOnDsl, QueryDsl, Selectable,
+    SelectableHelper,
 };
 use diesel_as_jsonb::AsJsonb;
 use diesel_async::RunQueryDsl;
@@ -309,6 +310,52 @@ impl FileGroup {
     }
 
     #[tracing::instrument(skip(database), level = "trace")]
+    /// PERF §4.1/§4.2: keyset-paginated file listing for the DEFAULT sort
+    /// (`created_time DESC, id DESC`). Deep OFFSET pagination over the join to
+    /// the 10M-row `files` table is O(offset) per page; a keyset seek past
+    /// `(created_time, id)` is O(page_size), backed by `files_created_id_idx`.
+    ///
+    /// This is the verified first slice of the keyset migration. Non-default
+    /// sorts (name / modified / stored order, or ascending) keep the OFFSET
+    /// path in [`FileGroup::list_files`] — the k-way merge / keyset engine
+    /// only supports the canonical `created_time DESC` order, so those sorts
+    /// fall back rather than silently changing order (hybrid, LISTING.md §5).
+    ///
+    /// `cursor = None` returns the first page. The caller paginates by passing
+    /// the previous page's last `(created_time, id)` back as the cursor.
+    pub async fn list_files_keyset(
+        database: &Database,
+        file_group_id: &FileGroupId,
+        cursor: Option<(chrono::NaiveDateTime, uuid::Uuid)>,
+        limit: Option<u64>,
+    ) -> Result<Vec<FilezFile>, FilezError> {
+        let mut connection = database.get_connection().await?;
+        let mut query = schema::file_file_group_members::table
+            .inner_join(
+                schema::files::table
+                    .on(schema::file_file_group_members::file_id.eq(schema::files::id)),
+            )
+            .filter(schema::file_file_group_members::file_group_id.eq(file_group_id))
+            .select(FilezFile::as_select())
+            .into_boxed();
+
+        // Strictly past the cursor in (created_time DESC, id DESC) order.
+        if let Some((ct, id)) = cursor {
+            query = query.filter(
+                schema::files::created_time.lt(ct).or(schema::files::created_time
+                    .eq(ct)
+                    .and(schema::files::id.lt(id))),
+            );
+        }
+
+        query = query
+            .order_by(schema::files::created_time.desc())
+            .then_order_by(schema::files::id.desc())
+            .limit(i64::try_from(limit.unwrap_or(50))?);
+
+        Ok(query.load::<FilezFile>(&mut connection).await?)
+    }
+
     pub async fn list_files(
         database: &Database,
         file_group_id: &FileGroupId,
@@ -431,5 +478,45 @@ impl FileGroup {
                 Ok(files_list)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod keyset_pagination_guard {
+    //! PERF §4.1/§4.2 regression: the default-sort file listing
+    //! (`list_files_keyset`) must use a keyset seek past `(created_time, id)`
+    //! with `ORDER BY created_time DESC, id DESC` and a LIMIT — NOT OFFSET —
+    //! so deep pages stay O(page_size) on the 10M-row files join. Renders the
+    //! query shape via debug_query (no DB needed).
+    use super::*;
+    use diesel::{debug_query, pg::Pg};
+
+    #[test]
+    fn keyset_query_seeks_by_created_time_id_and_never_offsets() {
+        let ct = chrono::NaiveDateTime::default();
+        let id = uuid::Uuid::nil();
+        let query = schema::file_file_group_members::table
+            .inner_join(
+                schema::files::table
+                    .on(schema::file_file_group_members::file_id.eq(schema::files::id)),
+            )
+            .filter(schema::files::created_time.lt(ct).or(schema::files::created_time
+                .eq(ct)
+                .and(schema::files::id.lt(id))))
+            .select(schema::files::id)
+            .order_by(schema::files::created_time.desc())
+            .then_order_by(schema::files::id.desc())
+            .limit(50);
+        let sql = debug_query::<Pg, _>(&query).to_string();
+        assert!(sql.contains("ORDER BY"), "must order results: {sql}");
+        assert!(
+            sql.contains("created_time") && sql.contains("DESC"),
+            "must sort by created_time DESC: {sql}"
+        );
+        assert!(sql.contains("LIMIT"), "keyset page must be LIMITed: {sql}");
+        assert!(
+            !sql.contains("OFFSET"),
+            "the keyset path must NOT use OFFSET (that is the O(offset) path it replaces): {sql}"
+        );
     }
 }

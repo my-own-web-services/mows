@@ -78,8 +78,15 @@ pub struct ListTagsRequestBody {
 
 #[derive(Deserialize, Serialize, ToSchema, Debug, Validate)]
 pub struct ListTagsSearch {
+    // SEC §2.2: bound the search-term length. The authoritative enforcement
+    // lives in `TagMember::list_all_tags_with_user_access`
+    // (`reject_overlong_tag_search`); these attributes document the limit and
+    // reject overlong terms at the API boundary when the extractor validates.
+    #[validate(max_length = 256)]
     pub plain_string: Option<String>,
+    #[validate(max_length = 256)]
     pub tag_key: Option<String>,
+    #[validate(max_length = 256)]
     pub tag_value: Option<String>,
     pub search_context: Option<ListTagsSearchContext>,
 }

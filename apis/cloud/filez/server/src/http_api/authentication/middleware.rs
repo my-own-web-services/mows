@@ -86,13 +86,23 @@ pub async fn authentication_middleware(
     let request_headers = request.headers();
     let request_method = request.method();
 
-    // AUTHENTICATION.md §4.2 + §8: prefer the `(idp_id,
-    // external_client_id)` composite from the introspected token over
-    // the Origin / SA-token path. Origin lookup remains as the
-    // documented fallback for the migration window — first-party apps
-    // whose Zitadel registration row hasn't been backfilled yet still
-    // resolve via Origin, and anonymous requests (no bearer token)
-    // still land on the sentinel `no-origin` app.
+    // AUTHENTICATION.md §4.2 + §8: resolve the requesting app by the
+    // `(idp_id, external_client_id)` composite from the introspected token.
+    //
+    // SEC §2.3: app identity is NEVER derived from the forgeable `Origin`
+    // header. When a token's `client_id` is not (yet) a registered app, and
+    // for anonymous requests, we fall back to `get_from_headers`, which now
+    // yields only a k8s-TokenReview-verified backend app or the fixed
+    // non-trusted `no-origin` sentinel — never an Origin-derived (and
+    // possibly trusted) app.
+    //
+    // §8 target state is a hard `403 UnknownApp` for a valid token whose
+    // client_id isn't registered. That is deferred until first-party SPA
+    // client_ids are registered in `apps.external_client_id` (there is no
+    // config value for the SPA client_id today — `OIDC_CLIENT_ID` is the
+    // API's own introspection client). Until then the non-trusted sentinel
+    // fallback keeps first-party auth working while denying the trust
+    // shortcut a rogue/unregistered client would otherwise never obtain.
     let requesting_app = match &introspection_result {
         Some(result) => match MowsApp::get_by_idp_and_external_client_id(
             &database,
@@ -112,7 +122,8 @@ pub async fn authentication_middleware(
             None => {
                 trace!(
                     client_id = %result.client_id,
-                    "No app row for (idp_id, external_client_id) — falling back to header-based lookup"
+                    "No app row for (idp_id, external_client_id) — using non-trusted \
+                     sentinel/SA-token resolution (Origin is never an authz input)"
                 );
                 MowsApp::get_from_headers(&database, &request_headers).await?
             }

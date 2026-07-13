@@ -49,6 +49,18 @@ pub struct PolicyView {
     /// Single = `resource_id` pins the target (historic default).
     /// OwnedByOwner / AccessibleByOwner apply to entire resource sets.
     pub resource_scope: ResourceScope,
+    /// The resource (or resource-group) this policy targets, mirroring
+    /// `access_policies.resource_id`. `Some` for `Single`-scope direct
+    /// and resource-group policies; `None` for type-level and
+    /// owner-scoped policies whose DB `resource_id` is NULL.
+    ///
+    /// The engine groups fetched direct / resource-group policies
+    /// **strictly** by this id, so a policy authored for resource B can
+    /// never be evaluated against resource A. Populating this wrong (or
+    /// leaving it `None` for a `Single` policy) makes the engine drop
+    /// the policy rather than mis-attribute it (fail-closed) — see the
+    /// grouping loops in `check::check_specific_resources` (SEC §2.1).
+    pub resource_id: Option<Uuid>,
 }
 
 /// Who is making the request — the input side of the engine.
@@ -114,6 +126,7 @@ mod tests {
             subject_type: SubjectType::UserGroup,
             subject_id: uuid(2),
             resource_scope: ResourceScope::Single,
+            resource_id: Some(uuid(5)),
         };
         let json = serde_json::to_value(&p).unwrap();
         let back: PolicyView = serde_json::from_value(json).unwrap();

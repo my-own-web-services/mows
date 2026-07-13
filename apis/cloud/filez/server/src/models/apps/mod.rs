@@ -180,6 +180,18 @@ impl MowsApp {
         }
     }
 
+    /// The fixed sentinel app for requests that carry no credential-verified
+    /// app identity — anonymous requests and (during the client_id-registration
+    /// migration) authenticated requests whose token `client_id` is not a
+    /// registered app. Id is `nil_uuid`, so it matches only any-app policies
+    /// (`context_app_ids = [nil]`); it never impersonates a registered app.
+    ///
+    /// SEC §2.7: this MUST be `trusted: false`. A trusted sentinel would let
+    /// the owner-trust short-circuit in `check_access` fire for any key-access
+    /// / session user (and, combined with the removed Origin path, for a
+    /// forged-Origin request), bypassing every Deny policy on the caller's own
+    /// resources. Trust is a property of registered, credential-verified apps
+    /// only — never a fallback default.
     #[tracing::instrument(level = "trace")]
     pub fn no_origin() -> Self {
         Self {
@@ -187,7 +199,7 @@ impl MowsApp {
             name: "Filez App with no origin".to_string(),
             description: Some("App with no origins".to_string()),
             origins: None,
-            trusted: true,
+            trusted: false,
             created_time: get_current_timestamp(),
             modified_time: get_current_timestamp(),
             app_type: AppType::Frontend,
@@ -280,28 +292,40 @@ impl MowsApp {
         Ok(app)
     }
 
+    /// Resolve the requesting app for a request that has no credential-verified
+    /// bearer-token app identity (the middleware resolves those by `client_id`).
+    ///
+    /// SEC §2.3: app identity is **never** derived from the client-controlled
+    /// `Origin` header. `Origin` is not a credential — any non-browser client
+    /// sets it freely, and the CORS layer only gates the reflected
+    /// `Access-Control-Allow-Origin` header, not server-side acceptance. The
+    /// previous implementation resolved the app from `Origin`, so a forged
+    /// `Origin: <primary_origin>` yielded the trusted first-party app and a
+    /// forged registered-app origin let anonymous outsiders read that app's
+    /// `context_app_ids`-scoped Public shares.
+    ///
+    /// The only remaining credential here is a k8s-TokenReview-verified service
+    /// account token (backend apps). Everything else — anonymous requests, and
+    /// authenticated requests whose `client_id` is unregistered — gets the
+    /// fixed non-trusted no-origin sentinel (AUTHENTICATION.md §8, rows 1/6).
+    ///
+    /// Note: registered Origins are still used for CORS (`server.rs`), which is
+    /// a legitimate browser-only concern, not an authorization input.
     #[tracing::instrument(skip(database), level = "trace")]
     pub async fn get_from_headers(
         database: &Database,
         request_headers: &axum::http::HeaderMap,
     ) -> Result<MowsApp, FilezError> {
         match request_headers
-            .get("origin")
+            .get(SERVICE_ACCOUNT_TOKEN_HEADER_NAME)
             .and_then(|v| v.to_str().ok())
             .map(|s| s.to_string())
         {
-            Some(origin) => Self::get_from_origin_string(database, &origin).await,
-            None => match request_headers
-                .get(SERVICE_ACCOUNT_TOKEN_HEADER_NAME)
-                .and_then(|v| v.to_str().ok())
-                .map(|s| s.to_string())
-            {
-                Some(token) => {
-                    trace!("Verifying Kubernetes service account token: {}", token);
-                    Self::verify_kubernetes_service_account_token(database, &token).await
-                }
-                None => Ok(MowsApp::no_origin()),
-            },
+            Some(token) => {
+                trace!("Verifying Kubernetes service account token");
+                Self::verify_kubernetes_service_account_token(database, &token).await
+            }
+            None => Ok(MowsApp::no_origin()),
         }
     }
 
@@ -532,10 +556,53 @@ mod constructor_idp_id_stamping {
         assert_eq!(app.idp_id, mows_auth_core::ZITADEL_IDP_ID);
     }
 
+    #[test]
+    fn no_origin_sentinel_is_not_trusted() {
+        // SEC §2.7: the anonymous / unregistered-client sentinel must never be
+        // trusted. A trusted sentinel would let the owner-trust short-circuit
+        // in check_access fire for key-access / session users and bypass every
+        // Deny policy on the caller's own resources.
+        assert!(
+            !MowsApp::no_origin().trusted,
+            "the no-origin sentinel MUST be non-trusted (SEC §2.7)"
+        );
+    }
+
     // first_party() and dev() both depend on the runtime config; they
     // are exercised by integration tests that bootstrap the config.
     // The direct-stamping pattern is identical to no_origin / new, so
     // these two suffice for the unit-level QA-8 guard.
+}
+
+#[cfg(test)]
+mod origin_is_not_an_authz_input_guard {
+    //! SEC §2.3 regression: `get_from_headers` (the app-identity resolver for
+    //! requests without a credential-verified bearer client_id) must NOT
+    //! derive identity from the forgeable `Origin` header. It may only verify
+    //! a k8s service-account token or return the non-trusted sentinel. This
+    //! source guard fails if a refactor reintroduces Origin-based resolution
+    //! on the authorization path. (Origin stays a legitimate CORS input in
+    //! server.rs — that is not covered here.)
+    const MOD_SRC: &str = include_str!("mod.rs");
+
+    #[test]
+    fn get_from_headers_does_not_read_origin() {
+        let start = MOD_SRC
+            .find("pub async fn get_from_headers(")
+            .expect("get_from_headers present");
+        let rest = &MOD_SRC[start..];
+        // First function-level closing brace ends the body.
+        let end = rest.find("\n    }").expect("get_from_headers body end");
+        let body = &rest[..end];
+        assert!(
+            !body.contains("get_from_origin_string"),
+            "get_from_headers must not resolve app identity from Origin (SEC §2.3)"
+        );
+        assert!(
+            !body.contains("\"origin\""),
+            "get_from_headers must not read the Origin header (SEC §2.3)"
+        );
+    }
 }
 
 #[cfg(test)]

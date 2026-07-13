@@ -320,6 +320,7 @@ mod boundary_helpers {
         use chrono::NaiveDateTime;
         let policy_uuid = Uuid::new_v4();
         let subject_uuid = Uuid::new_v4();
+        let resource_uuid = Uuid::new_v4();
         let policy = AccessPolicy {
             id: AccessPolicyId(policy_uuid.into()),
             name: "test".to_string(),
@@ -330,7 +331,7 @@ mod boundary_helpers {
             subject_id: crate::models::access_policies::AccessPolicySubjectId(subject_uuid.into()),
             context_app_ids: vec![MowsAppId::nil()],
             resource_type: AccessPolicyResourceType::File,
-            resource_id: None,
+            resource_id: Some(resource_uuid),
             actions: vec![AccessPolicyAction::FilezFilesGet],
             effect: Effect::Deny,
             resource_scope: mows_auth_core::types::ResourceScope::Single,
@@ -343,5 +344,8 @@ mod boundary_helpers {
         assert_eq!(view.subject_id, subject_uuid);
         assert_eq!(view.effect, mows_auth_core::types::Effect::Deny);
         assert_eq!(view.subject_type, mows_auth_core::types::SubjectType::UserGroup);
+        // SEC §2.1: the From impl MUST preserve resource_id so the engine
+        // buckets the policy against its true resource, not resource_ids[0].
+        assert_eq!(view.resource_id, Some(resource_uuid));
     }
 }

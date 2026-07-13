@@ -4731,6 +4731,17 @@
                   "$ref": "#/components/schemas/FilezFile"
                 }
               },
+              "next_cursor": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FileKeysetCursor",
+                    "description": "Keyset cursor for the next page (default sort only). `None` when the\nlast page was reached or an explicit sort used OFFSET pagination."
+                  }
+                ]
+              },
               "total_count": {
                 "type": "integer",
                 "format": "int64",
@@ -6592,6 +6603,24 @@
           "Dynamic"
         ]
       },
+      "FileKeysetCursor": {
+        "type": "object",
+        "description": "Keyset cursor for the default `(created_time DESC, id DESC)` file order.",
+        "required": [
+          "created_time",
+          "file_id"
+        ],
+        "properties": {
+          "created_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "FileMetadata": {
         "type": "object",
         "required": [
@@ -7965,6 +7994,17 @@
           "file_group_id"
         ],
         "properties": {
+          "cursor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FileKeysetCursor",
+                "description": "Keyset pagination cursor for the DEFAULT sort (`created_time DESC`).\nPass the previous page's `next_cursor`; omit for the first page."
+              }
+            ]
+          },
           "file_group_id": {
             "$ref": "#/components/schemas/FileGroupId"
           },
@@ -7974,6 +8014,7 @@
               "null"
             ],
             "format": "int64",
+            "description": "OFFSET pagination cursor. Used only for explicit (non-default) sorts.\nFor the default `created_time DESC` sort the keyset `cursor` is used\ninstead and `from_index` is ignored (PERF §4.1/§4.2).",
             "minimum": 0
           },
           "limit": {
@@ -8008,6 +8049,17 @@
             "items": {
               "$ref": "#/components/schemas/FilezFile"
             }
+          },
+          "next_cursor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FileKeysetCursor",
+                "description": "Keyset cursor for the next page (default sort only). `None` when the\nlast page was reached or an explicit sort used OFFSET pagination."
+              }
+            ]
           },
           "total_count": {
             "type": "integer",

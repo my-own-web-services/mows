@@ -56,7 +56,13 @@ async fn main() -> anyhow::Result<()> {
         info!(upstream = up.key, base_url = up.base_url, "upstream registered");
     }
 
-    let state = AppState::new(registry)?;
+    if cfg.allow_dev_identity_headers {
+        tracing::warn!(
+            "ALLOW_DEV_IDENTITY_HEADERS is enabled — unverified x-realtime-user-id / \
+             x-filez-user-id headers are trusted. This MUST be off in production (SEC §2.8)."
+        );
+    }
+    let state = AppState::new(registry, cfg.allow_dev_identity_headers)?;
     let router = build_api_router().with_state(state);
     let (axum_router, _openapi) = OpenApiRouter::split_for_parts(router);
 

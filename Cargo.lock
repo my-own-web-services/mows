@@ -2771,6 +2771,7 @@ dependencies = [
  "serde_with",
  "serde_yaml_neo",
  "sha2",
+ "subtle",
  "thiserror 2.0.12",
  "thiserror-context",
  "tokio",

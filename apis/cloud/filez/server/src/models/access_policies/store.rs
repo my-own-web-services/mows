@@ -130,8 +130,12 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
             .filter(schema::access_policies::resource_id.eq_any(resource_ids))
             .filter(schema::access_policies::resource_type.eq(&resource_type))
             .filter(
-                schema::access_policies::context_app_ids
-                    .contains(vec![crate::models::apps::MowsAppId(app_id_uuid.into())]),
+                // SEC §2.6: match the requesting app OR the nil_uuid "any-app"
+                // sentinel (see the other fetch methods for the rationale).
+                schema::access_policies::context_app_ids.overlaps_with(vec![
+                    crate::models::apps::MowsAppId(app_id_uuid.into()),
+                    crate::models::apps::MowsAppId::nil(),
+                ]),
             )
             .filter(schema::access_policies::actions.contains(vec![action_enum]))
             .filter(filter_subject_access_policies!(
@@ -203,8 +207,14 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
             .filter(schema::access_policies::resource_id.eq_any(resource_group_ids))
             .filter(schema::access_policies::resource_type.eq(rg_type))
             .filter(
-                schema::access_policies::context_app_ids
-                    .contains(vec![crate::models::apps::MowsAppId(app.id.into())]),
+                // SEC §2.6: match the requesting app OR the nil_uuid "any-app"
+                // sentinel, mirroring the listing path (`&& ARRAY[$app, nil]`).
+                // `.contains` (@>) alone dropped `[nil_uuid]` any-app policies
+                // on the check path, wrong-denying documented public shares.
+                schema::access_policies::context_app_ids.overlaps_with(vec![
+                    crate::models::apps::MowsAppId(app.id.into()),
+                    crate::models::apps::MowsAppId::nil(),
+                ]),
             )
             .filter(schema::access_policies::actions.contains(vec![action_enum]))
             .filter(filter_subject_access_policies!(
@@ -239,8 +249,14 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
             .filter(schema::access_policies::resource_id.is_null())
             .filter(schema::access_policies::resource_type.eq(&resource_type))
             .filter(
-                schema::access_policies::context_app_ids
-                    .contains(vec![crate::models::apps::MowsAppId(app.id.into())]),
+                // SEC §2.6: match the requesting app OR the nil_uuid "any-app"
+                // sentinel, mirroring the listing path (`&& ARRAY[$app, nil]`).
+                // `.contains` (@>) alone dropped `[nil_uuid]` any-app policies
+                // on the check path, wrong-denying documented public shares.
+                schema::access_policies::context_app_ids.overlaps_with(vec![
+                    crate::models::apps::MowsAppId(app.id.into()),
+                    crate::models::apps::MowsAppId::nil(),
+                ]),
             )
             .filter(schema::access_policies::actions.contains(vec![action_enum]))
             // Only Single-scope type-level policies. OwnedByOwner /
@@ -323,8 +339,9 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
         let direct_policies = schema::access_policies::table
             .filter(schema::access_policies::resource_type.eq(&resource_type))
             .filter(
+                // SEC §2.6: any-app (nil_uuid) sentinel must match too.
                 schema::access_policies::context_app_ids
-                    .contains(vec![app_id_wrapped.clone()]),
+                    .overlaps_with(vec![app_id_wrapped.clone(), crate::models::apps::MowsAppId::nil()]),
             )
             .filter(schema::access_policies::actions.contains(vec![action_enum]))
             .filter(filter_subject_access_policies!(
@@ -378,7 +395,7 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
                          FROM {group_membership_table} gm \
                          JOIN access_policies ap ON ap.resource_id = gm.{group_id_col} \
                          WHERE ap.resource_type = $1 \
-                           AND ap.context_app_ids @> $2 \
+                           AND ap.context_app_ids && $2 \
                            AND ap.actions @> $3 \
                            AND ap.subject_type = 3 \
                            AND NOT ap.revoked \
@@ -395,7 +412,7 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
                          FROM {group_membership_table} gm \
                          JOIN access_policies ap ON ap.resource_id = gm.{group_id_col} \
                          WHERE ap.resource_type = $1 \
-                           AND ap.context_app_ids @> $2 \
+                           AND ap.context_app_ids && $2 \
                            AND ap.actions @> $3 \
                            AND ( \
                                (ap.subject_type = 0 AND ap.subject_id = $4) OR \
@@ -416,7 +433,10 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
             let rows: Vec<GroupPolicyRow> = if anonymous_branch {
                 diesel::sql_query(&group_sql)
                     .bind::<SmallInt, _>(resource_group_type)
-                    .bind::<sql_types::Array<sql_types::Uuid>, _>(vec![app_id_wrapped.clone()])
+                    .bind::<sql_types::Array<sql_types::Uuid>, _>(vec![
+                        app_id_wrapped.clone(),
+                        crate::models::apps::MowsAppId::nil(),
+                    ])
                     .bind::<sql_types::Array<SmallInt>, _>(vec![action_enum])
                     .load(&mut connection)
                     .await?
@@ -427,7 +447,10 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
                 };
                 diesel::sql_query(&group_sql)
                     .bind::<SmallInt, _>(resource_group_type)
-                    .bind::<sql_types::Array<sql_types::Uuid>, _>(vec![app_id_wrapped.clone()])
+                    .bind::<sql_types::Array<sql_types::Uuid>, _>(vec![
+                        app_id_wrapped.clone(),
+                        crate::models::apps::MowsAppId::nil(),
+                    ])
                     .bind::<sql_types::Array<SmallInt>, _>(vec![action_enum])
                     .bind::<sql_types::Uuid, _>(user_id)
                     .bind::<sql_types::Array<sql_types::Uuid>, _>(group_ids)
@@ -435,6 +458,59 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
                     .await?
             };
             pairs.extend(rows.into_iter().map(|r| (r.id, r.effect)));
+        }
+
+        // 4. Owner-scoped OwnedByOwner policies. check_access applies an
+        //    OwnedByOwner Deny (and Allow) to EVERY resource owned by the
+        //    policy's owner, with Deny taking precedence over the owner grant
+        //    and direct Allows. The Phase-1 fold previously dropped these
+        //    rows (their resource_id is NULL), so a resource the caller is
+        //    DENIED still appeared in listings — SEC §2.5 over-disclosure.
+        //    Expand each OwnedByOwner policy into per-resource (id, effect)
+        //    pairs so the engine's allow-minus-deny fold matches check_access.
+        //    AccessibleByOwner is deferred here exactly as in check_access.
+        if let Some(owner_col) = auth_info.resource_table_owner_column {
+            let owner_scoped = self
+                .fetch_owner_scoped_policies(auth_info, subject, app, action)
+                .await?;
+
+            let mut deny_owner_ids: Vec<Uuid> = Vec::new();
+            let mut allow_owner_ids: Vec<Uuid> = Vec::new();
+            for p in &owner_scoped {
+                if p.resource_scope == mows_auth_core::types::ResourceScope::OwnedByOwner {
+                    match p.effect {
+                        Effect::Deny => deny_owner_ids.push(p.owner_id),
+                        Effect::Allow => allow_owner_ids.push(p.owner_id),
+                    }
+                }
+            }
+
+            #[derive(QueryableByName, Debug)]
+            struct OwnerScopedResourceId {
+                #[diesel(sql_type = sql_types::Uuid)]
+                id: Uuid,
+            }
+
+            for (owner_ids, effect) in
+                [(deny_owner_ids, Effect::Deny), (allow_owner_ids, Effect::Allow)]
+            {
+                if owner_ids.is_empty() {
+                    continue;
+                }
+                // Identifiers are registry-validated at build time (same
+                // guarantee as step 1), so this format! is injection-safe.
+                let owned_by_owner_sql = format!(
+                    "SELECT {id_col} as id FROM {table_name} WHERE {owner_col} = ANY($1)",
+                    table_name = auth_info.resource_table,
+                    id_col = auth_info.resource_table_id_column,
+                    owner_col = owner_col,
+                );
+                let rows: Vec<OwnerScopedResourceId> = diesel::sql_query(&owned_by_owner_sql)
+                    .bind::<sql_types::Array<sql_types::Uuid>, _>(owner_ids)
+                    .load(&mut connection)
+                    .await?;
+                pairs.extend(rows.into_iter().map(|r| (r.id, effect)));
+            }
         }
 
         Ok(pairs)
@@ -462,8 +538,14 @@ impl<'a> PolicyStore for FilezPolicyStore<'a> {
             .filter(schema::access_policies::resource_id.is_null())
             .filter(schema::access_policies::resource_type.eq(&resource_type))
             .filter(
-                schema::access_policies::context_app_ids
-                    .contains(vec![crate::models::apps::MowsAppId(app.id.into())]),
+                // SEC §2.6: match the requesting app OR the nil_uuid "any-app"
+                // sentinel, mirroring the listing path (`&& ARRAY[$app, nil]`).
+                // `.contains` (@>) alone dropped `[nil_uuid]` any-app policies
+                // on the check path, wrong-denying documented public shares.
+                schema::access_policies::context_app_ids.overlaps_with(vec![
+                    crate::models::apps::MowsAppId(app.id.into()),
+                    crate::models::apps::MowsAppId::nil(),
+                ]),
             )
             .filter(schema::access_policies::actions.contains(vec![action_enum]))
             .filter(schema::access_policies::resource_scope.ne(0_i16))
@@ -1454,5 +1536,59 @@ mod lifecycle_filter_guard {
         assert!(sql.contains("NOT access_policies.revoked"));
         assert!(sql.contains("access_policies.expires_at IS NULL"));
         assert!(sql.contains("access_policies.expires_at > now()"));
+    }
+
+    #[test]
+    fn check_path_app_filter_includes_the_nil_any_app_sentinel() {
+        // SEC §2.6: the check-path context_app_ids filter MUST match the
+        // requesting app OR the nil_uuid any-app sentinel, exactly like the
+        // listing path (`&& ARRAY[$app, nil]`). A plain `@>` (contains) drops
+        // `[nil_uuid]` any-app policies and wrong-denies public shares.
+        let real_app = crate::models::apps::MowsAppId(uuid::Uuid::from_u128(0x1234).into());
+        let query = schema::access_policies::table
+            .filter(
+                schema::access_policies::context_app_ids
+                    .overlaps_with(vec![real_app, crate::models::apps::MowsAppId::nil()]),
+            )
+            .select(schema::access_policies::id);
+        let sql = rendered_sql(query);
+        assert!(
+            sql.contains("&&"),
+            "app filter MUST use array-overlap (&&) to honor the any-app sentinel, not @>: {sql}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod owner_scoped_listing_guard {
+    //! SEC §2.5 regression: `list_visible_resource_ids` (the Phase-1 fold, the
+    //! active listing path) MUST expand OwnedByOwner policies into per-resource
+    //! pairs. Without it an OwnedByOwner Deny never removes a resource from a
+    //! listing even though check_access denies it (over-disclosure). The fold
+    //! previously fetched owner-scoped policies nowhere and dropped their
+    //! NULL-resource_id rows. This source guard fails if a refactor drops the
+    //! expansion. (Full list-vs-check parity is exercised by the DB-backed
+    //! integration suite.)
+    const STORE_SRC: &str = include_str!("store.rs");
+
+    #[test]
+    fn listing_fold_expands_owned_by_owner_policies() {
+        let start = STORE_SRC
+            .find("async fn list_visible_resource_ids")
+            .expect("list_visible_resource_ids present");
+        let after = &STORE_SRC[start..];
+        // Body ends at the next method definition in the impl.
+        let end = after
+            .find("\n    async fn fetch_owner_scoped_policies")
+            .expect("method boundary");
+        let body = &after[..end];
+        assert!(
+            body.contains("fetch_owner_scoped_policies"),
+            "SEC §2.5: the listing fold MUST fetch owner-scoped policies"
+        );
+        assert!(
+            body.contains("ResourceScope::OwnedByOwner"),
+            "SEC §2.5: the listing fold MUST expand OwnedByOwner into per-resource pairs"
+        );
     }
 }

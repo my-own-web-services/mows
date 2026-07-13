@@ -7,6 +7,7 @@ use diesel_async::RunQueryDsl;
 use mows_common_rust::utils::generate_id;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -128,7 +129,16 @@ impl KeyAccess {
         hasher.update(key.as_bytes());
         let computed_hash = format!("{:x}", hasher.finalize());
 
-        if computed_hash == key_access.key_hash {
+        // SEC §2.9: compare in constant time so the check leaks no timing
+        // about how many leading bytes of the stored hash matched. The key is
+        // a 595-bit CSPRNG value (`generate_id(100)`), so an unsalted SHA-256
+        // is not brute-forceable and a slow KDF (argon2id) would add cost
+        // without benefit; the only real defect was the byte-by-byte `==`.
+        let key_matches: bool = computed_hash
+            .as_bytes()
+            .ct_eq(key_access.key_hash.as_bytes())
+            .into();
+        if key_matches {
             let user = FilezUser::get_one_by_id(database, &user_id).await?;
             if user.user_type != FilezUserType::KeyAccess {
                 return Err(FilezError::Unauthorized(
@@ -142,5 +152,24 @@ impl KeyAccess {
                 "Invalid key access string".to_string(),
             ));
         }
+    }
+}
+
+#[cfg(test)]
+mod key_hash_compare_guard {
+    //! SEC §2.9: the API-key hash check must be constant-time (no early-exit
+    //! `==` on the hex string) so it leaks no timing about a partial match.
+    //! `get_user_by_key_access_string` uses `subtle::ConstantTimeEq::ct_eq`;
+    //! this pins the primitive's semantics the verify path relies on.
+    use subtle::ConstantTimeEq;
+
+    #[test]
+    fn ct_eq_matches_only_identical_equal_length_inputs() {
+        let a = "a3f9c0deadbeef";
+        assert!(bool::from(a.as_bytes().ct_eq(a.as_bytes())));
+        // Differ in the last byte only.
+        assert!(!bool::from(a.as_bytes().ct_eq("a3f9c0deadbeee".as_bytes())));
+        // Different length.
+        assert!(!bool::from(a.as_bytes().ct_eq("a3f9".as_bytes())));
     }
 }

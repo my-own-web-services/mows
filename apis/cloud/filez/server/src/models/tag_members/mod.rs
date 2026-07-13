@@ -21,7 +21,7 @@ use diesel::{
     pg::Pg,
     prelude::{Associations, Insertable, Queryable, QueryableByName},
     sql_types::SmallInt,
-    BoolExpressionMethods, ExpressionMethods, QueryDsl, Selectable,
+    BoolExpressionMethods, ExpressionMethods, PgTextExpressionMethods, QueryDsl, Selectable,
 };
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -31,6 +31,32 @@ use diesel_enum::DbEnum;
 use serde::{Deserialize, Serialize};
 use tracing::trace;
 use utoipa::ToSchema;
+
+/// SEC §2.2 defense-in-depth: cap the length of a tag search term so a
+/// pathological ILIKE pattern cannot be used to burn CPU. The injection
+/// vector itself is already closed by binding the term as a parameter.
+const MAX_TAG_SEARCH_LEN: usize = 256;
+
+fn reject_overlong_tag_search(term: &str) -> Result<(), FilezError> {
+    if term.chars().count() > MAX_TAG_SEARCH_LEN {
+        return Err(FilezError::InvalidRequest(format!(
+            "tag search term exceeds the {MAX_TAG_SEARCH_LEN}-character limit"
+        )));
+    }
+    Ok(())
+}
+
+/// Escape LIKE/ILIKE metacharacters so a search term matches literally.
+/// Backslash is Postgres's default ESCAPE character for LIKE patterns and
+/// the pattern is passed as a bound parameter, so escaping `\`, `%` and `_`
+/// here turns each into a literal. Single quotes need no handling — as bound
+/// data they can never terminate a SQL literal (SEC §2.2).
+fn escape_like_pattern(input: &str) -> String {
+    input
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
 
 #[derive(
     Debug,
@@ -444,30 +470,33 @@ impl TagMember {
             ))
             .into_boxed();
 
-        // Apply search filters if provided
+        // Apply search filters if provided. SEC §2.2: user-supplied search
+        // terms are bound as ILIKE parameters (never interpolated into SQL
+        // text) with their LIKE metacharacters escaped so the term matches
+        // literally. The previous implementation spliced these strings into
+        // a raw WHERE fragment via `format!` + `diesel::dsl::sql`, an
+        // authenticated blind-SQL-injection read oracle over the whole DB.
         if let Some(search) = search {
             if let Some(plain_string) = &search.plain_string {
-                let search_pattern = format!("%{}%", plain_string.to_lowercase());
-                query = query.filter(diesel::dsl::sql::<diesel::sql_types::Bool>(&format!(
-                    "LOWER(tags.key) LIKE '{}' OR LOWER(tags.value) LIKE '{}'",
-                    search_pattern, search_pattern
-                )));
+                reject_overlong_tag_search(plain_string)?;
+                let pattern = format!("%{}%", escape_like_pattern(plain_string));
+                query = query.filter(
+                    schema::tags::key
+                        .ilike(pattern.clone())
+                        .or(schema::tags::value.ilike(pattern)),
+                );
             }
 
             if let Some(tag_key) = &search.tag_key {
-                let key_pattern = format!("%{}%", tag_key.to_lowercase());
-                query = query.filter(diesel::dsl::sql::<diesel::sql_types::Bool>(&format!(
-                    "LOWER(tags.key) LIKE '{}'",
-                    key_pattern
-                )));
+                reject_overlong_tag_search(tag_key)?;
+                let pattern = format!("%{}%", escape_like_pattern(tag_key));
+                query = query.filter(schema::tags::key.ilike(pattern));
             }
 
             if let Some(tag_value) = &search.tag_value {
-                let value_pattern = format!("%{}%", tag_value.to_lowercase());
-                query = query.filter(diesel::dsl::sql::<diesel::sql_types::Bool>(&format!(
-                    "LOWER(tags.value) LIKE '{}'",
-                    value_pattern
-                )));
+                reject_overlong_tag_search(tag_value)?;
+                let pattern = format!("%{}%", escape_like_pattern(tag_value));
+                query = query.filter(schema::tags::value.ilike(pattern));
             }
         }
 
@@ -558,5 +587,62 @@ impl TagMember {
             .collect();
 
         Ok((final_results, total_count))
+    }
+}
+
+#[cfg(test)]
+mod tag_search_sql_injection_guard {
+    //! SEC §2.2 regression. Tag search terms must reach SQL as bound
+    //! parameters, never spliced into the query text via `format!`. We
+    //! render the exact ILIKE predicate shape and assert the payload is
+    //! parameterized and never appears as raw SQL.
+    use super::*;
+    use diesel::debug_query;
+
+    #[test]
+    fn plain_string_search_binds_the_term_instead_of_interpolating_it() {
+        let payload = "x'; DROP TABLE tags; -- ";
+        let pattern = format!("%{}%", escape_like_pattern(payload));
+        let query = schema::tags::table
+            .filter(
+                schema::tags::key
+                    .ilike(pattern.clone())
+                    .or(schema::tags::value.ilike(pattern)),
+            )
+            .select(schema::tags::id);
+        let rendered = debug_query::<Pg, _>(&query).to_string();
+        // Inspect only the SQL, not the "-- binds: [...]" trailer that
+        // (correctly) echoes the payload as bound data.
+        let sql = rendered.split("-- binds").next().unwrap_or(&rendered);
+        assert!(
+            sql.contains("ILIKE $"),
+            "search term must be a bound ILIKE parameter, got: {sql}"
+        );
+        assert!(
+            !sql.contains("DROP TABLE"),
+            "raw payload leaked into SQL text — SEC §2.2 regression: {sql}"
+        );
+        assert!(
+            !sql.contains('\''),
+            "SQL text must contain no inline string literal — SEC §2.2: {sql}"
+        );
+    }
+
+    #[test]
+    fn escape_like_pattern_neutralizes_like_metacharacters() {
+        assert_eq!(escape_like_pattern(r"100%_\x"), r"100\%\_\\x");
+        // Single quotes are safe as bound data and are left untouched.
+        assert_eq!(escape_like_pattern("a'b"), "a'b");
+    }
+
+    #[test]
+    fn overlong_tag_search_is_rejected() {
+        let ok = "a".repeat(MAX_TAG_SEARCH_LEN);
+        assert!(reject_overlong_tag_search(&ok).is_ok());
+        let too_long = "a".repeat(MAX_TAG_SEARCH_LEN + 1);
+        assert!(matches!(
+            reject_overlong_tag_search(&too_long),
+            Err(FilezError::InvalidRequest(_))
+        ));
     }
 }

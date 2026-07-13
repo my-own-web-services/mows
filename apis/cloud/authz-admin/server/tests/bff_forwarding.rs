@@ -94,9 +94,12 @@ async fn spawn_bff(realtime_url: String) -> SocketAddr {
         bind_address: "127.0.0.1".to_string(),
         realtime_base_url: realtime_url,
         filez_base_url: String::new(),
+        // SEC §2.8: exercise the dev-header forwarding path (these tests use
+        // x-realtime-user-id as a stand-in identity).
+        allow_dev_identity_headers: true,
     })
     .expect("from_config");
-    let state = AppState::new(registry).expect("AppState::new");
+    let state = AppState::new(registry, true).expect("AppState::new");
     let router = build_api_router().with_state(state);
     let (axum_router, _) = utoipa_axum::router::OpenApiRouter::split_for_parts(router);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")

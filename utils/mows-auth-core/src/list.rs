@@ -284,6 +284,11 @@ pub enum StreamSource {
     ViaResourceGroup,
     PublicMaterialized,
     ServerMemberMaterialized,
+    /// PERF §4.4: cover-backed stream for a single large user-group
+    /// (`user_group_accessible_resources`). Distinct from `DirectUserGroup`
+    /// (the live-join path) so the merge can attribute the source correctly
+    /// and never conflates the two.
+    LargeUserGroupMaterialized,
     OwnedByOwner,
     AccessibleByOwner,
 }
@@ -1340,7 +1345,10 @@ impl<'a, S: PolicyStore + ?Sized> LargeUserGroupCoverStream<'a, S> {
 #[async_trait]
 impl<'a, S: PolicyStore + ?Sized> SortedStream for LargeUserGroupCoverStream<'a, S> {
     fn source(&self) -> StreamSource {
-        StreamSource::DirectUserGroup
+        // PERF §4.4: this is the cover-backed large-user-group stream, NOT the
+        // live-join DirectUserGroup stream — tag it as such so the merge's
+        // source attribution is correct.
+        StreamSource::LargeUserGroupMaterialized
     }
 
     async fn next(&mut self) -> Result<Option<StreamItem>, AuthError> {

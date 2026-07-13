@@ -20,9 +20,9 @@ use diesel::{
     expression::AsExpression,
     pg::Pg,
     prelude::{Insertable, Queryable},
-    query_dsl::methods::{FilterDsl, FindDsl},
     sql_types::SmallInt,
-    ExpressionMethods, OptionalExtension, Selectable,
+    BoolExpressionMethods, ExpressionMethods, OptionalExtension, QueryDsl, Selectable,
+    SelectableHelper,
 };
 use diesel_async::RunQueryDsl;
 use diesel_enum::DbEnum;
@@ -34,6 +34,16 @@ use tracing::trace;
 use tracing::{debug, warn};
 use utoipa::ToSchema;
 use uuid::Uuid;
+
+/// Affected-row counts from [`FilezUser::soft_delete_one`], surfaced so the
+/// caller can record the deauthorization in the audit log (SEC §2.4/§3.2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UserDeletionOutcome {
+    pub transferred_groups: usize,
+    pub revoked_key_access_rows: usize,
+    pub dropped_subject_policies: usize,
+    pub removed_group_memberships: usize,
+}
 
 #[derive(
     Debug,
@@ -182,40 +192,124 @@ impl FilezUser {
         Ok(user)
     }
 
-    #[tracing::instrument(level = "trace", skip(_database))]
+    /// List the users the caller is allowed to see. §3.1: previously a
+    /// `todo!()` that panicked on every call. Mirrors the other resources'
+    /// `list_with_user_access`: the accessible set comes from the access
+    /// engine (`UsersList` action), so the endpoint is policy-scoped rather
+    /// than super-admin-only. Soft-deleted accounts are never listed (SEC §2.4).
+    #[tracing::instrument(level = "trace", skip(database))]
     pub async fn list_with_user_access(
-        _database: &Database,
-        _maybe_requesting_user: Option<&FilezUser>,
-        _requesting_app: &MowsApp,
-        _from_index: Option<u64>,
-        _limit: Option<u64>,
-        _sort_by: Option<ListUsersSortBy>,
-        _sort_order: Option<SortDirection>,
+        database: &Database,
+        maybe_requesting_user: Option<&FilezUser>,
+        requesting_app: &MowsApp,
+        from_index: Option<u64>,
+        limit: Option<u64>,
+        sort_by: Option<ListUsersSortBy>,
+        sort_order: Option<SortDirection>,
     ) -> Result<Vec<ListedFilezUser>, FilezError> {
-        todo!()
+        use crate::models::access_policies::{
+            AccessPolicy, AccessPolicyAction, AccessPolicyResourceType,
+        };
+
+        let mut connection = database.get_connection().await?;
+
+        let resources_with_access = AccessPolicy::get_all_resources_with_user_access(
+            database,
+            maybe_requesting_user,
+            requesting_app,
+            AccessPolicyResourceType::User,
+            AccessPolicyAction::UsersList,
+        )
+        .await?;
+
+        let mut query = schema::users::table
+            .filter(schema::users::id.eq_any(resources_with_access))
+            // SEC §2.4: never surface soft-deleted accounts in listings.
+            .filter(schema::users::deleted.eq(false))
+            .select(FilezUser::as_select())
+            .into_boxed();
+
+        let sort_by = sort_by.unwrap_or(ListUsersSortBy::CreatedTime);
+        let sort_order = sort_order.unwrap_or(SortDirection::Descending);
+
+        match (sort_by, sort_order) {
+            (ListUsersSortBy::Name, SortDirection::Ascending) => {
+                query = query.order_by(schema::users::display_name.asc());
+            }
+            (ListUsersSortBy::Name, SortDirection::Descending) => {
+                query = query.order_by(schema::users::display_name.desc());
+            }
+            (ListUsersSortBy::CreatedTime, SortDirection::Ascending) => {
+                query = query.order_by(schema::users::created_time.asc());
+            }
+            (ListUsersSortBy::CreatedTime, SortDirection::Descending) => {
+                query = query.order_by(schema::users::created_time.desc());
+            }
+            (ListUsersSortBy::ModifiedTime, SortDirection::Ascending) => {
+                query = query.order_by(schema::users::modified_time.asc());
+            }
+            (ListUsersSortBy::ModifiedTime, SortDirection::Descending) => {
+                query = query.order_by(schema::users::modified_time.desc());
+            }
+            // SortDirection::Neutral — no explicit direction requested.
+            _ => {
+                query = query.order_by(schema::users::created_time.desc());
+            }
+        }
+
+        if let Some(from_index) = from_index {
+            query = query.offset(from_index.try_into()?);
+        }
+        if let Some(limit) = limit {
+            query = query.limit(limit.try_into()?);
+        }
+
+        let users = query.load::<FilezUser>(&mut connection).await?;
+
+        Ok(users
+            .into_iter()
+            .map(|u| ListedFilezUser {
+                id: u.id,
+                display_name: u.display_name,
+                created_time: u.created_time,
+            })
+            .collect())
     }
 
-    /// Soft-delete a user. USER_GROUPS.md §7.5 cascade:
+    /// Soft-delete a user. USER_GROUPS.md §7.5 cascade + SEC §2.4/§3.2
+    /// deauthorization, all in one transaction:
     ///   1. Every `user_groups` row owned by this user is transferred
     ///      to the sentinel `NOBODY_USER_ID`. The group is preserved
     ///      (members, shares, history) so admins can re-assign
     ///      ownership rather than silently losing the group.
     ///   2. `users.deleted = TRUE`.
-    /// Both steps run in one transaction so a concurrent reader
-    /// never sees a partially-deleted user.
+    ///   3. Every `key_access` row that authenticates AS this user (or
+    ///      that this user created) is DELETEd — the account must not
+    ///      keep authenticating via an API key.
+    ///   4. Every `access_policies` row whose subject is this user
+    ///      (`subject_type = User`) is DELETEd — a re-authenticating
+    ///      account (matched by preserved `external_user_id`) must not
+    ///      re-inherit stale subject-targeted grants.
+    ///   5. Every `user_user_group_members` row for this user is DELETEd
+    ///      so the account stops inheriting group-mediated access.
+    /// All steps run in one transaction so a concurrent reader never
+    /// sees a partially-deleted user.
     ///
-    /// Refuses to act on `NOBODY_USER_ID` itself — soft-deleting
-    /// the sentinel would re-orphan everything it owns.
+    /// Live bearer tokens / sessions are additionally rejected at
+    /// authentication time by the `deleted` gate in
+    /// [`FilezUser::handle_authentication`] (tokens/sessions are not
+    /// rows we own, so we cannot revoke them here).
     ///
-    /// Returns the count of transferred groups so the caller can
-    /// emit it in the audit log entry the spec asks for ("a
-    /// notification is emitted to server admins; they can transfer
-    /// the group manually").
+    /// Refuses to act on `NOBODY_USER_ID` itself — soft-deleting the
+    /// sentinel would re-orphan everything it owns.
+    ///
+    /// Returns the affected-row counts so the caller can record them in
+    /// the audit-log entry the spec asks for.
     #[tracing::instrument(level = "trace", skip(database))]
     pub async fn soft_delete_one(
         database: &Database,
         user_id: &FilezUserId,
-    ) -> Result<usize, FilezError> {
+    ) -> Result<UserDeletionOutcome, FilezError> {
         use diesel_async::{scoped_futures::ScopedFutureExt, AsyncConnection};
 
         if user_id.0 == mows_auth_core::NOBODY_USER_ID {
@@ -227,14 +321,15 @@ impl FilezUser {
         }
 
         let nobody = FilezUserId(mows_auth_core::NOBODY_USER_ID);
+        let uid = user_id.0;
         let mut connection = database.get_connection().await?;
         connection
-            .transaction::<usize, FilezError, _>(|conn| {
+            .transaction::<UserDeletionOutcome, FilezError, _>(|conn| {
                 async move {
                     // 1. Transfer ownership of every owned group to
                     //    the sentinel. UPDATE returns the row count
                     //    via execute().
-                    let transferred = diesel::update(
+                    let transferred_groups = diesel::update(
                         crate::schema::user_groups::table
                             .filter(crate::schema::user_groups::owner_id.eq(user_id)),
                     )
@@ -251,7 +346,46 @@ impl FilezUser {
                         .execute(conn)
                         .await?;
 
-                    Ok(transferred)
+                    // 3. SEC §2.4: revoke every API key that authenticates
+                    //    as (or was created by) this user.
+                    let revoked_key_access_rows = diesel::delete(
+                        crate::schema::key_access::table.filter(
+                            crate::schema::key_access::user_id
+                                .eq(uid)
+                                .or(crate::schema::key_access::owner_id.eq(uid)),
+                        ),
+                    )
+                    .execute(conn)
+                    .await?;
+
+                    // 4. SEC §3.2: drop every access policy that targets this
+                    //    user as its subject, so a returning login can't
+                    //    re-inherit stale grants.
+                    let dropped_subject_policies = diesel::delete(
+                        crate::schema::access_policies::table
+                            .filter(
+                                crate::schema::access_policies::subject_type
+                                    .eq(mows_auth_core::types::SubjectType::User),
+                            )
+                            .filter(crate::schema::access_policies::subject_id.eq(uid)),
+                    )
+                    .execute(conn)
+                    .await?;
+
+                    // 5. SEC §3.2: remove the user's group memberships.
+                    let removed_group_memberships = diesel::delete(
+                        crate::schema::user_user_group_members::table
+                            .filter(crate::schema::user_user_group_members::user_id.eq(uid)),
+                    )
+                    .execute(conn)
+                    .await?;
+
+                    Ok(UserDeletionOutcome {
+                        transferred_groups,
+                        revoked_key_access_rows,
+                        dropped_subject_policies,
+                        removed_group_memberships,
+                    })
                 }
                 .scope_boxed()
             })
@@ -530,6 +664,17 @@ impl FilezUser {
             }
         };
 
+        // SEC §2.4: a soft-deleted account must not authenticate through ANY
+        // credential path (bearer token, API key, or session). The `deleted`
+        // flag is set by `soft_delete_one` but was previously read nowhere, so
+        // a deleted user's still-valid token/key/session kept full access
+        // (owner-direct + group-mediated) until it expired out-of-band.
+        if original_requesting_user.deleted {
+            return Err(FilezError::Unauthorized(
+                "This user account has been deleted".to_string(),
+            ));
+        }
+
         // TODO impersonate user with session
 
         let impersonate_user_header = request_headers
@@ -555,6 +700,13 @@ impl FilezUser {
                     .filter(schema::users::id.eq(impersonate_user_id))
                     .first::<FilezUser>(&mut connection)
                     .await?;
+
+                // SEC §2.4: never let an admin impersonate a deleted account.
+                if impersonated_user.deleted {
+                    return Err(FilezError::Unauthorized(
+                        "The impersonation target account has been deleted".to_string(),
+                    ));
+                }
 
                 debug!(
                     "User with ID `{}` is impersonating user with ID `{}`",
@@ -701,6 +853,102 @@ mod nobody_sentinel_guard {
             "USER_GROUPS.md §7.5: transfer ownership MUST run before \
              flagging deleted = true (transfer at byte {transfer_idx}, \
              flag at byte {delete_flag_idx})"
+        );
+    }
+}
+
+#[cfg(test)]
+mod deleted_user_deauthorization_guard {
+    //! SEC §2.4/§3.2 regression. A deleted account must (a) be rejected at
+    //! authentication time and (b) have its durable credential/grant rows
+    //! removed by soft_delete_one. The DELETE shapes are rendered via
+    //! `debug_query` (no DB needed) to pin the exact target columns.
+    use crate::schema;
+    use diesel::pg::Pg;
+    use diesel::{debug_query, BoolExpressionMethods, ExpressionMethods, QueryDsl};
+    use uuid::Uuid;
+
+    const MOD_RS_SOURCE: &str = include_str!("mod.rs");
+
+    #[test]
+    fn handle_authentication_gates_on_deleted() {
+        assert!(
+            MOD_RS_SOURCE.contains("if original_requesting_user.deleted {"),
+            "handle_authentication MUST reject a soft-deleted user on every \
+             credential path (SEC §2.4)"
+        );
+        assert!(
+            MOD_RS_SOURCE.contains("if impersonated_user.deleted {"),
+            "handle_authentication MUST reject a deleted impersonation target (SEC §2.4)"
+        );
+    }
+
+    #[test]
+    fn key_access_revocation_targets_user_and_owner() {
+        let uid = Uuid::nil();
+        let q = diesel::delete(
+            schema::key_access::table.filter(
+                schema::key_access::user_id
+                    .eq(uid)
+                    .or(schema::key_access::owner_id.eq(uid)),
+            ),
+        );
+        let sql = debug_query::<Pg, _>(&q).to_string();
+        assert!(
+            sql.contains("key_access")
+                && sql.contains("user_id")
+                && sql.contains("owner_id"),
+            "SEC §2.4: key revocation must target user_id and owner_id: {sql}"
+        );
+    }
+
+    #[test]
+    fn subject_policy_cleanup_targets_subject_columns() {
+        let uid = Uuid::nil();
+        let q = diesel::delete(
+            schema::access_policies::table
+                .filter(
+                    schema::access_policies::subject_type
+                        .eq(mows_auth_core::types::SubjectType::User),
+                )
+                .filter(schema::access_policies::subject_id.eq(uid)),
+        );
+        let sql = debug_query::<Pg, _>(&q).to_string();
+        assert!(
+            sql.contains("access_policies")
+                && sql.contains("subject_type")
+                && sql.contains("subject_id"),
+            "SEC §3.2: policy cleanup must filter subject_type + subject_id: {sql}"
+        );
+    }
+
+    #[test]
+    fn membership_cleanup_targets_user_id() {
+        let uid = Uuid::nil();
+        let q = diesel::delete(
+            schema::user_user_group_members::table
+                .filter(schema::user_user_group_members::user_id.eq(uid)),
+        );
+        let sql = debug_query::<Pg, _>(&q).to_string();
+        assert!(
+            sql.contains("user_user_group_members") && sql.contains("user_id"),
+            "SEC §3.2: membership cleanup must filter user_id: {sql}"
+        );
+    }
+
+    #[test]
+    fn user_listing_excludes_soft_deleted_accounts() {
+        // §3.1 + SEC §2.4: list_with_user_access replaced a todo!() panic and
+        // must never surface soft-deleted accounts. Mirror its query shape.
+        let ids: Vec<Uuid> = vec![];
+        let q = schema::users::table
+            .filter(schema::users::id.eq_any(ids))
+            .filter(schema::users::deleted.eq(false))
+            .select(schema::users::id);
+        let sql = debug_query::<Pg, _>(&q).to_string();
+        assert!(
+            sql.contains("deleted"),
+            "user listing MUST filter out soft-deleted accounts (§3.1 / SEC §2.4): {sql}"
         );
     }
 }

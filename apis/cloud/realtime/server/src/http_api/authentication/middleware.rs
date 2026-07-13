@@ -68,21 +68,29 @@ pub async fn authentication_middleware(
     next: Next,
 ) -> Result<Response, StatusCode> {
     let header_name = HeaderName::from_static(REALTIME_USER_HEADER);
-    let header_user_id = request
-        .headers()
-        .get(&header_name)
-        .and_then(|h| h.to_str().ok())
-        .map(|s| s.to_string());
 
-    // Browsers can't set arbitrary headers on WebSocket upgrades,
-    // so dev tooling accepts `?user=<uuid>` query-string when
-    // explicitly enabled. Gated by a SEPARATE flag
-    // (`enable_dev_user_query_auth`) rather than `enable_dev`
-    // alone so a config drift to enable_dev=true in prod doesn't
-    // silently open auth bypass — review A1 (SLOP-2 / TASTE-7).
-    // The main bootstrap additionally refuses to start with this
-    // flag on if the server is bound to a non-localhost address.
+    // SEC §2.8: BOTH realtime dev-auth inputs — the `x-realtime-user-id`
+    // header and the `?user=<uuid>` query fallback — are UNVERIFIED identity
+    // assertions (realtime has no bearer/introspection yet, only a dev stub).
+    // Neither may be honored unless dev auth is explicitly enabled, or any
+    // client could impersonate any user simply by setting the header.
+    // Previously the header was trusted unconditionally while only the query
+    // was gated. Gated by a SEPARATE flag (`enable_dev_user_query_auth`)
+    // rather than `enable_dev` alone so a config drift to enable_dev=true in
+    // prod doesn't silently open auth bypass — review A1 (SLOP-2 / TASTE-7).
+    // The main bootstrap additionally refuses to start with this flag on if
+    // the server is bound to a non-localhost address. (Browsers can't set
+    // arbitrary headers on WS upgrades, hence the query fallback for dev.)
     let cfg = get_current_config_cloned!(config());
+    let header_user_id = if cfg.enable_dev_user_query_auth {
+        request
+            .headers()
+            .get(&header_name)
+            .and_then(|h| h.to_str().ok())
+            .map(|s| s.to_string())
+    } else {
+        None
+    };
     let query_user_id = if cfg.enable_dev_user_query_auth {
         request
             .uri()

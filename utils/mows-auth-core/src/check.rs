@@ -105,19 +105,33 @@ async fn check_specific_resources(
         }
     }
 
-    // 2. Direct policies — group by resource_id.
+    // 2. Direct policies — group strictly by each policy's own
+    //    resource_id. The store guarantees every returned policy's
+    //    resource_id is one of the ids we asked about; we re-verify
+    //    membership and skip (fail-closed) on a mismatch so a
+    //    store-impl bug can never attribute a policy to the wrong
+    //    resource. SEC §2.1: the old `find_owning_resource` stub
+    //    bucketed EVERY fetched policy under `resource_ids[0]`, which
+    //    leaked a cross-resource Allow (or stripped a cross-resource
+    //    Deny) whenever more than one id was checked at once.
     let direct_policies = store
         .fetch_direct_policies(auth_info, subject, app, action, resource_ids)
         .await?;
     let mut direct_policies_map: std::collections::HashMap<Uuid, Vec<PolicyView>> =
         std::collections::HashMap::new();
     for policy in direct_policies {
-        // The store guarantees these policies' resource_id is one of
-        // the ones we asked about. If not it's a store-impl bug —
-        // skip rather than fail-open. Caller should never see a
-        // mis-keyed policy.
-        if let Some(rid) = find_owning_resource(&policy, resource_ids) {
-            direct_policies_map.entry(rid).or_default().push(policy);
+        match policy.resource_id {
+            Some(rid) if resource_ids.contains(&rid) => {
+                direct_policies_map.entry(rid).or_default().push(policy);
+            }
+            other => {
+                tracing::warn!(
+                    policy_id = %policy.id,
+                    resource_id = ?other,
+                    "direct policy carries no resource_id in the requested set; \
+                     skipping to avoid cross-resource mis-attribution (SEC §2.1)"
+                );
+            }
         }
     }
 
@@ -139,8 +153,20 @@ async fn check_specific_resources(
                 .fetch_resource_group_policies(auth_info, subject, app, action, &all_group_ids)
                 .await?;
             for policy in rg_policies {
-                if let Some(rg_id) = find_owning_resource(&policy, &all_group_ids) {
-                    rg_policies_map.entry(rg_id).or_default().push(policy);
+                // Group by the policy's own resource_id (the resource-
+                // group it targets), never "first asked" (SEC §2.1).
+                match policy.resource_id {
+                    Some(rg_id) if all_group_ids.contains(&rg_id) => {
+                        rg_policies_map.entry(rg_id).or_default().push(policy);
+                    }
+                    other => {
+                        tracing::warn!(
+                            policy_id = %policy.id,
+                            resource_group_id = ?other,
+                            "resource-group policy carries no group id in the requested \
+                             set; skipping to avoid mis-attribution (SEC §2.1)"
+                        );
+                    }
                 }
             }
         }
@@ -209,16 +235,6 @@ async fn check_type_level(
             reason: AuthReason::NoMatchingAllowPolicy,
         }],
     })
-}
-
-/// Helper: stores hand us PolicyView without a resource_id field; we
-/// recover it for grouping by checking which of the asked-about ids
-/// the policy could match. Stores are expected to filter by these ids
-/// at the SQL level — this is a no-op for filez today. For now we
-/// pick the first asked-about id and trust the store. A future
-/// PolicyView extension could carry the resource_id directly.
-fn find_owning_resource(_policy: &PolicyView, candidates: &[Uuid]) -> Option<Uuid> {
-    candidates.first().copied()
 }
 
 fn evaluate_one(
@@ -466,9 +482,17 @@ mod tests {
             _: &Subject,
             _: AppView,
             _: u32,
-            _: &[Uuid],
+            resource_ids: &[Uuid],
         ) -> Result<Vec<PolicyView>, AuthError> {
-            Ok(self.direct.clone())
+            // Mirror the real store's `resource_id.eq_any(resource_ids)`
+            // SQL filter: only policies targeting one of the requested
+            // ids come back, each carrying its true resource_id.
+            Ok(self
+                .direct
+                .iter()
+                .filter(|p| matches!(p.resource_id, Some(rid) if resource_ids.contains(&rid)))
+                .cloned()
+                .collect())
         }
         async fn fetch_resource_group_memberships(
             &self,
@@ -483,9 +507,16 @@ mod tests {
             _: &Subject,
             _: AppView,
             _: u32,
-            _: &[Uuid],
+            resource_group_ids: &[Uuid],
         ) -> Result<Vec<PolicyView>, AuthError> {
-            Ok(self.rg_policies.clone())
+            Ok(self
+                .rg_policies
+                .iter()
+                .filter(|p| {
+                    matches!(p.resource_id, Some(rid) if resource_group_ids.contains(&rid))
+                })
+                .cloned()
+                .collect())
         }
         async fn fetch_type_level_policies(
             &self,
@@ -593,6 +624,7 @@ mod tests {
             effect: Effect::Deny,
             subject_type: SubjectType::Public,
             subject_id: Uuid::nil(),
+            resource_id: Some(resource),
         });
         let subject = Subject::user(user_id, vec![]);
         let result = check_access(&store, &auth_info(), &subject, untrusted_app(), 0, Some(&[resource]))
@@ -643,12 +675,14 @@ mod tests {
             effect: Effect::Deny,
             subject_type: SubjectType::Public,
             subject_id: Uuid::nil(),
+            resource_id: None,
         });
         store.type_level.push(PolicyView { owner_id: Uuid::nil(), resource_scope: crate::types::ResourceScope::Single,
             id: Uuid::new_v4(),
             effect: Effect::Allow,
             subject_type: SubjectType::Public,
             subject_id: Uuid::nil(),
+            resource_id: None,
         });
         let subject = Subject::Anonymous;
         let result = check_access(&store, &auth_info(), &subject, untrusted_app(), 0, None)
@@ -675,6 +709,7 @@ mod tests {
             subject_type: SubjectType::Public,
             subject_id: Uuid::nil(),
             resource_scope: ResourceScope::OwnedByOwner,
+            resource_id: None,
         });
         let result = check_access(&store, &auth_info(), &Subject::Anonymous, untrusted_app(), 0, Some(&[resource]))
             .await
@@ -700,6 +735,7 @@ mod tests {
             subject_type: SubjectType::Public,
             subject_id: Uuid::nil(),
             resource_scope: ResourceScope::OwnedByOwner,
+            resource_id: None,
         });
         let result = check_access(&store, &auth_info(), &Subject::Anonymous, untrusted_app(), 0, Some(&[resource]))
             .await
@@ -722,6 +758,7 @@ mod tests {
             subject_type: SubjectType::User,
             subject_id: alice,
             resource_scope: ResourceScope::OwnedByOwner,
+            resource_id: None,
         });
         let subject = Subject::user(alice, vec![]);
         let result = check_access(&store, &auth_info(), &subject, untrusted_app(), 0, Some(&[resource]))
@@ -745,6 +782,107 @@ mod tests {
         assert_eq!(
             result.evaluations[0].reason,
             AuthReason::NoMatchingAllowPolicy
+        );
+    }
+
+    #[tokio::test]
+    async fn direct_policy_is_attributed_to_its_own_resource_regardless_of_order() {
+        // SEC §2.1 regression. A direct Allow authored for resource B
+        // must authorize ONLY B — never resource A that merely happens
+        // to sit at index 0 of the request. The old `find_owning_resource`
+        // stub bucketed every fetched policy under `resource_ids[0]`, so
+        // `check([A, B])` leaked B's Allow onto A (cross-tenant read).
+        let user = Uuid::new_v4();
+        let a = Uuid::new_v4(); // caller has NO policy on A
+        let b = Uuid::new_v4(); // caller has an Allow on B
+        let allow_id = Uuid::new_v4();
+
+        let mut store = CannedStore::default();
+        // Both owned by strangers, so no owner-grant fires for the caller.
+        store.owners.insert(a, Uuid::new_v4());
+        store.owners.insert(b, Uuid::new_v4());
+        store.direct.push(PolicyView {
+            id: allow_id,
+            owner_id: Uuid::nil(),
+            effect: Effect::Allow,
+            subject_type: SubjectType::User,
+            subject_id: user,
+            resource_scope: ResourceScope::Single,
+            resource_id: Some(b),
+        });
+        let subject = Subject::user(user, vec![]);
+
+        for order in [[a, b], [b, a]] {
+            let result =
+                check_access(&store, &auth_info(), &subject, untrusted_app(), 0, Some(&order[..]))
+                    .await
+                    .unwrap();
+            let eval_a = result
+                .evaluations
+                .iter()
+                .find(|e| e.resource_id == Some(a))
+                .expect("A evaluated");
+            let eval_b = result
+                .evaluations
+                .iter()
+                .find(|e| e.resource_id == Some(b))
+                .expect("B evaluated");
+            assert!(
+                !eval_a.is_allowed,
+                "B's Allow must NOT authorize A (order {order:?}) — SEC §2.1"
+            );
+            assert_eq!(
+                eval_a.reason,
+                AuthReason::NoMatchingAllowPolicy,
+                "A must fall through to default-deny (order {order:?})"
+            );
+            assert!(
+                eval_b.is_allowed,
+                "B's own Allow must authorize B (order {order:?})"
+            );
+            assert!(
+                !result.access_granted,
+                "aggregate must be denied while A is denied (order {order:?})"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn direct_deny_is_not_stripped_onto_the_first_resource() {
+        // SEC §2.1 symmetric case: a Deny authored for B (at index >= 1)
+        // must stay on B and never migrate to A.
+        let user = Uuid::new_v4();
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let deny_id = Uuid::new_v4();
+
+        let mut store = CannedStore::default();
+        // Caller owns both; absent a Deny both would be Owned-allowed.
+        store.owners.insert(a, user);
+        store.owners.insert(b, user);
+        store.direct.push(PolicyView {
+            id: deny_id,
+            owner_id: Uuid::nil(),
+            effect: Effect::Deny,
+            subject_type: SubjectType::User,
+            subject_id: user,
+            resource_scope: ResourceScope::Single,
+            resource_id: Some(b),
+        });
+        let subject = Subject::user(user, vec![]);
+
+        let result =
+            check_access(&store, &auth_info(), &subject, untrusted_app(), 0, Some(&[a, b][..]))
+                .await
+                .unwrap();
+        let eval_a = result.evaluations.iter().find(|e| e.resource_id == Some(a)).unwrap();
+        let eval_b = result.evaluations.iter().find(|e| e.resource_id == Some(b)).unwrap();
+        assert!(eval_a.is_allowed, "A has no Deny — owner-grant must still allow it");
+        assert_eq!(eval_a.reason, AuthReason::Owned);
+        assert!(!eval_b.is_allowed, "B's own Deny must deny B — SEC §2.1");
+        assert_eq!(
+            eval_b.reason,
+            AuthReason::DeniedByDirectUserPolicy { policy_id: deny_id }
         );
     }
 }
@@ -780,7 +918,7 @@ mod property_tests {
         (user_id, Subject::user(user_id, vec![]))
     }
 
-    fn allow_policy(subject_user_id: Uuid) -> PolicyView {
+    fn allow_policy(subject_user_id: Uuid, resource: Uuid) -> PolicyView {
         PolicyView {
             id: Uuid::new_v4(),
             owner_id: Uuid::new_v4(),
@@ -788,10 +926,11 @@ mod property_tests {
             subject_type: SubjectType::User,
             subject_id: subject_user_id,
             resource_scope: ResourceScope::Single,
+            resource_id: Some(resource),
         }
     }
 
-    fn deny_policy(subject_user_id: Uuid) -> PolicyView {
+    fn deny_policy(subject_user_id: Uuid, resource: Uuid) -> PolicyView {
         PolicyView {
             id: Uuid::new_v4(),
             owner_id: Uuid::new_v4(),
@@ -799,6 +938,7 @@ mod property_tests {
             subject_type: SubjectType::User,
             subject_id: subject_user_id,
             resource_scope: ResourceScope::Single,
+            resource_id: Some(resource),
         }
     }
 
@@ -823,12 +963,12 @@ mod property_tests {
         let resource = Uuid::new_v4();
 
         let mut baseline = CannedStore::default();
-        baseline.direct.push(allow_policy(user_id));
+        baseline.direct.push(allow_policy(user_id, resource));
         let baseline_allowed = allowed(&baseline, &subject, resource).await;
 
         let mut with_deny = CannedStore::default();
-        with_deny.direct.push(allow_policy(user_id));
-        with_deny.direct.push(deny_policy(user_id));
+        with_deny.direct.push(allow_policy(user_id, resource));
+        with_deny.direct.push(deny_policy(user_id, resource));
         let after_deny_allowed = allowed(&with_deny, &subject, resource).await;
 
         // Direction: !after >= !before  ⇔  after ≤ before  (boolean
@@ -850,7 +990,7 @@ mod property_tests {
         let baseline_allowed = allowed(&baseline, &subject, resource).await;
 
         let mut with_allow = CannedStore::default();
-        with_allow.direct.push(allow_policy(user_id));
+        with_allow.direct.push(allow_policy(user_id, resource));
         let after_allow_allowed = allowed(&with_allow, &subject, resource).await;
 
         assert!(
@@ -879,6 +1019,7 @@ mod property_tests {
             subject_type: SubjectType::Public,
             subject_id: Uuid::nil(),
             resource_scope: ResourceScope::Single,
+            resource_id: Some(resource),
         });
         assert!(
             allowed(&hostile, &super_admin, resource).await,
@@ -916,6 +1057,7 @@ mod property_tests {
             subject_type: SubjectType::User,
             subject_id: alice,
             resource_scope: ResourceScope::Single,
+            resource_id: Some(resource),
         });
 
         // OwnedByOwner Allow: same effect via the scope shortcut.
@@ -928,6 +1070,7 @@ mod property_tests {
             subject_type: SubjectType::User,
             subject_id: alice,
             resource_scope: ResourceScope::OwnedByOwner,
+            resource_id: None,
         });
 
         let s_allowed = allowed(&single, &subject, resource).await;
@@ -981,6 +1124,7 @@ mod property_tests {
             subject_type: SubjectType::User,
             subject_id: bob,
             resource_scope: ResourceScope::AccessibleByOwner,
+            resource_id: None,
         });
 
         assert!(

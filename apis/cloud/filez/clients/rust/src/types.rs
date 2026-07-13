@@ -1,9 +1,9 @@
 // This file is auto-generated from OpenAPI specification
-use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashMap;
 use uuid::Uuid;
+use chrono::{NaiveDateTime};
+use std::collections::HashMap;
 
 // AccessPolicy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,6 +36,7 @@ pub struct AccessPolicy {
     pub subject_id: AccessPolicySubjectId,
     pub subject_type: SubjectType,
 }
+
 
 // AccessPolicyAction
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -99,8 +100,10 @@ pub enum AccessPolicyAction {
     UserGroupsLeave,
 }
 
+
 // AccessPolicyId
 pub type AccessPolicyId = Uuid;
+
 
 // AccessPolicyResourceType
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -116,8 +119,10 @@ pub enum AccessPolicyResourceType {
     MowsApp,
 }
 
+
 // AccessPolicySubjectId
 pub type AccessPolicySubjectId = Uuid;
+
 
 // ApiResponseStatus
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -125,6 +130,7 @@ pub enum ApiResponseStatus {
     Success,
     Error(String),
 }
+
 
 // ApiResponse_ByResourceResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -134,6 +140,7 @@ pub struct ApiResponseByResourceResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_CheckResourceAccessResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseCheckResourceAccessResponseBody {
@@ -141,6 +148,7 @@ pub struct ApiResponseCheckResourceAccessResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_CreateAccessPolicyResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -150,6 +158,7 @@ pub struct ApiResponseCreateAccessPolicyResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_CreateFileGroupResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseCreateFileGroupResponseBody {
@@ -157,6 +166,7 @@ pub struct ApiResponseCreateFileGroupResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_CreateFileResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -166,6 +176,7 @@ pub struct ApiResponseCreateFileResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_CreateFileVersionResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseCreateFileVersionResponseBody {
@@ -173,6 +184,7 @@ pub struct ApiResponseCreateFileVersionResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_CreateJobResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -182,6 +194,7 @@ pub struct ApiResponseCreateJobResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_CreateStorageQuotaResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseCreateStorageQuotaResponseBody {
@@ -189,6 +202,7 @@ pub struct ApiResponseCreateStorageQuotaResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_CreateUserGroupResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -198,6 +212,7 @@ pub struct ApiResponseCreateUserGroupResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_CreateUserResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseCreateUserResponseBody {
@@ -205,6 +220,7 @@ pub struct ApiResponseCreateUserResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_EmptyApiResponse
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -214,6 +230,7 @@ pub struct ApiResponseEmptyApiResponse {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_EndSessionResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseEndSessionResponseBody {
@@ -221,6 +238,7 @@ pub struct ApiResponseEndSessionResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_ExplainAccessResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -230,6 +248,7 @@ pub struct ApiResponseExplainAccessResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_FileVersionSizeExceededErrorBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseFileVersionSizeExceededErrorBody {
@@ -237,6 +256,7 @@ pub struct ApiResponseFileVersionSizeExceededErrorBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_GetAccessPolicyResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -246,6 +266,7 @@ pub struct ApiResponseGetAccessPolicyResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_GetAppsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseGetAppsResponseBody {
@@ -253,6 +274,7 @@ pub struct ApiResponseGetAppsResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_GetFileGroupsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -262,6 +284,7 @@ pub struct ApiResponseGetFileGroupsResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_GetFileVersionsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseGetFileVersionsResponseBody {
@@ -269,6 +292,7 @@ pub struct ApiResponseGetFileVersionsResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_GetFilesResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -278,6 +302,7 @@ pub struct ApiResponseGetFilesResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_GetJobResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseGetJobResponseBody {
@@ -285,6 +310,7 @@ pub struct ApiResponseGetJobResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_GetOwnUserBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -294,6 +320,7 @@ pub struct ApiResponseGetOwnUserBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_GetSessionTimeoutResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseGetSessionTimeoutResponseBody {
@@ -301,6 +328,7 @@ pub struct ApiResponseGetSessionTimeoutResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_GetStorageQuotaResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -310,6 +338,7 @@ pub struct ApiResponseGetStorageQuotaResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_GetStorageQuotaUsageResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseGetStorageQuotaUsageResponseBody {
@@ -317,6 +346,7 @@ pub struct ApiResponseGetStorageQuotaUsageResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_GetTagsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -326,6 +356,7 @@ pub struct ApiResponseGetTagsResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_GetUserGroupsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseGetUserGroupsResponseBody {
@@ -333,6 +364,7 @@ pub struct ApiResponseGetUserGroupsResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_GetUsersResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -342,6 +374,7 @@ pub struct ApiResponseGetUsersResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_HealthResBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseHealthResBody {
@@ -349,6 +382,7 @@ pub struct ApiResponseHealthResBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_ListAccessPoliciesResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -358,6 +392,7 @@ pub struct ApiResponseListAccessPoliciesResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_ListAppsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseListAppsResponseBody {
@@ -365,6 +400,7 @@ pub struct ApiResponseListAppsResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_ListAuditLogResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -374,6 +410,7 @@ pub struct ApiResponseListAuditLogResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_ListFileGroupsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseListFileGroupsResponseBody {
@@ -381,6 +418,7 @@ pub struct ApiResponseListFileGroupsResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_ListFilesResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -390,6 +428,7 @@ pub struct ApiResponseListFilesResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_ListGrantedAppsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseListGrantedAppsResponseBody {
@@ -397,6 +436,7 @@ pub struct ApiResponseListGrantedAppsResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_ListInvitationsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -406,6 +446,7 @@ pub struct ApiResponseListInvitationsResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_ListJobsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseListJobsResponseBody {
@@ -413,6 +454,7 @@ pub struct ApiResponseListJobsResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_ListJoinRequestsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -422,6 +464,7 @@ pub struct ApiResponseListJoinRequestsResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_ListStorageLocationsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseListStorageLocationsResponseBody {
@@ -429,6 +472,7 @@ pub struct ApiResponseListStorageLocationsResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_ListStorageQuotasResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -438,6 +482,7 @@ pub struct ApiResponseListStorageQuotasResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_ListTagsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseListTagsResponseBody {
@@ -445,6 +490,7 @@ pub struct ApiResponseListTagsResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_ListUserGroupsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -454,6 +500,7 @@ pub struct ApiResponseListUserGroupsResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_ListUsersResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseListUsersResponseBody {
@@ -461,6 +508,7 @@ pub struct ApiResponseListUsersResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_PickupJobResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -470,6 +518,7 @@ pub struct ApiResponsePickupJobResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_RefreshSessionResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseRefreshSessionResponseBody {
@@ -477,6 +526,7 @@ pub struct ApiResponseRefreshSessionResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_RevokeByAppResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -486,6 +536,7 @@ pub struct ApiResponseRevokeByAppResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_StartSessionResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseStartSessionResponseBody {
@@ -493,6 +544,7 @@ pub struct ApiResponseStartSessionResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_String
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -502,6 +554,7 @@ pub struct ApiResponseString {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_UpdateAccessPolicyResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseUpdateAccessPolicyResponseBody {
@@ -509,6 +562,7 @@ pub struct ApiResponseUpdateAccessPolicyResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_UpdateFileGroupResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -518,6 +572,7 @@ pub struct ApiResponseUpdateFileGroupResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_UpdateFileResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseUpdateFileResponseBody {
@@ -525,6 +580,7 @@ pub struct ApiResponseUpdateFileResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_UpdateFileVersionsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -534,6 +590,7 @@ pub struct ApiResponseUpdateFileVersionsResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_UpdateJobResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseUpdateJobResponseBody {
@@ -541,6 +598,7 @@ pub struct ApiResponseUpdateJobResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // ApiResponse_UpdateJobStatusResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -550,6 +608,7 @@ pub struct ApiResponseUpdateJobStatusResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_UpdateStorageQuotaResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseUpdateStorageQuotaResponseBody {
@@ -558,6 +617,7 @@ pub struct ApiResponseUpdateStorageQuotaResponseBody {
     pub status: ApiResponseStatus,
 }
 
+
 // ApiResponse_UpdateUserGroupResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponseUpdateUserGroupResponseBody {
@@ -565,6 +625,7 @@ pub struct ApiResponseUpdateUserGroupResponseBody {
     pub message: String,
     pub status: ApiResponseStatus,
 }
+
 
 // AppType
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -576,6 +637,7 @@ pub enum AppType {
     #[serde(rename = "api")]
     Api,
 }
+
 
 // AuditLog
 /// One row in the audit_log table. Persistence shape — see
@@ -600,8 +662,10 @@ pub struct AuditLog {
     pub ts: NaiveDateTime,
 }
 
+
 // AuditLogId
 pub type AuditLogId = Uuid;
+
 
 // AuthEvaluation
 /// Per-resource outcome — one of these per resource the caller asked
@@ -614,6 +678,7 @@ pub struct AuthEvaluation {
     pub reason: AuthReason,
     pub resource_id: Option<Uuid>,
 }
+
 
 // AuthReason
 /// Why `check_access` returned the answer it did. One variant per
@@ -700,6 +765,7 @@ pub enum AuthReason {
     ResourceNotFound,
 }
 
+
 // ByResourceRequestBody
 /// Wire shape matches realtime-server's by_resource endpoint exactly
 /// (`resource_type` / `resource_id` / `resource_owner_id` /
@@ -714,6 +780,7 @@ pub struct ByResourceRequestBody {
     pub resource_type: AccessPolicyResourceType,
 }
 
+
 // ByResourceResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ByResourceResponseBody {
@@ -727,6 +794,7 @@ pub struct ByResourceResponseBody {
     pub resource_owner_id: Option<Uuid>,
 }
 
+
 // CheckResourceAccessRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CheckResourceAccessRequestBody {
@@ -736,11 +804,13 @@ pub struct CheckResourceAccessRequestBody {
     pub resource_ids: Option<Vec<Uuid>>,
 }
 
+
 // CheckResourceAccessResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CheckResourceAccessResponseBody {
     pub auth_evaluations: Vec<AuthEvaluation>,
 }
+
 
 // ControllerHealthDetails
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -754,6 +824,7 @@ pub struct ControllerHealthDetails {
     pub reconcile_stale: bool,
 }
 
+
 // ControllerHealthStatus
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ControllerHealthStatus {
@@ -761,6 +832,7 @@ pub struct ControllerHealthStatus {
     pub healthy: bool,
     pub response: String,
 }
+
 
 // CreateAccessPolicyRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -775,11 +847,13 @@ pub struct CreateAccessPolicyRequestBody {
     pub resource_id: Option<Uuid>,
 }
 
+
 // CreateAccessPolicyResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateAccessPolicyResponseBody {
     pub created_access_policy: AccessPolicy,
 }
+
 
 // CreateFileGroupRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -789,11 +863,13 @@ pub struct CreateFileGroupRequestBody {
     pub file_group_type: FileGroupType,
 }
 
+
 // CreateFileGroupResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateFileGroupResponseBody {
     pub created_file_group: FileGroup,
 }
+
 
 // CreateFileRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -804,11 +880,13 @@ pub struct CreateFileRequestBody {
     pub time_modified: Option<NaiveDateTime>,
 }
 
+
 // CreateFileResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateFileResponseBody {
     pub created_file: FilezFile,
 }
+
 
 // CreateFileVersionRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -828,11 +906,13 @@ pub struct CreateFileVersionRequestBody {
     pub storage_quota_id: StorageQuotaId,
 }
 
+
 // CreateFileVersionResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateFileVersionResponseBody {
     pub created_file_version: FileVersion,
 }
+
 
 // CreateJobRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -845,11 +925,13 @@ pub struct CreateJobRequestBody {
     pub job_priority: i32,
 }
 
+
 // CreateJobResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateJobResponseBody {
     pub created_job: FilezJob,
 }
+
 
 // CreateStorageQuotaRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -861,11 +943,13 @@ pub struct CreateStorageQuotaRequestBody {
     pub storage_quota_subject_type: StorageQuotaSubjectType,
 }
 
+
 // CreateStorageQuotaResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateStorageQuotaResponseBody {
     pub created_storage_quota: StorageQuota,
 }
+
 
 // CreateUserGroupRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -873,11 +957,13 @@ pub struct CreateUserGroupRequestBody {
     pub user_group_name: String,
 }
 
+
 // CreateUserGroupResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateUserGroupResponseBody {
     pub created_user_group: UserGroup,
 }
+
 
 // CreateUserRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -885,11 +971,13 @@ pub struct CreateUserRequestBody {
     pub email: String,
 }
 
+
 // CreateUserResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateUserResponseBody {
     pub created_user: FilezUser,
 }
+
 
 // DatabaseHealthDetails
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -904,6 +992,7 @@ pub struct DatabaseHealthDetails {
     pub version: Option<String>,
 }
 
+
 // DatabaseHealthStatus
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DatabaseHealthStatus {
@@ -911,6 +1000,7 @@ pub struct DatabaseHealthStatus {
     pub healthy: bool,
     pub message: String,
 }
+
 
 // DeleteUserMethod
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -920,19 +1010,25 @@ pub enum DeleteUserMethod {
     ByEmail(String),
 }
 
+
 // DeleteUserRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeleteUserRequestBody {
     pub delete_user_method: DeleteUserMethod,
 }
 
+
 // DevResetDatabaseRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DevResetDatabaseRequestBody {}
+pub struct DevResetDatabaseRequestBody {
+}
+
 
 // DynamicGroupRule
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DynamicGroupRule {}
+pub struct DynamicGroupRule {
+}
+
 
 // Effect
 /// Policy outcome — Deny always wins over Allow (POLICY_SEMANTICS.md §3).
@@ -942,17 +1038,24 @@ pub enum Effect {
     Allow,
 }
 
+
 // EmptyApiResponse
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EmptyApiResponse {}
+pub struct EmptyApiResponse {
+}
+
 
 // EndSessionRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EndSessionRequestBody {}
+pub struct EndSessionRequestBody {
+}
+
 
 // EndSessionResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EndSessionResponseBody {}
+pub struct EndSessionResponseBody {
+}
+
 
 // ExplainAccessRequestBody
 /// Wire shape matches realtime-server's explain endpoint exactly
@@ -967,11 +1070,13 @@ pub struct ExplainAccessRequestBody {
     pub resource_type: AccessPolicyResourceType,
 }
 
+
 // ExplainAccessResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExplainAccessResponseBody {
     pub evaluations: Vec<AuthEvaluation>,
 }
+
 
 // FileGroup
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -985,8 +1090,10 @@ pub struct FileGroup {
     pub owner_id: FilezUserId,
 }
 
+
 // FileGroupId
 pub type FileGroupId = Uuid;
+
 
 // FileGroupType
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -994,6 +1101,16 @@ pub enum FileGroupType {
     Manual,
     Dynamic,
 }
+
+
+// FileKeysetCursor
+/// Keyset cursor for the default `(created_time DESC, id DESC)` file order.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileKeysetCursor {
+    pub created_time: NaiveDateTime,
+    pub file_id: Uuid,
+}
+
 
 // FileMetadata
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1007,6 +1124,7 @@ pub struct FileMetadata {
     /// Apps can provide and request shared app data from other apps on creation
     pub shared_app_data: Value,
 }
+
 
 // FileVersion
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1032,12 +1150,16 @@ pub struct FileVersion {
     pub storage_quota_id: StorageQuotaId,
 }
 
+
 // FileVersionId
 pub type FileVersionId = Uuid;
 
+
 // FileVersionMetadata
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileVersionMetadata {}
+pub struct FileVersionMetadata {
+}
+
 
 // FileVersionQuadIdentifier
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1048,12 +1170,14 @@ pub struct FileVersionQuadIdentifier {
     pub file_revision_index: u32,
 }
 
+
 // FileVersionSizeExceededErrorBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileVersionSizeExceededErrorBody {
     pub allowed: u64,
     pub received: u64,
 }
+
 
 // FilezFile
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1067,8 +1191,10 @@ pub struct FilezFile {
     pub owner_id: FilezUserId,
 }
 
+
 // FilezFileId
 pub type FilezFileId = Uuid;
+
 
 // FilezJob
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1101,8 +1227,10 @@ pub struct FilezJob {
     pub status_details: Option<JobStatusDetails>,
 }
 
+
 // FilezJobId
 pub type FilezJobId = Uuid;
+
 
 // FilezUser
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1127,8 +1255,10 @@ pub struct FilezUser {
     pub user_type: FilezUserType,
 }
 
+
 // FilezUserId
 pub type FilezUserId = Uuid;
+
 
 // FilezUserType
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1138,11 +1268,13 @@ pub enum FilezUserType {
     KeyAccess,
 }
 
+
 // GetAccessPolicyRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetAccessPolicyRequestBody {
     pub access_policy_ids: Vec<AccessPolicyId>,
 }
+
 
 // GetAccessPolicyResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1150,11 +1282,13 @@ pub struct GetAccessPolicyResponseBody {
     pub access_policies: Vec<AccessPolicy>,
 }
 
+
 // GetAppsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetAppsRequestBody {
     pub app_ids: Vec<MowsAppId>,
 }
+
 
 // GetAppsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1162,11 +1296,13 @@ pub struct GetAppsResponseBody {
     pub apps: HashMap<Uuid, MowsApp>,
 }
 
+
 // GetFileGroupsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetFileGroupsRequestBody {
     pub file_group_ids: Vec<FileGroupId>,
 }
+
 
 // GetFileGroupsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1174,17 +1310,20 @@ pub struct GetFileGroupsResponseBody {
     pub file_groups: Vec<FileGroup>,
 }
 
+
 // GetFileVersionsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetFileVersionsRequestBody {
     pub selector: GetFileVersionsSelector,
 }
 
+
 // GetFileVersionsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetFileVersionsResponseBody {
     pub file_versions: Vec<FileVersion>,
 }
+
 
 // GetFileVersionsSelector
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1194,11 +1333,13 @@ pub enum GetFileVersionsSelector {
     FileVersionDigests(Vec<String>),
 }
 
+
 // GetFilesRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetFilesRequestBody {
     pub file_ids: Vec<FilezFileId>,
 }
+
 
 // GetFilesResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1206,11 +1347,13 @@ pub struct GetFilesResponseBody {
     pub files: Vec<FilezFile>,
 }
 
+
 // GetJobRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetJobRequestBody {
     pub job_id: FilezJobId,
 }
+
 
 // GetJobResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1218,11 +1361,13 @@ pub struct GetJobResponseBody {
     pub job: FilezJob,
 }
 
+
 // GetOwnUserBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetOwnUserBody {
     pub user: FilezUser,
 }
+
 
 // GetSessionTimeoutResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1230,11 +1375,13 @@ pub struct GetSessionTimeoutResponseBody {
     pub inactivity_timeout_seconds: i64,
 }
 
+
 // GetStorageQuotaRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetStorageQuotaRequestBody {
     pub storage_quota_ids: Vec<StorageQuotaId>,
 }
+
 
 // GetStorageQuotaResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1242,11 +1389,13 @@ pub struct GetStorageQuotaResponseBody {
     pub storage_quotas: Vec<StorageQuota>,
 }
 
+
 // GetStorageQuotaUsageRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetStorageQuotaUsageRequestBody {
     pub storage_quota_id: StorageQuotaId,
 }
+
 
 // GetStorageQuotaUsageResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1255,6 +1404,7 @@ pub struct GetStorageQuotaUsageResponseBody {
     pub used_bytes: u64,
 }
 
+
 // GetTagsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetTagsRequestBody {
@@ -1262,11 +1412,13 @@ pub struct GetTagsRequestBody {
     pub tag_resource_type: TagResourceType,
 }
 
+
 // GetTagsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetTagsResponseBody {
     pub resource_tags: HashMap<Uuid, HashMap<String, String>>,
 }
+
 
 // GetUserGroupsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1275,6 +1427,7 @@ pub struct GetUserGroupsRequestBody {
     pub user_group_ids: Vec<UserGroupId>,
 }
 
+
 // GetUserGroupsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetUserGroupsResponseBody {
@@ -1282,11 +1435,13 @@ pub struct GetUserGroupsResponseBody {
     pub user_groups: Vec<UserGroup>,
 }
 
+
 // GetUsersRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GetUsersRequestBody {
     pub user_ids: Vec<FilezUserId>,
 }
+
 
 // GetUsersResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1294,12 +1449,14 @@ pub struct GetUsersResponseBody {
     pub users_meta: HashMap<Uuid, UserMeta>,
 }
 
+
 // GrantedApp
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GrantedApp {
     pub app_id: Uuid,
     pub policy_count: i64,
 }
+
 
 // GroupJoinPolicy
 /// User-group join policy axis (USER_GROUPS.md §1).
@@ -1310,6 +1467,7 @@ pub enum GroupJoinPolicy {
     OpenJoin,
 }
 
+
 // GroupVisibility
 /// User-group visibility axis (USER_GROUPS.md §1).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1318,6 +1476,7 @@ pub enum GroupVisibility {
     ListedRestricted,
     Public,
 }
+
 
 // HealthResBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1329,12 +1488,14 @@ pub struct HealthResBody {
     pub zitadel: HealthStatus,
 }
 
+
 // HealthStatus
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HealthStatus {
     pub healthy: bool,
     pub message: String,
 }
+
 
 // InviteToUserGroupRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1344,11 +1505,13 @@ pub struct InviteToUserGroupRequestBody {
     pub user_id: FilezUserId,
 }
 
+
 // JobExecutionInformation
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobExecutionInformation {
     pub job_type: JobType,
 }
+
 
 // JobPersistenceType
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1356,6 +1519,7 @@ pub enum JobPersistenceType {
     Temporary,
     Persistent,
 }
+
 
 // JobStatus
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1368,6 +1532,7 @@ pub enum JobStatus {
     Cancelled,
 }
 
+
 // JobStatusDetails
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum JobStatusDetails {
@@ -1378,6 +1543,7 @@ pub enum JobStatusDetails {
     Cancelled(JobStatusDetailsCancelled),
 }
 
+
 // JobStatusDetailsCancelled
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobStatusDetailsCancelled {
@@ -1385,17 +1551,20 @@ pub struct JobStatusDetailsCancelled {
     pub reason: Option<String>,
 }
 
+
 // JobStatusDetailsCompleted
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobStatusDetailsCompleted {
     pub message: String,
 }
 
+
 // JobStatusDetailsCreated
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobStatusDetailsCreated {
     pub message: String,
 }
+
 
 // JobStatusDetailsFailed
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1404,6 +1573,7 @@ pub struct JobStatusDetailsFailed {
     pub message: String,
 }
 
+
 // JobStatusDetailsInProgress
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobStatusDetailsInProgress {
@@ -1411,12 +1581,14 @@ pub struct JobStatusDetailsInProgress {
     pub steps: Option<Vec<ProgressStep>>,
 }
 
+
 // JobType
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum JobType {
     CreatePreview(JobTypeCreatePreview),
     ExtractMetadata(JobTypeExtractMetadata),
 }
+
 
 // JobTypeCreatePreview
 /// Allows the app to create a set of previews for a existing file_version_number and file_id
@@ -1432,6 +1604,7 @@ pub struct JobTypeCreatePreview {
     pub storage_quota_id: StorageQuotaId,
 }
 
+
 // JobTypeExtractMetadata
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobTypeExtractMetadata {
@@ -1439,6 +1612,7 @@ pub struct JobTypeExtractMetadata {
     pub file_id: FilezFileId,
     pub file_revision_index: u32,
 }
+
 
 // ListAccessPoliciesRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -1449,12 +1623,14 @@ pub struct ListAccessPoliciesRequestBody {
     pub sort_order: Option<SortDirection>,
 }
 
+
 // ListAccessPoliciesResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListAccessPoliciesResponseBody {
     pub access_policies: Vec<AccessPolicy>,
     pub total_count: u64,
 }
+
 
 // ListAccessPoliciesSortBy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1464,15 +1640,19 @@ pub enum ListAccessPoliciesSortBy {
     Name,
 }
 
+
 // ListAppsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ListAppsRequestBody {}
+pub struct ListAppsRequestBody {
+}
+
 
 // ListAppsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListAppsResponseBody {
     pub apps: Vec<MowsApp>,
 }
+
 
 // ListAuditLogRequestBody
 /// Wire-stable request body. Field names match the realtime sibling
@@ -1486,12 +1666,14 @@ pub struct ListAuditLogRequestBody {
     pub resource_type: Option<AccessPolicyResourceType>,
 }
 
+
 // ListAuditLogResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListAuditLogResponseBody {
     pub entries: Vec<AuditLog>,
     pub next_cursor: Option<String>,
 }
+
 
 // ListFileGroupsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -1502,12 +1684,14 @@ pub struct ListFileGroupsRequestBody {
     pub sort_order: Option<SortDirection>,
 }
 
+
 // ListFileGroupsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListFileGroupsResponseBody {
     pub file_groups: Vec<FileGroup>,
     pub total_count: u64,
 }
+
 
 // ListFileGroupsSortBy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1517,21 +1701,29 @@ pub enum ListFileGroupsSortBy {
     ModifiedTime,
 }
 
+
 // ListFilesRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListFilesRequestBody {
+    pub cursor: Option<FileKeysetCursor>,
     pub file_group_id: FileGroupId,
+    /// OFFSET pagination cursor. Used only for explicit (non-default) sorts.
+    /// For the default `created_time DESC` sort the keyset `cursor` is used
+    /// instead and `from_index` is ignored (PERF §4.1/§4.2).
     pub from_index: Option<u64>,
     pub limit: Option<u64>,
     pub sort: Option<ListFilesSorting>,
 }
 
+
 // ListFilesResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListFilesResponseBody {
     pub files: Vec<FilezFile>,
+    pub next_cursor: Option<FileKeysetCursor>,
     pub total_count: u64,
 }
+
 
 // ListFilesSortBy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1541,12 +1733,14 @@ pub enum ListFilesSortBy {
     ModifiedTime,
 }
 
+
 // ListFilesSortOrder
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListFilesSortOrder {
     pub sort_by: ListFilesSortBy,
     pub sort_order: Option<SortDirection>,
 }
+
 
 // ListFilesSorting
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1555,6 +1749,7 @@ pub enum ListFilesSorting {
     SortOrder(ListFilesSortOrder),
 }
 
+
 // ListFilesStoredSortOrder
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListFilesStoredSortOrder {
@@ -1562,9 +1757,12 @@ pub struct ListFilesStoredSortOrder {
     pub stored_sort_order_id: Uuid,
 }
 
+
 // ListGrantedAppsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ListGrantedAppsRequestBody {}
+pub struct ListGrantedAppsRequestBody {
+}
+
 
 // ListGrantedAppsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1575,11 +1773,13 @@ pub struct ListGrantedAppsResponseBody {
     pub apps: Vec<GrantedApp>,
 }
 
+
 // ListInvitationsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListInvitationsResponseBody {
     pub invitations: Vec<UserUserGroupInvitation>,
 }
+
 
 // ListJobsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -1590,12 +1790,14 @@ pub struct ListJobsRequestBody {
     pub sort_order: Option<SortDirection>,
 }
 
+
 // ListJobsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListJobsResponseBody {
     pub jobs: Vec<FilezJob>,
     pub total_count: u64,
 }
+
 
 // ListJobsSortBy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1607,11 +1809,13 @@ pub enum ListJobsSortBy {
     AppId,
 }
 
+
 // ListJoinRequestsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListJoinRequestsResponseBody {
     pub join_requests: Vec<UserUserGroupJoinRequest>,
 }
+
 
 // ListStorageLocationsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -1620,11 +1824,13 @@ pub struct ListStorageLocationsRequestBody {
     pub sort_order: Option<SortDirection>,
 }
 
+
 // ListStorageLocationsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListStorageLocationsResponseBody {
     pub storage_locations: Vec<StorageLocationListItem>,
 }
+
 
 // ListStorageLocationsSortBy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1633,6 +1839,7 @@ pub enum ListStorageLocationsSortBy {
     ModifiedTime,
     Name,
 }
+
 
 // ListStorageQuotasRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -1643,12 +1850,14 @@ pub struct ListStorageQuotasRequestBody {
     pub sort_order: Option<SortDirection>,
 }
 
+
 // ListStorageQuotasResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListStorageQuotasResponseBody {
     pub storage_quotas: Vec<StorageQuota>,
     pub total_count: u64,
 }
+
 
 // ListStorageQuotasSortBy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1660,6 +1869,7 @@ pub enum ListStorageQuotasSortBy {
     StorageLocationId,
 }
 
+
 // ListTagResult
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListTagResult {
@@ -1668,6 +1878,7 @@ pub struct ListTagResult {
     pub tag_value: String,
     pub usage_count: u64,
 }
+
 
 // ListTagsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1680,12 +1891,14 @@ pub struct ListTagsRequestBody {
     pub sort_order: Option<SortDirection>,
 }
 
+
 // ListTagsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListTagsResponseBody {
     pub tags: Vec<ListTagResult>,
     pub total_count: u64,
 }
+
 
 // ListTagsSearch
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -1696,12 +1909,14 @@ pub struct ListTagsSearch {
     pub tag_value: Option<String>,
 }
 
+
 // ListTagsSearchContext
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListTagsSearchContext {
     /// The resource IDs that are currently selected in the UI, this could be used in the future to prioritize tags that are already in use by similar resources
     pub resource_ids: Vec<Uuid>,
 }
+
 
 // ListTagsSortBy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1712,6 +1927,7 @@ pub enum ListTagsSortBy {
     CreatedTime,
     ModifiedTime,
 }
+
 
 // ListUserGroupsFilter
 /// USER_GROUPS.md §6 discovery modes. Each `filter` query value
@@ -1727,6 +1943,7 @@ pub enum ListUserGroupsFilter {
     ServerListed,
 }
 
+
 // ListUserGroupsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ListUserGroupsRequestBody {
@@ -1737,12 +1954,14 @@ pub struct ListUserGroupsRequestBody {
     pub sort_order: Option<SortDirection>,
 }
 
+
 // ListUserGroupsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListUserGroupsResponseBody {
     pub total_count: u64,
     pub user_groups: Vec<UserGroup>,
 }
+
 
 // ListUserGroupsSortBy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1751,6 +1970,7 @@ pub enum ListUserGroupsSortBy {
     CreatedTime,
     ModifiedTime,
 }
+
 
 // ListUsersRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1762,12 +1982,14 @@ pub struct ListUsersRequestBody {
     pub user_group_id: UserGroupId,
 }
 
+
 // ListUsersResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListUsersResponseBody {
     pub total_count: u64,
     pub users: Vec<FilezUser>,
 }
+
 
 // ListUsersSortBy
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1777,6 +1999,7 @@ pub enum ListUsersSortBy {
     Name,
 }
 
+
 // ListedFilezUser
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListedFilezUser {
@@ -1784,6 +2007,7 @@ pub struct ListedFilezUser {
     pub display_name: String,
     pub id: FilezUserId,
 }
+
 
 // MowsApp
 /// # Backend Apps
@@ -1823,18 +2047,23 @@ pub struct MowsApp {
     pub trusted: bool,
 }
 
+
 // MowsAppId
 pub type MowsAppId = Uuid;
 
+
 // PickupJobRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PickupJobRequestBody {}
+pub struct PickupJobRequestBody {
+}
+
 
 // PickupJobResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct PickupJobResponseBody {
     pub job: Option<FilezJob>,
 }
+
 
 // PoolStatus
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1844,6 +2073,7 @@ pub struct PoolStatus {
     pub size: i64,
 }
 
+
 // ProgressStep
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProgressStep {
@@ -1852,15 +2082,19 @@ pub struct ProgressStep {
     pub name: String,
 }
 
+
 // RefreshSessionRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RefreshSessionRequestBody {}
+pub struct RefreshSessionRequestBody {
+}
+
 
 // RefreshSessionResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RefreshSessionResponseBody {
     pub inactivity_timeout_seconds: i64,
 }
+
 
 // RequestJoinUserGroupRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -1870,6 +2104,7 @@ pub struct RequestJoinUserGroupRequestBody {
     /// edge cases — avoid abuse of the dashboard).
     pub message: Option<String>,
 }
+
 
 // ResourceScope
 /// How broadly a policy applies — see DATA_MODEL.md §2.4 and
@@ -1881,17 +2116,20 @@ pub enum ResourceScope {
     AccessibleByOwner,
 }
 
+
 // RevokeByAppRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RevokeByAppRequestBody {
     pub context_app_id: Uuid,
 }
 
+
 // RevokeByAppResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RevokeByAppResponseBody {
     pub revoked_count: i64,
 }
+
 
 // SortDirection
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1901,9 +2139,12 @@ pub enum SortDirection {
     Neutral,
 }
 
+
 // StartSessionRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StartSessionRequestBody {}
+pub struct StartSessionRequestBody {
+}
+
 
 // StartSessionResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1911,8 +2152,10 @@ pub struct StartSessionResponseBody {
     pub inactivity_timeout_seconds: i64,
 }
 
+
 // StorageLocationId
 pub type StorageLocationId = Uuid;
+
 
 // StorageLocationListItem
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1922,6 +2165,7 @@ pub struct StorageLocationListItem {
     pub modified_time: NaiveDateTime,
     pub name: String,
 }
+
 
 // StorageQuota
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1937,11 +2181,14 @@ pub struct StorageQuota {
     pub subject_type: StorageQuotaSubjectType,
 }
 
+
 // StorageQuotaId
 pub type StorageQuotaId = Uuid;
 
+
 // StorageQuotaSubjectId
 pub type StorageQuotaSubjectId = Uuid;
+
 
 // StorageQuotaSubjectType
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1950,9 +2197,10 @@ pub enum StorageQuotaSubjectType {
     UserGroup,
 }
 
+
 // SubjectType
 /// Subject of an access policy — *who* the policy grants/denies to.
-///
+/// 
 /// The integer values are wire-stable per DATA_MODEL.md and must match
 /// the `subject_type` column.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1962,6 +2210,7 @@ pub enum SubjectType {
     ServerMember,
     Public,
 }
+
 
 // TagResourceType
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1976,6 +2225,7 @@ pub enum TagResourceType {
     StorageQuota,
 }
 
+
 // UpdateAccessPolicyChangeset
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct UpdateAccessPolicyChangeset {
@@ -1989,6 +2239,7 @@ pub struct UpdateAccessPolicyChangeset {
     pub new_resource_id: Option<Uuid>,
 }
 
+
 // UpdateAccessPolicyRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateAccessPolicyRequestBody {
@@ -1996,11 +2247,13 @@ pub struct UpdateAccessPolicyRequestBody {
     pub changeset: UpdateAccessPolicyChangeset,
 }
 
+
 // UpdateAccessPolicyResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateAccessPolicyResponseBody {
     pub updated_access_policy: AccessPolicy,
 }
+
 
 // UpdateFileChangeset
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -2010,11 +2263,13 @@ pub struct UpdateFileChangeset {
     pub new_file_name: Option<String>,
 }
 
+
 // UpdateFileGroupChangeset
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct UpdateFileGroupChangeset {
     pub new_file_group_name: Option<String>,
 }
+
 
 // UpdateFileGroupMembersRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2024,6 +2279,7 @@ pub struct UpdateFileGroupMembersRequestBody {
     pub files_to_remove: Option<Vec<FilezFileId>>,
 }
 
+
 // UpdateFileGroupRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateFileGroupRequestBody {
@@ -2031,11 +2287,13 @@ pub struct UpdateFileGroupRequestBody {
     pub file_group_id: FileGroupId,
 }
 
+
 // UpdateFileGroupResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateFileGroupResponseBody {
     pub updated_file_group: FileGroup,
 }
+
 
 // UpdateFileRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2044,11 +2302,13 @@ pub struct UpdateFileRequestBody {
     pub file_id: FilezFileId,
 }
 
+
 // UpdateFileResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateFileResponseBody {
     pub updated_file: FilezFile,
 }
+
 
 // UpdateFileVersionChangeset
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -2059,12 +2319,14 @@ pub struct UpdateFileVersionChangeset {
     pub new_file_version_mime_type: Option<String>,
 }
 
+
 // UpdateFileVersionSelector
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum UpdateFileVersionSelector {
     FileVersionId(FileVersionId),
     FileVersionQuadIdentifier(FileVersionQuadIdentifier),
 }
+
 
 // UpdateFileVersionsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2073,11 +2335,13 @@ pub struct UpdateFileVersionsRequestBody {
     pub selector: UpdateFileVersionSelector,
 }
 
+
 // UpdateFileVersionsResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateFileVersionsResponseBody {
     pub updated_file_version: FileVersion,
 }
+
 
 // UpdateJobChangeset
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -2089,6 +2353,7 @@ pub struct UpdateJobChangeset {
     pub new_job_priority: Option<i32>,
 }
 
+
 // UpdateJobRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateJobRequestBody {
@@ -2096,11 +2361,13 @@ pub struct UpdateJobRequestBody {
     pub job_id: FilezJobId,
 }
 
+
 // UpdateJobResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateJobResponseBody {
     pub job: FilezJob,
 }
+
 
 // UpdateJobStatusRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2109,17 +2376,20 @@ pub struct UpdateJobStatusRequestBody {
     pub new_status: JobStatus,
 }
 
+
 // UpdateJobStatusResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateJobStatusResponseBody {
     pub updated_job: FilezJob,
 }
 
+
 // UpdateStorageQuotaChangeset
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct UpdateStorageQuotaChangeset {
     pub new_storage_quota_bytes: Option<i64>,
 }
+
 
 // UpdateStorageQuotaRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2128,11 +2398,13 @@ pub struct UpdateStorageQuotaRequestBody {
     pub storage_quota_id: StorageQuotaId,
 }
 
+
 // UpdateStorageQuotaResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateStorageQuotaResponseBody {
     pub updated_storage_quota: StorageQuota,
 }
+
 
 // UpdateTagsMethod
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2143,6 +2415,7 @@ pub enum UpdateTagsMethod {
     Clear,
 }
 
+
 // UpdateTagsRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateTagsRequestBody {
@@ -2150,6 +2423,7 @@ pub struct UpdateTagsRequestBody {
     pub tag_resource_type: TagResourceType,
     pub update_tags: UpdateTagsMethod,
 }
+
 
 // UpdateUserGroupChangeset
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -2163,6 +2437,7 @@ pub struct UpdateUserGroupChangeset {
     pub new_visibility: Option<GroupVisibility>,
 }
 
+
 // UpdateUserGroupMembersRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateUserGroupMembersRequestBody {
@@ -2170,6 +2445,7 @@ pub struct UpdateUserGroupMembersRequestBody {
     pub users_to_add: Option<Vec<FilezUserId>>,
     pub users_to_remove: Option<Vec<FilezUserId>>,
 }
+
 
 // UpdateUserGroupOutcome
 /// Result of `UserGroup::update_one`. Carries the updated row plus
@@ -2182,6 +2458,7 @@ pub struct UpdateUserGroupOutcome {
     pub updated_user_group: UserGroup,
 }
 
+
 // UpdateUserGroupRequestBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateUserGroupRequestBody {
@@ -2189,11 +2466,13 @@ pub struct UpdateUserGroupRequestBody {
     pub user_group_id: UserGroupId,
 }
 
+
 // UpdateUserGroupResponseBody
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateUserGroupResponseBody {
     pub outcome: UpdateUserGroupOutcome,
 }
+
 
 // UserGroup
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2217,14 +2496,17 @@ pub struct UserGroup {
     pub visibility: GroupVisibility,
 }
 
+
 // UserGroupId
 pub type UserGroupId = Uuid;
+
 
 // UserMeta
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UserMeta {
     pub user: FilezUser,
 }
+
 
 // UserUserGroupInvitation
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2236,6 +2518,7 @@ pub struct UserUserGroupInvitation {
     pub user_id: FilezUserId,
 }
 
+
 // UserUserGroupJoinRequest
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UserUserGroupJoinRequest {
@@ -2244,3 +2527,4 @@ pub struct UserUserGroupJoinRequest {
     pub user_group_id: UserGroupId,
     pub user_id: FilezUserId,
 }
+
