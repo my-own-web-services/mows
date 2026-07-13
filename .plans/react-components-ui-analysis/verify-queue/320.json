@@ -1,0 +1,12 @@
+{
+ "title": "Month view has no scroll and enforces min-h-24 cells — rows overlap/clip at the component's own minimum height and in the documented 36rem examples",
+ "file": "lib/components/dateTime/scheduler/MonthView.tsx:100",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "Each cell is `min-h-24` (96px, :100) inside `gridTemplateRows: repeat(weeks.length, minmax(0, 1fr))` (:87), and the Scheduler root is `min-h-[30rem] ... overflow-hidden` (Scheduler.tsx:140) with no scroll container in the month path. At the doc examples' `h-[36rem]` (Default.tsx:9) a 6-week month gets ~82px tracks for 96px cells: every row bleeds ~14px under the next one, the third chip / \"+N more\" button is covered by the following week's full-cell add-button (later DOM paints on top), and at the 30rem minimum the overlap grows to ~29px per row. Violates rule 7/10 (overflow handling; usable at all sizes) in the component's own advertised envelope.",
+ "recommendation": "Wrap the weeks grid in a ScrollArea (like AgendaView) so `minmax(6rem, 1fr)` rows can overflow scrollably, or drop the fixed cell minimum and compute maxPerCell from the measured row height. Add an e2e overflow check for a 6-week month at 30rem/36rem.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 320
+}

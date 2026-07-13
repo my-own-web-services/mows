@@ -19,6 +19,7 @@ import type { CodeThemePickerTranslation } from "./examples/codeThemePicker/tran
 import type { CodeViewerTranslation } from "./examples/codeViewer/translations";
 import type { CollapsibleTranslation } from "./examples/collapsible/translations";
 import type { ColorCurvesTranslation } from "./examples/colorCurves/translations";
+import type { ImageEditorTranslation } from "./examples/imageEditor/translations";
 import type { CommandPaletteTranslation } from "./examples/commandPalette/translations";
 import type { CompassTranslation } from "./examples/compass/translations";
 import type { ConsoleManagerTranslation } from "./examples/consoleManager/translations";
@@ -60,7 +61,10 @@ import type { MapStylePickerTranslation } from "./examples/mapStylePicker/transl
 import type { MapTranslation } from "./examples/map/translations";
 import type { ModalHandlerTranslation } from "./examples/modalHandler/translations";
 import type { NodeEditorTranslation } from "./examples/nodeEditor/translations";
+import type { FloorplanEditorTranslation } from "./examples/floorplanEditor/translations";
 import type { NumberInputTranslation } from "./examples/numberInput/translations";
+import type { SliderFieldTranslation } from "./examples/sliderField/translations";
+import type { ErrorBoundaryTranslation } from "./examples/errorBoundary/translations";
 import type { OptionPickerTranslation } from "./examples/optionPicker/translations";
 import type { PageIndexTranslation } from "./examples/pageIndex/translations";
 import type { PopoverTranslation } from "./examples/popover/translations";
@@ -75,6 +79,7 @@ import type { SearchSelectPickerTranslation } from "./examples/searchSelectPicke
 import type { SectionHeadingTranslation } from "./examples/sectionHeading/translations";
 import type { SelectTranslation } from "./examples/select/translations";
 import type { HistoryPanelTranslation } from "./examples/historyPanel/translations";
+import type { DevToolsPanelTranslation } from "./examples/devToolsPanel/translations";
 import type { SettingsPanelTranslation } from "./examples/settingsPanel/translations";
 import type { SidebarTranslation } from "./examples/sidebar/translations";
 import type { SkeletonTranslation } from "./examples/skeleton/translations";
@@ -114,6 +119,7 @@ declare module "../lib/lib/languages" {
                 themeModal: string;
                 languageModal: string;
             };
+            greetTitle: string;
             greetAlert: string;
             sidebar: {
                 groups: {
@@ -132,6 +138,7 @@ declare module "../lib/lib/languages" {
                     map: string;
                     navigation: string;
                     settings: string;
+                    utils: string;
                     uiPrimitives: string;
                 };
                 searchPlaceholder: string;
@@ -145,6 +152,7 @@ declare module "../lib/lib/languages" {
                 creatingAppsLabel: string;
                 translationsLabel: string;
                 settingsSystemLabel: string;
+                openSidebarAriaLabel: string;
             };
             guides: {
                 creatingApps: {
@@ -278,6 +286,14 @@ declare module "../lib/lib/languages" {
                     codeTab: string;
                     stateTab: string;
                     noStateReported: string;
+                    enlarge: string;
+                    enlargedNote: string;
+                    /** aria-label for the behaviour-list test-source trigger; `{testName}` is interpolated. */
+                    showTestSourceAriaLabel: string;
+                    /** Visible loading text while a test source is fetched. */
+                    loadingTestSource: string;
+                    /** aria-label for an inline component-doc link; `{name}` is interpolated. */
+                    openDocumentationAriaLabel: string;
                 };
                 steps: StepsTranslation;
                 sectionHeading: SectionHeadingTranslation;
@@ -295,6 +311,7 @@ declare module "../lib/lib/languages" {
                 buttonSelect: ButtonSelectTranslation;
                 settingsPanel: SettingsPanelTranslation;
                 historyPanel: HistoryPanelTranslation;
+                devToolsPanel: DevToolsPanelTranslation;
                 terminal: TerminalTranslation;
                 logView: LogViewTranslation;
                 machineMonitor: MachineMonitorTranslation;
@@ -334,7 +351,10 @@ declare module "../lib/lib/languages" {
                 shareDialog: ShareDialogTranslation;
                 searchInput: SearchInputTranslation;
                 numberInput: NumberInputTranslation;
+                sliderField: SliderFieldTranslation;
+                errorBoundary: ErrorBoundaryTranslation;
                 colorCurves: ColorCurvesTranslation;
+                imageEditor: ImageEditorTranslation;
                 optionPicker: OptionPickerTranslation;
                 searchSelectPicker: SearchSelectPickerTranslation;
                 languagePicker: LanguagePickerTranslation;
@@ -353,6 +373,7 @@ declare module "../lib/lib/languages" {
                 scheduler: SchedulerTranslation;
                 timeline: TimelineTranslation;
                 nodeEditor: NodeEditorTranslation;
+                floorplanEditor: FloorplanEditorTranslation;
                 loggingConfig: LoggingConfigTranslation;
                 inlineEdit: InlineEditTranslation;
                 commandPalette: CommandPaletteTranslation;

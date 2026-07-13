@@ -1,0 +1,12 @@
+{
+ "title": "No scroll-position preservation when older messages are prepended — viewport jumps and pagination chain-loads the whole history",
+ "file": "lib/components/chat/Chat/Chat.tsx:268",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`maybeLoadOlder` (Chat.tsx:268-280) awaits `loadOlder()`; the consumer prepends messages. Nothing compensates `outer.scrollTop` for the height of the prepended rows (rows are absolutely positioned inside react-window's inner div, so browser overflow-anchoring does not help). The user's anchor message shifts down by the prepended height while scrollTop stays numerically unchanged → the reading position jumps to older content. Worse, after the prepend scrollTop is still ≤ NEAR_TOP_TRIGGER_PX (80), so `handleItemsRendered` (`if (info.visibleStartIndex > 3) return;` Chat.tsx:300-306) immediately fires the next page — pages chain-load until `hasMore` is false, with the viewport never settling.",
+ "recommendation": "After a prepend, measure the total height of the newly inserted rows (sum of `getItemSize` for the new leading indices after `resetAfterIndex(0)`) and add it to `outer.scrollTop` in the same frame. Track the previous first-row key across renders to detect prepends. Only re-arm `maybeLoadOlder` once the anchor is restored.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 288
+}

@@ -1,0 +1,12 @@
+{
+ "title": "HistoryPanel clear button: fixed aria-label contradicts the visible two-stage confirmation label",
+ "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:210",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`<Button ... onClick={this.handleClearClick} aria-label={t.historyPanel.clearButton}> <Trash2 .../> {this.state.confirmingClear ? t.historyPanel.clearConfirmation : t.historyPanel.clearButton}</Button>` — after the first click the visible label switches to the confirmation text, but the accessible name stays \"clear\". A screen-reader user never learns the button is now armed to irreversibly clear history (and the visible label isn't contained in the accessible name — WCAG 2.5.3 Label in Name). The armed state also has no `aria-live` announcement.",
+ "recommendation": "Drop the static `aria-label` (the visible text already names the button) so the accessible name tracks the confirmation state, and announce the armed state (e.g. wrap the label in a polite live region or move focus-preserving text into the button itself, which re-announces on state change in most SRs when focused).",
+ "source": "a11y:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 103
+}

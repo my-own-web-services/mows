@@ -192,6 +192,7 @@ const Scheduler = ({
                         events={events}
                         locale={locale}
                         strings={strings}
+                        weekStartsOn={cal.weekStartsOn}
                         onSelectItem={onSelectItem}
                     />
                 )}

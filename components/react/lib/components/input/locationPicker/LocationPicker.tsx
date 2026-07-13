@@ -1,12 +1,20 @@
 import Map, { type MapView } from "@/components/map/Map";
+import NumberInput from "@/components/input/numberInput/NumberInput";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type * as MapLibre from "maplibre-gl";
 import { loadMapbox } from "@/components/map/mapboxModule";
+import baseEnglishTranslation from "@/lib/languages/en-US/default";
 import { MapPin, X } from "lucide-react";
 import * as React from "react";
 import { type CSSProperties, PureComponent, createRef } from "react";
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
+
+// Stable per-instance suffix for the latitude / longitude field ids so
+// their visible `<label htmlFor>` associations are unique when several
+// pickers share a page. Class components can't use `useId`; a module
+// counter is deterministic within a client SPA (no SSR hydration here).
+let locationPickerInstanceCounter = 0;
 
 // Marker palette — a fixed vivid fill that pops on any map tile, plus a
 // halo whose tone flips with the active style. `text-primary` (the
@@ -48,7 +56,16 @@ export interface LocationPickerProps {
     readonly clearable?: boolean;
     /** Fixed height for the embedded map. Defaults to `400px`. */
     readonly height?: number | string;
+    /**
+     * Optional polyline drawn on the map as `[longitude, latitude]` pairs, e.g.
+     * a GPX route. Updates live; pass an empty array (or omit) to clear it.
+     */
+    readonly track?: ReadonlyArray<readonly [number, number]>;
 }
+
+const TRACK_SOURCE_ID = `mows-lp-track`;
+const TRACK_CASING_LAYER = `mows-lp-track-casing`;
+const TRACK_LINE_LAYER = `mows-lp-track-line`;
 
 interface LocationPickerState {
     readonly internal: PickedLocation | null;
@@ -75,13 +92,29 @@ export default class LocationPicker extends PureComponent<
 
     private mapRef = createRef<MapLibre.Map>();
     private marker: MapLibre.Marker | null = null;
+    // Set in componentWillUnmount so an in-flight `syncMarker` (which awaits
+    // the lazily-loaded mapbox chunk) can bail after the await instead of
+    // attaching a Marker to an already-destroyed map.
+    private destroyed = false;
     // Held alongside the Marker so a style-mode change can repaint the
     // SVG in place without ripping the marker off the map.
     private markerEl: HTMLDivElement | null = null;
+    private readonly latInputId: string;
+    private readonly lngInputId: string;
+
+    // Reading the field through a method call breaks the control-flow narrowing
+    // that `syncMarker`'s earlier `if (this.marker) { … return; }` establishes:
+    // TS keeps that `null` narrowing across the `await` (instance fields are not
+    // reset at suspension points), so a direct re-read would be typed `null`
+    // even though a concurrent call may have set the field meanwhile.
+    private getMarker = (): MapLibre.Marker | null => this.marker;
 
     constructor(props: LocationPickerProps) {
         super(props);
         this.state = { internal: props.defaultValue ?? null };
+        const uid = ++locationPickerInstanceCounter;
+        this.latInputId = `mows-lp-lat-${uid}`;
+        this.lngInputId = `mows-lp-lng-${uid}`;
     }
 
     componentDidMount = () => {
@@ -92,11 +125,18 @@ export default class LocationPicker extends PureComponent<
         }
     };
 
-    componentDidUpdate = (prevProps: LocationPickerProps) => {
-        // Marker position update.
+    componentDidUpdate = (
+        prevProps: LocationPickerProps,
+        prevState: LocationPickerState
+    ) => {
+        // Marker position update. In uncontrolled mode the previous point
+        // must come from `prevState.internal`, NOT `this.state.internal` —
+        // by the time componentDidUpdate runs, `this.state` already holds
+        // the NEW value, so comparing against it would always report "no
+        // change" and the pin would never appear or move on a map click.
         const current = this.activeValue();
         const previous =
-            prevProps.value !== undefined ? prevProps.value : this.state.internal;
+            prevProps.value !== undefined ? prevProps.value : prevState.internal;
         if (current?.longitude !== previous?.longitude || current?.latitude !== previous?.latitude) {
             void this.syncMarker(current);
         }
@@ -109,9 +149,15 @@ export default class LocationPicker extends PureComponent<
         if (this.markerEl && this.markerEl.innerHTML !== desired) {
             this.markerEl.innerHTML = desired;
         }
+
+        // Route polyline update.
+        if (prevProps.track !== this.props.track) {
+            this.syncTrack(this.props.track);
+        }
     };
 
     componentWillUnmount = () => {
+        this.destroyed = true;
         if (this.marker) {
             this.marker.remove();
             this.marker = null;
@@ -131,20 +177,85 @@ export default class LocationPicker extends PureComponent<
         (this.mapRef as { current: MapLibre.Map | null }).current = map;
         const seed = this.activeValue();
         if (seed) void this.syncMarker(seed);
+        this.syncTrack(this.props.track);
+        // A style swap wipes custom sources/layers; re-add the track afterwards.
+        map.on(`style.load`, () => this.syncTrack(this.props.track));
+    };
+
+    /** Draw / update the optional route polyline as a GeoJSON line layer. */
+    private syncTrack = (track: LocationPickerProps[`track`]) => {
+        const map = this.mapRef.current;
+        if (!map || !map.isStyleLoaded()) return;
+        const coordinates = (track ?? []).map((p) => [p[0], p[1]]);
+        const data: GeoJSON.Feature<GeoJSON.LineString> = {
+            type: `Feature`,
+            properties: {},
+            geometry: { type: `LineString`, coordinates },
+        };
+        const existing = map.getSource(TRACK_SOURCE_ID) as MapLibre.GeoJSONSource | undefined;
+        if (existing) {
+            existing.setData(data);
+            return;
+        }
+        if (coordinates.length === 0) return; // nothing to draw yet
+        map.addSource(TRACK_SOURCE_ID, { type: `geojson`, data });
+        // A dark casing under an amber line so the route reads on any tile —
+        // matches the marker palette.
+        map.addLayer({
+            id: TRACK_CASING_LAYER,
+            type: `line`,
+            source: TRACK_SOURCE_ID,
+            layout: { "line-cap": `round`, "line-join": `round` },
+            paint: { "line-color": `#0a0a0a`, "line-width": 5, "line-opacity": 0.5 },
+        });
+        map.addLayer({
+            id: TRACK_LINE_LAYER,
+            type: `line`,
+            source: TRACK_SOURCE_ID,
+            layout: { "line-cap": `round`, "line-join": `round` },
+            paint: { "line-color": MARKER_FILL, "line-width": 3 },
+        });
+    };
+
+    /** Single write path for every input source (map click, clear button,
+     * lat / lng keyboard fields): keep uncontrolled state in sync and always
+     * notify the caller. */
+    private commitValue = (next: PickedLocation | null) => {
+        if (this.props.value === undefined) {
+            this.setState({ internal: next });
+        }
+        this.props.onChange?.(next);
     };
 
     private handleMapClick = (event: PickedLocation) => {
-        if (this.props.value === undefined) {
-            this.setState({ internal: event });
-        }
-        this.props.onChange?.(event);
+        this.commitValue(event);
     };
 
     private handleClear = () => {
-        if (this.props.value === undefined) {
-            this.setState({ internal: null });
+        this.commitValue(null);
+    };
+
+    // Keyboard entry path. NumberInput gives keyboard-only and
+    // screen-reader users a way to produce a value that a canvas click
+    // cannot. Clearing either field clears the whole selection; the
+    // partner coordinate defaults to 0 when a value is entered before the
+    // other has been set.
+    private handleLatitudeInput = (latitude: number | null) => {
+        if (latitude === null) {
+            this.commitValue(null);
+            return;
         }
-        this.props.onChange?.(null);
+        const current = this.activeValue();
+        this.commitValue({ latitude, longitude: current?.longitude ?? 0 });
+    };
+
+    private handleLongitudeInput = (longitude: number | null) => {
+        if (longitude === null) {
+            this.commitValue(null);
+            return;
+        }
+        const current = this.activeValue();
+        this.commitValue({ latitude: current?.latitude ?? 0, longitude });
     };
 
     private syncMarker = async (next: PickedLocation | null) => {
@@ -164,8 +275,20 @@ export default class LocationPicker extends PureComponent<
             return;
         }
         const mapboxNs = await loadMapbox();
-        // Map may have unmounted while we were waiting for the chunk.
-        if (this.mapRef.current !== map) return;
+        // The chunk load is async: several things can have happened while we
+        // awaited it. (1) The component unmounted — bail so we don't attach a
+        // Marker to a destroyed map. (2) The map ref changed. (3) A concurrent
+        // syncMarker call (e.g. two quick clicks on first use) already built
+        // the Marker while both were awaiting — re-check `this.marker` so the
+        // second caller reuses it via setLngLat instead of orphaning the first.
+        if (this.destroyed || this.mapRef.current !== map) return;
+        // Re-read the field after the await via `getMarker()`: a concurrent
+        // `syncMarker` may have built the Marker while we were suspended.
+        const existingMarker = this.getMarker();
+        if (existingMarker) {
+            existingMarker.setLngLat(lngLat);
+            return;
+        }
         const el = document.createElement(`div`);
         el.className = `flex h-7 w-7 items-center justify-center`;
         el.innerHTML = buildMarkerSvg(this.context?.currentMapStyle?.mode);
@@ -180,6 +303,10 @@ export default class LocationPicker extends PureComponent<
     render = () => {
         const { className, style, height = 400, clearable = true, initialView } = this.props;
         const value = this.activeValue();
+        const t = this.context?.t.locationPicker ?? baseEnglishTranslation.locationPicker;
+        const readoutLabel = value
+            ? `${t.latitude} ${value.latitude.toFixed(5)}, ${t.longitude} ${value.longitude.toFixed(5)}`
+            : undefined;
 
         const view: MapView = value
             ? {
@@ -206,19 +333,59 @@ export default class LocationPicker extends PureComponent<
                         onClick={this.handleMapClick}
                     />
                 </div>
+                <div className={`flex flex-col gap-2 sm:flex-row`}>
+                    <div className={`flex flex-1 flex-col gap-1`}>
+                        <label
+                            htmlFor={this.latInputId}
+                            className={`text-muted-foreground text-xs`}
+                        >
+                            {t.latitude}
+                        </label>
+                        <NumberInput
+                            id={this.latInputId}
+                            value={value ? value.latitude : null}
+                            onChange={this.handleLatitudeInput}
+                            integerOnly={false}
+                            hideStepper
+                            min={-90}
+                            max={90}
+                        />
+                    </div>
+                    <div className={`flex flex-1 flex-col gap-1`}>
+                        <label
+                            htmlFor={this.lngInputId}
+                            className={`text-muted-foreground text-xs`}
+                        >
+                            {t.longitude}
+                        </label>
+                        <NumberInput
+                            id={this.lngInputId}
+                            value={value ? value.longitude : null}
+                            onChange={this.handleLongitudeInput}
+                            integerOnly={false}
+                            hideStepper
+                            min={-180}
+                            max={180}
+                        />
+                    </div>
+                </div>
                 <div
                     className={`flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-sm`}
+                    role={`status`}
+                    aria-live={`polite`}
+                    aria-atomic
                 >
                     <div className={`flex min-w-0 items-center gap-2`}>
                         <MapPin className={`h-4 w-4 shrink-0 text-primary`} aria-hidden />
                         {value ? (
-                            <span className={`truncate font-mono text-xs`}>
+                            <span
+                                className={`truncate font-mono text-xs`}
+                                aria-label={readoutLabel}
+                            >
                                 {value.latitude.toFixed(5)}, {value.longitude.toFixed(5)}
                             </span>
                         ) : (
-                            <span className={`text-muted-foreground`}>
-                                Click the map to pick a location
-                            </span>
+                            <span className={`text-muted-foreground`}>{t.emptyHint}</span>
                         )}
                     </div>
                     {clearable && value && (
@@ -226,7 +393,7 @@ export default class LocationPicker extends PureComponent<
                             variant={`ghost`}
                             size={`sm`}
                             onClick={this.handleClear}
-                            aria-label={`Clear picked location`}
+                            aria-label={t.clear}
                         >
                             <X className={`h-4 w-4`} />
                         </Button>

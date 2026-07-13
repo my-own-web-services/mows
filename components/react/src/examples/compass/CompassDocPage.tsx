@@ -277,6 +277,10 @@ export const CompassDocPage = () => {
                 </ExpandableCode>
             </DocSection>
 
+            {/* RTL prose-only (contract-blessed skip): the compass bar scrolls
+                horizontally regardless of text direction and the numeric
+                readout already follows the surrounding direction, so a
+                dir="rtl" ExampleCard adds no distinct visual to verify. */}
             <DocSection id={ANCHOR.rtl} title={doc.rtl.title} description={doc.rtl.body} />
 
             <DocSection

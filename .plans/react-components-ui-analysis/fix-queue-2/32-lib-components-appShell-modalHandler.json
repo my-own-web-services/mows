@@ -1,0 +1,53 @@
+{
+ "component": "lib/components/appShell/modalHandler",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 3
+ },
+ "findings": [
+  {
+   "title": "ModalHandler/ImperativeModalSlot misuse aria-describedby={undefined} on empty DialogDescription elements",
+   "file": "lib/components/appShell/modalHandler/ModalHandler.tsx:41",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`<DialogDescription aria-describedby={undefined} />` repeated for five core modals (lines 41, 52, 63, 74, 109) and again in ImperativeModalSlot.tsx:106. `aria-describedby={undefined}` is meaningful only on `DialogContent` (it suppresses Radix's wiring); on the Description element it is a no-op. The result is an empty `<p data-slot=\"dialog-description\">` that DialogContent's `aria-describedby` still points at, so screen readers get an empty description instead of none, plus stray empty paragraphs in the dialog layout.",
+   "recommendation": "Remove the empty `<DialogDescription/>` elements and pass `aria-describedby={undefined}` on the corresponding `<DialogContent>` instead (or provide a real translated description — e.g. the history and keyboard-shortcuts modals could reuse their panel intro strings).",
+   "source": "a11y:shell-nav-misc",
+   "mergedSources": [
+    "a11y:shell-nav-misc",
+    "framework-arch"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 107
+  },
+  {
+   "title": "Imperative alert() replacement conveys severity only via an aria-hidden colored icon",
+   "file": "lib/components/appShell/modalHandler/ImperativeModalSlot.tsx:25",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`severityIcon` returns `<AlertTriangle className={`text-amber-500 ...`} aria-hidden />` / `<XCircle className={`text-destructive ...`} aria-hidden />` etc., rendered next to the caller-supplied title (lines 92-96). Because the icon is aria-hidden and there is no sr-only text, a screen-reader user cannot distinguish an error alert from a success alert unless the caller happens to encode it in the title; sighted users must rely on icon shape + color alone (rule 8: error states must use text, not color alone).",
+   "recommendation": "Prepend visually-hidden severity text (`<span className=\"sr-only\">{t.severityError}</span>` etc., keys in both locales) inside the DialogTitle, and consider `role=\"alertdialog\"` semantics for `severity: \"error\"` requests.",
+   "source": "a11y:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 108
+  },
+  {
+   "title": "Imperative confirm/alert/prompt subsystem is never mounted — requestConfirm() promises hang forever",
+   "file": "lib/components/appShell/modalHandler/imperativeRequests.ts:6",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "The module header claims \"A single <ModalHandler/> subscribes to this store and renders the actual dialog\", but ModalHandler.tsx imports neither ImperativeModalSlot nor subscribeImperativeRequests — grep over lib/ and src/ shows ImperativeModalSlot is rendered by NOTHING and subscribeImperativeRequests has zero production callers. requestConfirm/requestAlert/requestPrompt enqueue into a store no host reads, so every returned promise never resolves (an `await requestConfirm(...)` hangs the calling code forever) and no dialog appears. The demo file src/examples/modalHandler/Imperative.tsx uses the API but is not registered in src/examples/modalHandler/index.ts (only `default` is), and none of the three functions are exported from lib/main.ts.",
+   "recommendation": "Wire ImperativeModalSlot into ModalHandler (subscribe via subscribeImperativeRequests, render the slot keyed by request.id), export requestConfirm/requestAlert/requestPrompt from lib/main.ts, register the Imperative example in index.ts + DocPage, and add a ModalHandler.test.tsx case proving a requestConfirm resolves after a click.",
+   "source": "framework-arch",
+   "mergedSources": [
+    "framework-arch",
+    "react:shell-nav-misc"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 201
+  }
+ ]
+}

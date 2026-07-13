@@ -1,0 +1,12 @@
+{
+ "title": "Hardcoded English error detail strings rendered in the error overlay bypass translation",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:269",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "handleLoadError builds user-facing text: `` `Shaka error (code ${err.code}, category ${err.category})` `` and `` `Unknown playback error` `` (lines 269-272), which render in the visible error overlay at line 828 (`<p …>{this.state.error}</p>`). Every other user-facing string in the viewer goes through VideoViewerStrings/MowsContext (rule 4: every user-facing string through the Translation system, keys in BOTH en-US and de).",
+ "recommendation": "Add `errorUnknown` / `errorShaka` (with placeholders) to VideoViewerStrings + lib/lib/languages en-US/de, store a structured error in state, and format it with the merged strings at render time.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 265
+}

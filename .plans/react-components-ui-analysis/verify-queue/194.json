@@ -1,0 +1,12 @@
+{
+ "title": "`autofocus` (lowercase f) breaks the library's own `autoFocus` casing",
+ "file": "lib/components/settings/languagePicker/LanguagePicker.tsx:12",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "LanguagePicker declares `readonly autofocus?: boolean;` while SearchSelectPicker.tsx:45 and SearchInput.tsx:15 declare `readonly autoFocus?: boolean;` — same concept, same picker family, different casing from both the siblings and the React DOM convention. Autocomplete offers both spellings depending on which component you're on; passing `autoFocus` to LanguagePicker lands in `...rest` and hits the trigger div instead of the search input.",
+ "recommendation": "Rename to `autoFocus` and forward it the same way SearchSelectPicker does.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 194
+}

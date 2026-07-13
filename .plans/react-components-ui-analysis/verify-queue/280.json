@@ -1,0 +1,12 @@
+{
+ "title": "No loading skeleton and no empty state — unloaded rows and empty lists render blank",
+ "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:347",
+ "severity": "major",
+ "category": "RULES",
+ "evidence": "ColumnRow: `const item = rowProps.data.items?.[rowProps.index]; if (!item) return null;` — every not-yet-loaded row renders nothing, so during initial load and fast scrolling the list is a flickering blank area (layout is perfectly predictable: fixed rowHeight). Grid.tsx:106 does the same (`if (item === undefined) return;`). When totalItemCount is 0 ResourceList renders an empty scroll region with no guidance text anywhere in render() (ResourceList.tsx:940-1062). Project rule 8: predictable-layout loading uses skeletons; empty states must guide the user.",
+ "recommendation": "Render a Skeleton row (ui/skeleton) for undefined items, and add an emptyStateElement prop plus a translated default (\"no items\" + guidance) shown when totalItemCount === 0 after the first load resolves.",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 280
+}

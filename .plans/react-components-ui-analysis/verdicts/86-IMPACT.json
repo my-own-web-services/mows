@@ -1,0 +1,7 @@
+{
+    "i": 86,
+    "lens": "IMPACT",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Empirically confirmed with a lifecycle-probe test: after clicking Split, the original terminal body unmounts and remounts (unmounts=1, DOM node identity changed); closing the split sibling remounts the survivor again (unmounts=3). Cause: renderGroupContent (ConsoleManager.tsx:751-781) swaps element type at the same tree position (slot <div> vs ResizablePanelGroup), so React tears the subtree down on splitTerminal (:499), removeSlotFromLayout collapse (:539), and moveTab (:693). This destroys xterm scrollback and drops websocket sessions during primary flows (per-row Split/Kill buttons), directly breaking the documented contract (ConsoleManager.tsx:63-65, ConsoleManager.md:149-151 'splitting ... never unmounts the body'). Session/data loss in a core flow = critical; tmux-keyed backends only partially mitigate."
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Toolbar mislabeled as \"Seek\" and volume tooltip mixes role=\"tooltip\" with aria-hidden",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/ControlBar.tsx:390",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "The whole control surface is `role={`toolbar`} aria-label={t.seek}` — screen readers announce the entire player toolbar (play, volume, quality, fullscreen…) as \"Seek toolbar\". Separately, the volume readout at lines 534-537 sets both `role={`tooltip`}` and `aria-hidden` on the same element — a role on a node explicitly removed from the accessibility tree is contradictory (and there is no aria-describedby wiring), same pattern in SeekPreview.tsx:93-94 where role=\"tooltip\" is never referenced by the slider.",
+ "recommendation": "Add a dedicated `playerControls` string to VideoViewerStrings for the toolbar label; drop role=\"tooltip\" from the aria-hidden volume readout (keep aria-hidden), and either wire SeekPreview via aria-describedby on the slider or mark it aria-hidden and surface the value through the slider's aria-valuetext.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 271
+}

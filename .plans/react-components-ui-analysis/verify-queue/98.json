@@ -1,0 +1,16 @@
+{
+ "title": "PrimaryMenu fixed variant removes the focus outline with no replacement and has a 28px trigger",
+ "file": "lib/components/appShell/primaryMenu/PrimaryMenu.tsx:149",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`const triggerClasses = inline ? `outline-0 flex w-full ...` : `outline-0`;` — in the fixed (default) variant the DropdownMenuTrigger gets ONLY `outline-0`, so the browser focus ring is suppressed and nothing replaces it (the global base layer only sets `outline-ring/50` color, not visibility). The trigger content is `<IoMenuSharp className={...h-7 w-7...}>` / `<Avatar>` with no padding, so the tab stop is invisible AND the touch target is ~28px (rule 6 requires >=44px or a documented exemption). The inline variant at least gets `has-[button:focus-visible]:bg-sidebar-accent` from the wrapper; the fixed variant gets nothing.",
+ "recommendation": "For the fixed variant, replace `outline-0` with a visible focus style (e.g. `focus-visible:ring-2 focus-visible:ring-ring rounded-full`) and add padding (`p-2`) so the hit area reaches ~44px. This is the app-chrome menu present on every page of every consumer app, so keyboard users currently tab onto an invisible control.",
+ "source": "a11y:shell-nav-misc",
+ "mergedSources": [
+  "a11y:shell-nav-misc",
+  "visual:shell-nav-misc"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 98
+}

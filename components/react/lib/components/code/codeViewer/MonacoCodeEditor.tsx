@@ -2,8 +2,6 @@ import { useMows } from "@/lib/mowsContext/MowsContext";
 import { cn } from "@/lib/utils";
 import Editor, { loader, type Monaco, type OnMount } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
-import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
-import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
 import * as React from "react";
 import type { CodeViewerProps } from "./CodeViewer";
 import { ensureShikiMonacoReady, isSupportedThemeId, SHIKI_THEME_NAME } from "./shikiBridge";
@@ -17,31 +15,27 @@ import {
 // which violates `script-src 'self'` CSPs and blocks the entire editor.
 loader.config({ monaco });
 
+// Monaco's worker bootstrap is deferred to a dynamically-imported module
+// (monacoWorkerSetup.ts) so that the `?worker` asset references only appear
+// in the lazily-loaded module graph. Consumer builds that do not use
+// CodeViewer / MonacoCodeEditor will not emit those worker files as orphan
+// assets in their output directory.
+//
+// We kick off the import at module-load time (i.e. when this lazy chunk is
+// first evaluated) so that `bootstrapMonacoWorkers()` runs well before the
+// editor component mounts and Monaco creates its first worker.
+const workerSetupPromise = import(`./monacoWorkerSetup`).then(
+    ({ bootstrapMonacoWorkers }) => {
+        bootstrapMonacoWorkers();
+    }
+);
+
 // Asynchronously wire shiki (real TextMate tokenizer) into Monaco. The
 // promise is awaited inside the editor mount handler so the first paint
 // has correctly-scoped tokens. We also kick it off eagerly so that the
 // inline `MonacoColorizer` (which colorizes async too) gets a head
 // start.
 void ensureShikiMonacoReady(monaco);
-
-// Monaco's worker bootstrap. Vite's `?worker` import suffix produces a
-// constructor that builds a Worker from a same-origin chunk, which complies
-// with `script-src 'self'` (and `worker-src 'self'`). We type the global
-// hook through Monaco's own `Environment` interface so a future Monaco
-// upgrade that reshapes the contract fails to compile rather than
-// silently mis-wiring workers.
-declare global {
-     
-    var MonacoEnvironment: monaco.Environment | undefined;
-}
-if (!globalThis.MonacoEnvironment) {
-    globalThis.MonacoEnvironment = {
-        getWorker: (_moduleId: string, label: string) => {
-            if (label === `json`) return new jsonWorker();
-            return new editorWorker();
-        }
-    };
-}
 
 // JS/TS language services run unsafe-eval-requiring validation we don't need
 // for a viewer surface. Disable on the new top-level `monaco.typescript`
@@ -120,11 +114,30 @@ const MonacoCodeEditor = (props: CodeViewerProps) => {
     // installed later. This is a one-time async cost (~oniguruma WASM +
     // grammar JSON); subsequent mounts resolve synchronously.
     const [shikiReady, setShikiReady] = React.useState(false);
+    // Track permanent init failure (network error, CSP blocking WASM,
+    // grammar import failure) so we can show a readable plain-text
+    // fallback instead of an empty bordered box.
+    const [shikiError, setShikiError] = React.useState(false);
     React.useEffect(() => {
         let cancelled = false;
-        ensureShikiMonacoReady(monaco).then(() => {
-            if (!cancelled) setShikiReady(true);
-        });
+        // Wait for BOTH the worker bootstrap AND shiki before mounting the
+        // editor. `workerSetupPromise` is initiated at module level (when this
+        // lazy chunk is first evaluated), so it is typically resolved well
+        // before this effect runs — the `Promise.all` resolves as soon as both
+        // legs complete, adding zero observable latency in the normal case.
+        Promise.all([workerSetupPromise, ensureShikiMonacoReady(monaco)])
+            .then(() => {
+                if (!cancelled) setShikiReady(true);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) {
+                    console.error(
+                        `[CodeViewer] Shiki or worker initialisation failed; falling back to plain text.`,
+                        err
+                    );
+                    setShikiError(true);
+                }
+            });
         return () => {
             cancelled = true;
         };
@@ -230,9 +243,28 @@ const MonacoCodeEditor = (props: CodeViewerProps) => {
                     : style
             }
         >
-            {shikiReady && <Editor
+            {shikiError && (
+                // Plain-text fallback shown when the Shiki/Monaco init chain
+                // fails (e.g. oniguruma WASM blocked by CSP, flaky network).
+                // Ensures the code is still readable rather than showing an
+                // empty bordered box with no explanation.
+                <pre
+                    className={`absolute inset-0 overflow-auto p-2 text-sm font-mono text-foreground`}
+                    aria-label={`Code (plain text fallback)`}
+                >
+                    {code}
+                </pre>
+            )}
+            {!shikiError && shikiReady && <Editor
                 value={code}
                 language={monacoLanguageFor(language)}
+                // Keep the model on unmount. `@monaco-editor/react` otherwise disposes
+                // the model BEFORE the editor, which makes Monaco's contribution teardown
+                // hit an invalid model, bail out, and LEAK its DOM event listeners
+                // (~66 per instance). With many code viewers per docs page this leaks
+                // hundreds of listeners on every navigation. Keeping the model lets
+                // editor.dispose() clean up properly; the model is GC'd with the editor.
+                keepCurrentModel={true}
                 theme={themeId}
                 height={`100%`}
                 width={`100%`}
@@ -260,13 +292,16 @@ const MonacoCodeEditor = (props: CodeViewerProps) => {
                     // Let wheel events bubble to the surrounding scroll
                     // container when the editor itself has nothing left to
                     // scroll, instead of trapping the user inside the editor.
-                    // In fitContent mode we sized to the full content, so
-                    // the editor has nothing to scroll — hide its bars
-                    // entirely to avoid a thin always-visible track.
+                    // In fitContent mode vertical scroll is disabled (the
+                    // wrapper is sized to the full content height), but we
+                    // keep the horizontal scrollbar on `auto` so that long
+                    // lines that exceed the container width are accessible
+                    // via horizontal scroll rather than being silently
+                    // clipped with no affordance.
                     scrollbar: {
                         alwaysConsumeMouseWheel: false,
                         ...(fitContent
-                            ? { vertical: `hidden`, horizontal: `hidden` }
+                            ? { vertical: `hidden`, horizontal: `auto` }
                             : {})
                     },
                     smoothScrolling: true,

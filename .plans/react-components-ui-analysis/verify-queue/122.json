@@ -1,0 +1,12 @@
+{
+ "title": "PrimaryMenu loading prop renders null instead of a skeleton — sidebar footer pops in",
+ "file": "lib/components/appShell/primaryMenu/PrimaryMenu.tsx:121",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "`if (this.props.loading) return null;` — while auth/user data loads the component renders nothing. In the inline variant, which is documented as \"a full-width footer bar ... at the bottom of a sidebar column\" (lines 136-141), the entire footer bar (avatar row + top hairline) appears only after loading resolves, shifting the sidebar layout. Rule 8: predictable-layout loading should use skeletons — and the component already imports and uses `Skeleton` for the username/id inside the menu (lines 245, 265), so the pattern exists but not at the wrapper level.",
+ "recommendation": "In loading state render the same-height wrapper with a `Skeleton` avatar circle and text bar (inline variant) / a skeleton circle at the fixed position, so the resting layout is identical before and after load.",
+ "source": "visual:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 122
+}

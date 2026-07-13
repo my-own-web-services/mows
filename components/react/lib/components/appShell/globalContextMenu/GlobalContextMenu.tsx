@@ -18,7 +18,12 @@ import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { primeModifierStateFromEvent, useModifierState } from "@/lib/mowsContext/ModifierState";
 import { cn } from "@/lib/utils";
 import { DropdownMenuTrigger } from "@radix-ui/react-dropdown-menu";
-import { PureComponent, useContext, type CSSProperties, type MouseEvent } from "react";
+import {
+    PureComponent,
+    useContext,
+    type CSSProperties,
+    type MouseEvent as ReactMouseEvent
+} from "react";
 
 interface GlobalContextMenuProps {
     readonly className?: string;
@@ -49,21 +54,32 @@ interface GlobalContextMenuState {
  */
 const ContextMenuActionItem = ({
     action,
+    staticResolved,
     contextTarget,
     onDispatched
 }: {
     action: Action;
+    /**
+     * Pre-resolved snapshot to render as-is instead of re-resolving `action`
+     * against the live modifier mask. Used for submenu children whose Action
+     * is not registered in the manager: we still have the resolved snapshot
+     * the parent produced, but no live handler to re-resolve against, so the
+     * `action` here is only a bare `new Action({ id, category })` carrier for
+     * `<ActionComponent>`. When absent, `action` is a real registered Action
+     * and gets re-resolved live so modifier variants morph the row.
+     */
+    staticResolved?: ResolvedAction;
     contextTarget?: HTMLElement | null;
     onDispatched: () => void;
 }) => {
     const mods = useModifierState();
     const ctx = useContext(MowsContext);
-    const resolved: ResolvedAction = resolveAction(action, mods);
+    const resolved: ResolvedAction = staticResolved ?? resolveAction(action, mods);
 
     if (resolved.visibility === ActionVisibility.Hidden) return null;
     const disabled = resolved.visibility === ActionVisibility.Disabled;
 
-    const dispatch = (event: MouseEvent<HTMLElement>) => {
+    const dispatch = (event: ReactMouseEvent<HTMLElement>) => {
         // Forward the original right-click target so action handlers can
         // read `data-*` off the row that opened this menu, not the menu
         // item the user just clicked.
@@ -81,21 +97,36 @@ const ContextMenuActionItem = ({
                     <ActionComponent action={action} resolved={resolved} />
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
-                    {resolved.children.map((child) => (
-                        <ContextMenuActionItem
-                            key={child.id}
-                            action={
-                                ctx?.actionManager.getAction(child.id) ??
-                                // Children resolver returned an Action that
-                                // isn't registered globally — render it
-                                // directly from the resolved snapshot so the
-                                // user still sees the entry.
-                                ({ id: child.id, category: child.category } as Action)
-                            }
-                            contextTarget={contextTarget}
-                            onDispatched={onDispatched}
-                        />
-                    ))}
+                    {resolved.children.map((child) => {
+                        const registered = ctx?.actionManager.getAction(child.id);
+                        return registered ? (
+                            <ContextMenuActionItem
+                                key={child.id}
+                                action={registered}
+                                contextTarget={contextTarget}
+                                onDispatched={onDispatched}
+                            />
+                        ) : (
+                            // Children resolver returned an Action that isn't
+                            // registered globally. We only have the resolved
+                            // snapshot the parent produced, so render it
+                            // directly: a bare, real `Action` carries the id +
+                            // category for `<ActionComponent>` (which calls
+                            // `action.getState()`), and `staticResolved`
+                            // supplies the label / icon / visibility. Casting a
+                            // plain object to `Action` here would crash on the
+                            // first `getCurrentHandler()` / `getState()` call.
+                            <ContextMenuActionItem
+                                key={child.id}
+                                action={
+                                    new Action({ id: child.id, category: child.category })
+                                }
+                                staticResolved={child}
+                                contextTarget={contextTarget}
+                                onDispatched={onDispatched}
+                            />
+                        );
+                    })}
                 </DropdownMenuSubContent>
             </DropdownMenuSub>
         );
@@ -127,6 +158,13 @@ export default class GlobalContextMenu extends PureComponent<
 > {
     static contextType = MowsContext;
     declare context: React.ContextType<typeof MowsContext>;
+
+    /**
+     * The element that held focus when the context menu opened. Restored on
+     * close via `onCloseAutoFocus` so the keyboard user does not lose their
+     * place when Radix tries to return focus to the now-unmounted trigger span.
+     */
+    private focusedElementBeforeOpen: Element | null = null;
 
     constructor(props: GlobalContextMenuProps) {
         super(props);
@@ -195,10 +233,29 @@ export default class GlobalContextMenu extends PureComponent<
         // and use viewport coordinates so the menu opens exactly under the cursor
         // regardless of scroll or positioned ancestors.
         event.preventDefault();
+
+        // Save the currently focused element so focus can be restored when the
+        // menu closes — Radix returns focus to the trigger, but the trigger is
+        // a non-focusable zero-size span that unmounts on close, causing focus
+        // to fall to <body> and lose the keyboard user's position.
+        this.focusedElementBeforeOpen = document.activeElement;
+
+        // Keyboard-triggered context menu events (Menu key / Shift+F10) report
+        // button=0 with clientX/clientY at the viewport origin in most browsers,
+        // which is far from the element the user activated. Anchor the menu to
+        // the bottom-left of the target element instead.
+        const isKeyboardTriggered = event.button !== 2;
+        const position = isKeyboardTriggered
+            ? (() => {
+                const rect = (event.target as HTMLElement).getBoundingClientRect();
+                return { x: rect.left, y: rect.bottom };
+            })()
+            : { x: event.clientX, y: event.clientY };
+
         this.setState({
             open: true,
             actions,
-            position: { x: event.clientX, y: event.clientY },
+            position,
             contextTarget: event.target as HTMLElement | null
         });
     };
@@ -209,13 +266,10 @@ export default class GlobalContextMenu extends PureComponent<
         <div
             style={{
                 ...this.props.style,
-                position: `fixed`,
                 top: this.state.position?.y ?? 0,
-                left: this.state.position?.x ?? 0,
-                width: 0,
-                height: 0
+                left: this.state.position?.x ?? 0
             }}
-            className={cn(`ContextMenu`, this.props.className)}
+            className={cn(`ContextMenu fixed h-0 w-0`, this.props.className)}
         >
             <DropdownMenu
                 modal={false}
@@ -226,10 +280,7 @@ export default class GlobalContextMenu extends PureComponent<
             >
                 {this.state.open && (
                     <DropdownMenuTrigger asChild>
-                        <span
-                            aria-hidden
-                            style={{ display: `block`, width: 0, height: 0 }}
-                        />
+                        <span aria-hidden className={`block h-0 w-0`} />
                     </DropdownMenuTrigger>
                 )}
                 <DropdownMenuContent
@@ -239,7 +290,21 @@ export default class GlobalContextMenu extends PureComponent<
                     avoidCollisions={false}
                     // Strip all open/close animations so the menu appears
                     // pinned exactly at the cursor with no slide/fade offset.
-                    className={`!animate-none !duration-0 !data-[state=open]:animate-none !data-[state=closed]:animate-none !data-[state=open]:slide-in-from-top-0 !data-[state=open]:zoom-in-100 !data-[state=open]:fade-in-100 !data-[state=closed]:fade-out-100 !data-[state=closed]:zoom-out-100 !transition-none`}
+                    // Note: `!` must come AFTER the variant in Tailwind v4
+                    // (`data-[state=open]:!animate-none`), so only the three
+                    // unconditional overrides below actually compile.
+                    className={`!animate-none !duration-0 !transition-none`}
+                    onCloseAutoFocus={(e) => {
+                        // Radix tries to return focus to the trigger span, but
+                        // the span is aria-hidden, non-focusable, and unmounts
+                        // on close — focus would fall to <body>. Prevent that
+                        // and restore focus to the element that was active when
+                        // the menu opened so the keyboard user keeps their place.
+                        e.preventDefault();
+                        if (this.focusedElementBeforeOpen instanceof HTMLElement) {
+                            this.focusedElementBeforeOpen.focus();
+                        }
+                    }}
                 >
                     {this.state.actions?.map((action) => (
                         <ContextMenuActionItem

@@ -1,0 +1,21 @@
+{
+ "component": "lib/components/input (bundle 2)",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 1
+ },
+ "findings": [
+  {
+   "title": "StaggeredCheckboxes: getNodeState re-walks the full subtree for every rendered node on every render",
+   "file": "lib/components/input/staggeredCheckboxes/StaggeredCheckboxes.tsx:99-112,287",
+   "severity": "minor",
+   "category": "PERF",
+   "evidence": "renderNode calls `getNodeState(node, value)` (:287) for each node, and getNodeState recursively maps ALL descendants (`node.children.map((child) => getNodeState(child, value))` :106) — each ancestor re-computes every descendant, giving O(n*depth) redundant tree walks per render. This runs on every search keystroke (filter changes state => full re-render) and every checkbox toggle. For the large permission/settings trees this component targets, expanded deep trees make typing in the search field measurably janky.",
+   "recommendation": "Compute all node states in one bottom-up pass memoized on `[nodes, value]` (a Map<id, state>) and look states up in renderNode.",
+   "source": "react:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 27
+  }
+ ]
+}

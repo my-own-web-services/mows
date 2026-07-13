@@ -43,6 +43,7 @@ export interface LogViewTranslation {
         invokesOnClear: string;
         hideToolbar: string;
         reflectsLineUpdates: string;
+        stableRowKeys: string;
       };
     };
     rtl: { title: string; body: string };
@@ -100,6 +101,7 @@ export const logViewEn: LogViewTranslation = {
         invokesOnClear: `Invokes onClear when the clear button is clicked.`,
         hideToolbar: `Hides the toolbar when hideToolbar is set.`,
         reflectsLineUpdates: `Reflects updated lines when the prop changes.`,
+        stableRowKeys: `Keys rows by their original index so filtering out a leading line does not recreate the surviving rows.`,
       },
     },
     rtl: {
@@ -163,6 +165,7 @@ export const logViewDe: LogViewTranslation = {
         invokesOnClear: `Ruft onClear beim Klick auf den Clear-Button auf.`,
         hideToolbar: `Blendet die Toolbar aus, wenn hideToolbar gesetzt ist.`,
         reflectsLineUpdates: `Übernimmt Änderungen am lines-Prop sofort.`,
+        stableRowKeys: `Verschlüsselt Zeilen über ihren ursprünglichen Index, sodass das Herausfiltern einer führenden Zeile die verbleibenden Zeilen nicht neu erzeugt.`,
       },
     },
     rtl: {

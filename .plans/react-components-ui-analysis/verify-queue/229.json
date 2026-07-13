@@ -1,0 +1,12 @@
+{
+ "title": "Public exports SliderField and ErrorBoundary have no DocPage, no examples, and are invisible in the docs site",
+ "file": "lib/main.ts:337",
+ "severity": "major",
+ "category": "DOC",
+ "evidence": "`SliderField` (lib/main.ts:337-339, new lib/components/input/sliderField/) and `ErrorBoundary` (lib/main.ts:25-27, new lib/components/utils/errorBoundary/) are exported from the public entry point, but `grep -rn \"SliderField|ErrorBoundary\" src/` returns zero hits — no src/examples/ folder, no DocPage, no demos.tsx entry, so they are undiscoverable via sidebar, search, and command palette. CLAUDE.md:89-93: 'Every public component has a DocPage that covers Installation, Examples, Usage, Composition, RTL, Defined behaviour, and an API Reference — that's the contract a reader can rely on.'",
+ "recommendation": "Add src/examples/sliderField/ and src/examples/utils-errorBoundary/ with DocPages and demos.tsx entries, or stop exporting them until documented. Consider an integrity test that diffs lib/main.ts component exports against the demos registry so undocumented exports fail CI.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 229
+}

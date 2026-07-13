@@ -1,0 +1,12 @@
+{
+ "title": "GlobalContextMenu animation-strip list contains 7 dead Tailwind classes (invalid !variant: placement)",
+ "file": "lib/components/appShell/globalContextMenu/GlobalContextMenu.tsx:242",
+ "severity": "info",
+ "category": "FW",
+ "evidence": "The DropdownMenuContent className includes `!data-[state=open]:animate-none !data-[state=closed]:animate-none !data-[state=open]:slide-in-from-top-0 !data-[state=open]:zoom-in-100 !data-[state=open]:fade-in-100 !data-[state=closed]:fade-out-100 !data-[state=closed]:zoom-out-100`. Verified against the installed tailwindcss 4.2.4 compiler: a `!` before the variant produces NO css (only `!animate-none` and `data-[state=open]:!animate-none` compile). The menu still appears unanimated only because the unconditional `!animate-none !duration-0 !transition-none` in the same string do compile — the other 7 classes are dead weight that misleads readers into thinking the per-state variants are load-bearing.",
+ "recommendation": "Delete the seven `!data-[...]` classes (or rewrite as `data-[state=open]:!animate-none` if per-state overrides are genuinely wanted). Consider an ESLint check or e2e assertion that flags class candidates Tailwind did not emit.",
+ "source": "visual:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 121
+}

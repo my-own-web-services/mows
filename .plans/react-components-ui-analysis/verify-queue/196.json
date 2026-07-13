@@ -1,0 +1,12 @@
+{
+ "title": "SearchSelectPicker demands three required UI strings from every caller despite a built-in translation system",
+ "file": "lib/components/input/searchSelectPicker/SearchSelectPicker.tsx:38",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "`readonly placeholder: string; readonly emptyText: string; readonly triggerTitle: string;` are all REQUIRED — every consumer must invent three strings before the component renders, and the library's own wrappers all pass near-identical values from context (LanguagePicker.tsx:85-88 passes `t.languagePicker.selectLanguage` to placeholder, triggerTitle AND emptyTrigger). Compare Chat, where every string has a DEFAULT_CHAT_STRINGS fallback.",
+ "recommendation": "Give the three strings sensible defaults from `MowsContext.t` (generic `search…` / `nothing found` keys already fit) and make the props optional overrides.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 196
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Docs site has no mobile sidebar pattern — permanently-visible resizable panel instead of a drawer",
+ "file": "src/App.tsx:431",
+ "severity": "major",
+ "category": "DOC",
+ "evidence": "`<Sidebar collapsible={`none`} ...>` inside `<ResizablePanel minSize={12} defaultSize={20} maxSize={40}>`. The `collapsible=\"none\"` branch of lib/components/ui/sidebar.tsx:284 renders a static div — the mobile Sheet/off-canvas behavior of the sidebar primitive is only wired for the collapsible variants, and App renders no SidebarTrigger. At a 320-768px viewport the sidebar permanently consumes 12-40% of the width (at 320px, defaultSize 20% = 64px of unusable menu) with no way to dismiss it, while the content panel (minSize 40) fights for the rest. Combined with the DocPage rail issue, doc pages are effectively unusable on phones (rule 10).",
+ "recommendation": "On small viewports, drop the ResizablePanelGroup and use the sidebar primitive's built-in mobile Sheet (collapsible=\"offcanvas\" + SidebarTrigger), keeping the resizable two-panel layout md/lg-and-up only.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 228
+}

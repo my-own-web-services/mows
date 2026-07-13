@@ -1,12 +1,15 @@
 import { LucideColumns3 } from "lucide-react";
 import { beginDrag, getDragSession } from "../dragBus";
-import { CSSProperties, JSX } from "react";
+import { CSSProperties, JSX, useContext } from "react";
+import { MowsContext } from "../../../../lib/mowsContext/MowsContext";
 import { FaThList } from "react-icons/fa";
 import { IoChevronUp } from "react-icons/io5";
 import { match } from "ts-pattern";
 import OptionPicker from "../../../input/optionPicker/OptionPicker";
+import { Button } from "../../../ui/button";
 import { Checkbox } from "../../../ui/checkbox";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../../../ui/resizable";
+import { Skeleton } from "../../../ui/skeleton";
 import { cn } from "../../../../lib/utils";
 import ResourceList from "../ResourceList";
 import {
@@ -48,7 +51,12 @@ export default class ColumnListRowHandler<ResourceType extends BaseResource>
     implements ListRowHandler<ResourceType>
 {
     id = `ColumnListRowHandler`;
-    name = `Columns`;
+    // Layout display name shown as a ButtonSelect option label — read from
+    // the active translation so it is localized. Falls back to English only
+    // when the list is not yet bound to a context.
+    get name(): string {
+        return this.resourceList?.context?.t.resourceList.columnLayoutName ?? `Columns`;
+    }
     icon = (<FaThList height={`100%`} />);
     direction = RowRendererDirection.Vertical;
     resourceList: InstanceType<typeof ResourceList> | undefined;
@@ -119,24 +127,35 @@ export default class ColumnListRowHandler<ResourceType extends BaseResource>
 
         if (this.props.hideColumnHeader === true) return <></>;
 
+        const rl = this.resourceList;
+        const selectAllLabel = this.props.selectAllTitle ?? rl?.context?.t.resourceList.selectAll;
+        // Reserve exactly the measured scrollbar width so the (non-scrolling)
+        // header stays column-aligned with the rows. 0 on overlay-scrollbar
+        // platforms (macOS/mobile) — never a hardcoded 17px.
+        const scrollbarWidth = rl?.state.scrollbarWidth ?? 0;
+
         return (
-            <div className={`relative flex h-8 border-b-1`} style={{ width: `calc(100% - 17px)` }}>
+            <div
+                className={`relative flex h-8 border-b-1`}
+                style={{ width: `calc(100% - ${scrollbarWidth}px)` }}
+            >
                 {this.props.hideSelectionCheckboxColumn !== true && (
                     <div className={`flex h-full w-8 items-center justify-center`}>
                         <Checkbox
                             checked={
-                                getSelectedCount(this.resourceList?.state.selectedItems) ===
-                                    this.resourceList?.state.totalItemCount &&
-                                (this.resourceList?.state.totalItemCount ?? 0) > 0
+                                getSelectedCount(rl?.state.selectedItems) ===
+                                    rl?.state.totalItemCount &&
+                                (rl?.state.totalItemCount ?? 0) > 0
                             }
                             onCheckedChange={(checkedState) => {
                                 if (checkedState.valueOf()) {
-                                    this.resourceList?.selectAll();
+                                    rl?.selectAll();
                                 } else {
-                                    this.resourceList?.deselectAll();
+                                    rl?.deselectAll();
                                 }
                             }}
-                            title={this.props.selectAllTitle}
+                            title={selectAllLabel}
+                            aria-label={selectAllLabel}
                         ></Checkbox>
                     </div>
                 )}
@@ -144,13 +163,18 @@ export default class ColumnListRowHandler<ResourceType extends BaseResource>
                     className={`group items-center`}
                     direction={`horizontal`}
                     onLayout={(l) => {
+                        // react-resizable-panels fires onLayout continuously
+                        // while dragging. Apply every column width first, then
+                        // force a SINGLE re-render — not one per column per tick.
+                        let changed = false;
                         l.forEach((widthPercent, index) => {
                             const col = activeColumns[index];
                             if (col) {
                                 col.widthPercent = widthPercent;
-                                this.resourceList?.forceUpdate();
+                                changed = true;
                             }
                         });
+                        if (changed) this.resourceList?.forceUpdate();
                     }}
                 >
                     {activeColumns.flatMap((column, index) => {
@@ -163,6 +187,30 @@ export default class ColumnListRowHandler<ResourceType extends BaseResource>
                             column.disableResizing === true;
 
                         const isLastColumn = index === activeColumns.length - 1;
+                        // aria-sort is only valid on grid/columnheader roles;
+                        // this virtualised list is not a real grid, so we
+                        // convey the sort state through the sort button's
+                        // accessible name instead (keeps axe/ARIA valid).
+                        const rlStrings = this.resourceList?.context?.t.resourceList;
+                        const sortStateLabel = match(column.direction)
+                            .with(SortDirection.Ascending, () => rlStrings?.sortedAscending)
+                            .with(SortDirection.Descending, () => rlStrings?.sortedDescending)
+                            .with(SortDirection.Neutral, () => rlStrings?.sortColumnLabel)
+                            .exhaustive();
+                        const sortAriaLabel = [column.label, sortStateLabel]
+                            .filter(Boolean)
+                            .join(`, `);
+                        const sortIndicator = disableColumnSorting
+                            ? null
+                            : match(column.direction)
+                                  .with(SortDirection.Ascending, () => (
+                                      <IoChevronUp aria-hidden />
+                                  ))
+                                  .with(SortDirection.Descending, () => (
+                                      <IoChevronUp aria-hidden className={`mt-[1px] rotate-180`} />
+                                  ))
+                                  .with(SortDirection.Neutral, () => null)
+                                  .exhaustive();
                         return [
                             <ResizablePanel
                                 minSize={5}
@@ -170,48 +218,55 @@ export default class ColumnListRowHandler<ResourceType extends BaseResource>
                                 key={column.field + index}
                                 className={`flex items-center overflow-hidden font-medium text-ellipsis select-none`}
                             >
-                                <span
-                                    className={cn(
-                                        `flex items-center gap-2 overflow-hidden px-2 text-ellipsis whitespace-nowrap`,
-                                        disableColumnSorting ? `cursor-default` : `cursor-pointer`
-                                    )}
-                                    onClick={() => {
-                                        if (disableColumnSorting) return;
-                                        this.setColumSorting(
-                                            column.field,
-                                            match(column.direction)
-                                                .with(
-                                                    SortDirection.Ascending,
-                                                    () => SortDirection.Descending
-                                                )
-                                                .with(
-                                                    SortDirection.Descending,
-                                                    () => SortDirection.Neutral
-                                                )
-                                                .with(
-                                                    SortDirection.Neutral,
-                                                    () => SortDirection.Ascending
-                                                )
-                                                .exhaustive()
-                                        );
-                                    }}
-                                >
-                                    {column.disableLabel ? null : column.label}
-                                    {disableColumnSorting
-                                        ? null
-                                        : match(column.direction)
-                                              .with(SortDirection.Ascending, () => <IoChevronUp />)
-                                              .with(SortDirection.Descending, () => (
-                                                  <IoChevronUp className={`mt-[1px] rotate-180`} />
-                                              ))
-                                              .with(SortDirection.Neutral, () => ``)
-                                              .exhaustive()}
-                                </span>
+                                {disableColumnSorting ? (
+                                    <span
+                                        className={cn(
+                                            `flex items-center gap-2 overflow-hidden px-2 text-ellipsis whitespace-nowrap`
+                                        )}
+                                    >
+                                        {column.disableLabel ? null : column.label}
+                                    </span>
+                                ) : (
+                                    <Button
+                                        variant={`ghost`}
+                                        type={`button`}
+                                        aria-label={sortAriaLabel || undefined}
+                                        className={cn(
+                                            `flex h-full w-full items-center justify-start gap-2 overflow-hidden rounded-none px-2 font-medium text-ellipsis whitespace-nowrap`
+                                        )}
+                                        onClick={() => {
+                                            this.setColumSorting(
+                                                column.field,
+                                                match(column.direction)
+                                                    .with(
+                                                        SortDirection.Ascending,
+                                                        () => SortDirection.Descending
+                                                    )
+                                                    .with(
+                                                        SortDirection.Descending,
+                                                        () => SortDirection.Neutral
+                                                    )
+                                                    .with(
+                                                        SortDirection.Neutral,
+                                                        () => SortDirection.Ascending
+                                                    )
+                                                    .exhaustive()
+                                            );
+                                        }}
+                                    >
+                                        {column.disableLabel ? null : (
+                                            <span className={`overflow-hidden text-ellipsis`}>
+                                                {column.label}
+                                            </span>
+                                        )}
+                                        {sortIndicator}
+                                    </Button>
+                                )}
                             </ResizablePanel>,
                             !isLastColumn && !disableColumnResizing && (
                                 <ResizableHandle
                                     className={cn(
-                                        `group-hover:bg-border bg- hover:bg-accent active:bg-accent h-3/4`
+                                        `group-hover:bg-border bg-border/40 hover:bg-accent active:bg-accent h-3/4`
                                     )}
                                     key={column.field + index + `Handle`}
                                 />
@@ -224,7 +279,7 @@ export default class ColumnListRowHandler<ResourceType extends BaseResource>
                         <OptionPicker
                             triggerComponent={<LucideColumns3 />}
                             triggerSize={`icon-xs`}
-                            header={`Columns`}
+                            header={this.resourceList?.context?.t.resourceList.columnsHeader ?? `Columns`}
                             showCount={false}
                             onOptionChange={(id: string, enabled: boolean) => {
                                 this.columns = columns.map((c) => {
@@ -304,7 +359,13 @@ export default class ColumnListRowHandler<ResourceType extends BaseResource>
                 let newIndex =
                     e.key === `ArrowUp` ? lastSelectedItemIndex - 1 : lastSelectedItemIndex + 1;
 
-                if (newIndex >= items.length) {
+                // Wrap against the total item count, NOT items.length —
+                // items is the sparse cache (highest loaded index + 1),
+                // so on any list larger than one fetched page ArrowDown
+                // would otherwise snap back to row 0 at the cache
+                // boundary instead of advancing. scrollToRow triggers the
+                // InfiniteLoader to fetch the newly targeted window.
+                if (newIndex >= total_count) {
                     newIndex = 0;
                 } else if (newIndex < 0) {
                     newIndex = total_count - 1;
@@ -341,14 +402,36 @@ interface ColumnRowProps<ResourceType extends BaseResource> {
 
 const ColumnRow = <ResourceType extends BaseResource>(props: ColumnRowProps<ResourceType>) => {
     const { rowProps, columns, hideSelectionCheckboxColumn, rowAttributes, listInstanceId } = props;
+    const mows = useContext(MowsContext);
 
     if (rowProps.data === undefined) return null;
     const item = rowProps.data.items?.[rowProps.index];
-    if (!item) return null;
+    const style = rowProps.style;
+
+    // Not-yet-loaded row: the row height is fixed and predictable, so
+    // render a skeleton placeholder instead of a blank gap while the
+    // window is fetched. Given a distinct class so row-counting queries
+    // never mistake a placeholder for a real row.
+    if (!item) {
+        return (
+            <div
+                style={{ ...style }}
+                aria-hidden
+                className={`ResourceListSkeletonRow flex w-full items-center gap-2 px-2`}
+            >
+                {!hideSelectionCheckboxColumn && (
+                    <div className={`flex h-full w-8 shrink-0 items-center justify-center`}>
+                        <Skeleton className={`size-4 rounded-sm`} />
+                    </div>
+                )}
+                <Skeleton className={`h-3 w-1/2`} />
+            </div>
+        );
+    }
 
     const isSelected = rowProps.data.selectedItems[rowProps.index] === true;
-    const style = rowProps.style;
     const isLastSelected = rowProps.data.lastSelectedItemIndex === rowProps.index;
+    const optionId = `${rowProps.data.listInstanceId}-option-${rowProps.index}`;
     const reorderable = rowProps.data.reorderable === true;
     // Scope drag-and-drop reordering to a single list instance — without
     // this, a row dragged out of list A could "land" in list B and fire
@@ -381,7 +464,7 @@ const ColumnRow = <ResourceType extends BaseResource>(props: ColumnRowProps<Reso
         const allItems = rowProps.data?.items ?? [];
         const movedItems = indices
             .map((i) => allItems[i])
-            .filter((x): x is BaseResource => x !== undefined);
+            .filter((x): x is ResourceType => x !== undefined);
         const payload = indices.join(`,`);
         e.dataTransfer.effectAllowed = `move`;
         // The MIME payload only exists to flag dragover as one of OUR
@@ -462,6 +545,9 @@ const ColumnRow = <ResourceType extends BaseResource>(props: ColumnRowProps<Reso
         <div
             style={{ ...style }}
             {...rowAttrs}
+            id={optionId}
+            role={`option`}
+            aria-selected={isSelected}
             onContextMenu={onContextMenu}
             draggable={reorderable}
             onDragStart={reorderable ? onDragStart : undefined}
@@ -475,19 +561,18 @@ const ColumnRow = <ResourceType extends BaseResource>(props: ColumnRowProps<Reso
             )}
         >
             {!hideSelectionCheckboxColumn && (
-                <div
-                    onClick={(e) => {
-                        e.ctrlKey = true;
-                        rowProps.data?.handlers.onItemClick?.(
-                            e as unknown as React.MouseEvent<HTMLDivElement, MouseEvent>,
-                            item,
-                            rowProps.index
-                        );
-                    }}
-                    className={`flex h-full w-8 cursor-pointer items-center justify-center`}
-                >
-                    <Checkbox checked={isSelected}></Checkbox>
-                </div>
+                // A <label> wrapping the control makes the full 32px gutter a
+                // real hit target for the checkbox — no bare `div onClick`
+                // and no faked `ctrlKey` on a synthetic event.
+                <label className={`flex h-full w-8 cursor-pointer items-center justify-center`}>
+                    <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() =>
+                            rowProps.data?.handlers.onToggleSelect?.(rowProps.index, item)
+                        }
+                        aria-label={mows?.t.resourceList.selectRow}
+                    ></Checkbox>
+                </label>
             )}
 
             {columns

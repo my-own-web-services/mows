@@ -1,0 +1,12 @@
+{
+ "title": "Category smooth-scroll ignores prefers-reduced-motion",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:269",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "`container.scrollTo({ top: target, behavior: \\`smooth\\` });` animates the scrollport on every category-tab click unconditionally. Rule 9 requires animations to respect prefers-reduced-motion; there is no `matchMedia(\"(prefers-reduced-motion: reduce)\")` check here (nor anywhere else in lib/, so this is the first place to establish the pattern).",
+ "recommendation": "Use `behavior: window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches ? \"auto\" : \"smooth\"` (extract a small shared helper so other components can adopt it).",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 312
+}

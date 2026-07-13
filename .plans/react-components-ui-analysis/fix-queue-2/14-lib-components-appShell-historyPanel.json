@@ -1,0 +1,69 @@
+{
+ "component": "lib/components/appShell/historyPanel",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 5
+ },
+ "findings": [
+  {
+   "title": "HistoryPanel clear button: fixed aria-label contradicts the visible two-stage confirmation label",
+   "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:210",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`<Button ... onClick={this.handleClearClick} aria-label={t.historyPanel.clearButton}> <Trash2 .../> {this.state.confirmingClear ? t.historyPanel.clearConfirmation : t.historyPanel.clearButton}</Button>` — after the first click the visible label switches to the confirmation text, but the accessible name stays \"clear\". A screen-reader user never learns the button is now armed to irreversibly clear history (and the visible label isn't contained in the accessible name — WCAG 2.5.3 Label in Name). The armed state also has no `aria-live` announcement.",
+   "recommendation": "Drop the static `aria-label` (the visible text already names the button) so the accessible name tracks the confirmation state, and announce the armed state (e.g. wrap the label in a polite live region or move focus-preserving text into the button itself, which re-announces on state change in most SRs when focused).",
+   "source": "a11y:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 103
+  },
+  {
+   "title": "HistoryPanel toolbar overflows below ~480px (fixed w-48 select, non-wrapping row)",
+   "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:180",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "The toolbar is `<div className={`flex items-center gap-2`}>` (no wrap) containing `Input className=`flex-1``, `SelectTrigger ... className={`w-48`}` (192px fixed, line 195) and an outline Button with icon + text label. Inside the history modal on a 320px viewport the dialog is ~288px wide — 192px select + button + gaps already exceed it, so the row overflows/crushes the search input to nothing. Rule 10 requires usability from 320px.",
+   "recommendation": "Let the row wrap (`flex-wrap`) and replace `w-48` with `w-full sm:w-48` (or `min-w-0 flex-1` on a second row); consider an icon-only clear button below `sm`.",
+   "source": "visual:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 114
+  },
+  {
+   "title": "HistoryPanel two-stage clear: armed label resizes the toolbar and never auto-resets (contrary to its own comment)",
+   "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:216",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "Clicking Clear swaps the button text `{this.state.confirmingClear ? t.historyPanel.clearConfirmation : t.historyPanel.clearButton}` (lines 217-219) — a longer label grows the button and, because the search input is `flex-1`, the whole toolbar reflows (rule 3: state changes must not resize). Worse, the comment on handleClearClick says \"Resets if the user changes any other filter\" (lines 301-302) but neither the search onChange (line 185) nor the category onValueChange (line 191) clears `confirmingClear` — once armed it stays armed forever, so a user who armed it, filtered, and comes back minutes later wipes the entire history with what they believe is the first (arming) click.",
+   "recommendation": "Reset `confirmingClear: false` in the search/category setState calls (and on a ~3s timeout), and reserve the width (e.g. fixed min-w on the button or swap only the icon + use a destructive colour) so arming doesn't shift layout.",
+   "source": "visual:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 115
+  },
+  {
+   "title": "HistoryPanel undoToHere is a fire-and-forget async loop with no concurrency guard or disabled state",
+   "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:118",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`undoToHere` starts `const performAll = async () => { while (true) { ... await manager.undo(); ... } }; void performAll();` — nothing disables the per-row undo buttons or tracks an in-flight loop, so two quick clicks on different rows run two interleaved `while(await undo())` loops against the same undo stack. Each loop's halt condition is only \"my target entry is gone\", so interleaved pops can undo past what the user intended before either loop notices, and the UI gives no busy feedback while a long chain of undos executes.",
+   "recommendation": "Track an `undoingToEntryId` in state: disable all undo buttons (and show progress) while a loop is running, and ignore/queue further clicks until it completes.",
+   "source": "react:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 131
+  },
+  {
+   "title": "HistoryPanel formats timestamps with the browser locale instead of the app language",
+   "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:264",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "Line 264 `{new Date(entry.timestamp).toLocaleTimeString()}` — no locale argument, so an app switched to de on an en-US browser shows \"2:30:15 PM\" next to German `t.historyPanel` strings. The component already has full context access (`static contextType = MowsContext`, line 48) and `this.context.currentLanguage` is available; DateTimeDisplay.tsx:28 shows the correct pattern (`Intl.DateTimeFormat(this.context!.currentLanguage?.code, …)`).",
+   "recommendation": "Use `new Intl.DateTimeFormat(this.context?.currentLanguage?.code, { timeStyle: 'medium' })` (memoized per language) as DateTimeDisplay does.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 169
+  }
+ ]
+}

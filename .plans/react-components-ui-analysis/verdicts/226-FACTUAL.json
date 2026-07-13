@@ -1,0 +1,7 @@
+{
+    "i": 226,
+    "lens": "FACTUAL",
+    "isReal": false,
+    "adjustedSeverity": "info",
+    "reasoning": "Fixed: the recommended rafgraph SPA fallback is implemented and live. scripts/build-docs.sh:53-56 copies index.html to dist-site/404.html; index.html:20-37 decodes /?/<path> back via history.replaceState before React boots. Verified live: site-root https://my-own-web-services.github.io/404.html (200) contains the redirect script (pathSegmentsToKeep=1); /mows-react-components/Button returns HTTP 404 status but its BODY is that redirect script — the standard GitHub-Pages SPA trick — and the target /mows-react-components/?/Button returns 200 with the deployed decode snippet. The finding's curl evidence conflated 404 status with a dead page; in a browser every deep link loads the app. Only non-JS clients/crawlers still see a 404 status, an inherent limitation of the pattern."
+}

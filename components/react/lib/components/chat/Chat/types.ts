@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import type { EmojiPickerStrings } from "../../input/emojiPicker/types";
 
 export interface ChatUser {
     readonly id: string;
@@ -12,6 +13,14 @@ export interface ChatReaction {
 }
 
 export type ChatAttachmentKind = `image` | `video` | `voice` | `file`;
+
+/**
+ * Message layout. `rows` (default) is the Slack/Discord-style full-width list
+ * (avatar + author header + body stacked). `bubbles` is the Signal/Messenger
+ * style: own messages right-aligned, others left-aligned, each in a rounded
+ * speech bubble. Bubbles read best in one-to-one conversations.
+ */
+export type ChatLayout = `rows` | `bubbles`;
 
 export type ChatTranscriptStatus = `pending` | `done` | `failed`;
 
@@ -118,6 +127,12 @@ export interface ChatProps {
      * read as a single "burst" — like Slack / Discord do.
      */
     readonly groupConsecutiveMessages?: boolean;
+    /**
+     * Message layout (default `rows`). `bubbles` switches to the
+     * Signal/Messenger style: own messages right, others left, each in a
+     * rounded speech bubble. See {@link ChatLayout}.
+     */
+    readonly layout?: ChatLayout;
     /** Quick-pick emoji set rendered in the reaction popover. */
     readonly availableReactions?: ReadonlyArray<string>;
     /** Maximum characters the composer accepts before refusing input. */
@@ -128,10 +143,26 @@ export interface ChatProps {
     readonly overscanCount?: number;
     readonly inputPlaceholder?: string;
     /**
+     * BCP-47 locale used to format message timestamps and date dividers
+     * (`Intl.DateTimeFormat`). Defaults to the active `MowsContext` language
+     * code, falling back to the browser locale when Chat is rendered
+     * standalone. Set it explicitly to decouple date/time formatting from the
+     * UI-string locale.
+     */
+    readonly locale?: string;
+    /**
      * Partial override of the built-in UI strings (merged over
      * DEFAULT_CHAT_STRINGS). Use for localisation.
      */
     readonly strings?: Partial<ChatStrings>;
+    /**
+     * Partial override of the embedded {@link EmojiPicker}'s own strings
+     * (search placeholder, category names, …). Forwarded to every emoji
+     * picker Chat renders — the composer's picker and the per-message
+     * reaction picker — so a fully-localised chat also localises its emoji
+     * surfaces. The picker's English defaults apply for any key left unset.
+     */
+    readonly emojiPickerStrings?: Partial<EmojiPickerStrings>;
     /**
      * Render extra content for a message, below its body/attachments —
      * e.g. a custom card driven by `message.metadata` (offer/invoice, a
@@ -177,14 +208,21 @@ export interface ChatStrings {
     readonly loadingOlder: string;
     readonly noMore: string;
     readonly newMessages: string;
+    /** Plural jump-to-latest pill; `{count}` is replaced with the missed count. */
+    readonly newMessagesMany: string;
     readonly emptyTitle: string;
     readonly emptyDescription: string;
     readonly today: string;
     readonly yesterday: string;
     readonly attachmentsLabel: string;
+    /** Read-receipt label; `{count}` is replaced with the number of viewers. */
     readonly readByLabel: string;
     readonly composerHint: string;
     readonly sendFailed: string;
+    /** Composer error shown when the consumer's `onSend` promise rejects. */
+    readonly sendFailedComposer: string;
+    /** Accessible name + tooltip for the per-message overflow action menu. */
+    readonly moreActions: string;
     // Rich media (inline attachments, lightbox, voice transcript, composer).
     readonly transcribing: string;
     readonly transcriptUnavailable: string;
@@ -220,14 +258,17 @@ export const DEFAULT_CHAT_STRINGS: ChatStrings = {
     loadingOlder: `Loading older messages…`,
     noMore: `Beginning of conversation`,
     newMessages: `New messages — jump to latest`,
+    newMessagesMany: `{count} new messages — jump to latest`,
     emptyTitle: `No messages yet`,
     emptyDescription: `Be the first to write something.`,
     today: `Today`,
     yesterday: `Yesterday`,
     attachmentsLabel: `Attachments`,
-    readByLabel: `Read by`,
+    readByLabel: `Read by {count}`,
     composerHint: `Enter to send · Shift+Enter for newline`,
     sendFailed: `Couldn't send — click to retry`,
+    sendFailedComposer: `Couldn't send. Check your connection and try again.`,
+    moreActions: `More actions`,
     transcribing: `Transcribing…`,
     transcriptUnavailable: `Transcription unavailable.`,
     openPreview: `Open preview`,

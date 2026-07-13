@@ -1,0 +1,12 @@
+{
+ "title": "devDependency \"link:../e2e-utils\" zeigt auf ein aktuell nicht committetes Verzeichnis — frischer Clone/CI-`pnpm install --frozen-lockfile` bricht, bis components/e2e-utils mitcommittet ist",
+ "file": "package.json:155",
+ "severity": "info",
+ "category": "DEP",
+ "evidence": "`\"@my-own-web-services/e2e-utils\": \"link:../e2e-utils\"` in devDependencies + Eintrag in pnpm-lock.yaml, aber der git-Status listet `?? components/e2e-utils/` als untracked. Der Verify-Job der Publish-Pipeline führt `pnpm install --frozen-lockfile` in components/react aus; fehlt das Link-Ziel im Checkout, schlägt die Installation fehl. Wird der react-Changeset ohne components/e2e-utils committet, ist CI und jeder frische Clone sofort rot.",
+ "recommendation": "Sicherstellen, dass components/e2e-utils im selben Commit landet wie das geänderte package.json/pnpm-lock.yaml (idealerweise mit einem CI-Lauf verifizieren). Perspektivisch: e2e-utils regulär publishen oder via yalc koppeln wie die übrigen Pakete, damit `link:` nicht der einzige Bezugsweg ist.",
+ "source": "deps-bundle",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 225
+}

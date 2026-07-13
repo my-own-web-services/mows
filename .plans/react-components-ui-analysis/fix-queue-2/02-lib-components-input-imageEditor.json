@@ -1,0 +1,158 @@
+{
+ "component": "lib/components/input/imageEditor",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 10,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "First ~250 ms after decode renders the preview at edge 0 → a 1×1 canvas flash on every open",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:658",
+   "severity": "minor",
+   "category": "PERF",
+   "evidence": "`const [committedPreviewEdge, setCommittedPreviewEdge] = useState(previewEdge);` initialises to 0 because `previewEdge` is 0 while `imgDimensions` is null (ImageEditor.tsx:644-650). When dimensions arrive, the debounce effect waits 250 ms before committing the real tier (ImageEditor.tsx:659-663), but the redraw effect fires immediately with edge 0: worker `ensureScaled(0)` computes `scale = 0/longEdge` → a 1×1 render (editEngine.worker.ts:118-120), and the JS fallback `derivePreviewSource(full, 0)` likewise returns 1×1 (previewSource.ts:41-42). Every open (and source switch) shows an essentially blank canvas for the debounce window plus wastes one full worker render.",
+   "recommendation": "Commit the first real preview edge immediately (skip the 250 ms debounce when `committedPreviewEdge === 0` or when the previous value was for another source), and/or make the redraw effect skip rendering while the committed edge is 0.",
+   "source": "deep:imageEditor-core",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 240
+  },
+  {
+   "title": "Pointer interactions ignore pointercancel and pointerId — a cancelled or second touch leaves sticky drags and corrupts strokes",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:2295",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "The censor overlay registers only `onPointerDown/Move/Up` (ImageEditor.tsx:2295-2297), same for the spot overlay (2333-2335) and both crop layers (2529-2531, 2541-2544) — no `onPointerCancel`/`lostpointercapture` (the viewer pan layer does handle it, 2086). After a pointercancel (touch gesture takeover, pen leaving range), `interactionRef`/`cropInteractionRef` stay set, so the next hover move continues the transform without any button held (handleCropPointerMove acts whenever the ref is non-null, 1830), and a pending brush stroke stays rendered uncommitted. Interactions also store no `pointerId` (interactionRef shape, 982-996): a second finger's pointerdown overwrites the interaction and both pointers' moves feed one handler, appending both fingers' points to a single stroke (1187-1196) — multi-touch painting produces zigzag garbage.",
+   "recommendation": "Record `e.pointerId` in every interaction ref, ignore down/move/up events from other pointerIds while an interaction is active, and add `onPointerCancel` (and `lostpointercapture`) handlers that abort the interaction and clear pending stroke/spot/crop state.",
+   "source": "deep:imageEditor-core",
+   "mergedSources": [
+    "deep:imageEditor-core",
+    "deep:imageEditor-ux"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 241
+  },
+  {
+   "title": "Dragging an existing heal-spot ring commits onEditsChange on every pointermove — floods the parent's undo/persistence",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:1552",
+   "severity": "major",
+   "category": "API",
+   "evidence": "handleSpotPointerMove writes straight through to the controlled value per move: `setEdits((prev) => { const list = (prev.heal_spots ?? []).slice(); ... list[edit.idx] = ...; return { ...prev, heal_spots: list }; })` (ImageEditor.tsx:1552-1558), and pointer-up notes 'edits already live' (1600). Every other gesture (censor transform via pendingRegion, crop via pendingCrop, new spot via pendingSpot) buffers locally and commits ONCE on release. Since 'persistence, undo, and publishing are the parent's responsibility' (ImageEditor.tsx:253-255), one ring drag emits hundreds of intermediate ImageEdits — hundreds of undo steps and potential saves. Related: the Alt-drag resize path calls setBrushRadius/setSpotRadius per move, and the persist effects then do a synchronous localStorage.setItem per pointermove frame (353-366, 423-436).",
+   "recommendation": "Route existing-spot ring drags through the same pending pattern (local pendingSpotEdit state rendered live, single setEdits commit on pointer-up). Debounce the localStorage persistence (e.g. write on gesture end or after ~300 ms idle).",
+   "source": "deep:imageEditor-core",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 243
+  },
+  {
+   "title": "Pan math ignores the straighten rotation and cover-scale; wheel zoom is not cursor-anchored",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:2100",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "The live-edit wrapper transform is `rotate(${edits.rotation_deg}deg) scale(${zoom * rotationFillScale}) translate(${panX}px, ${panY}px)` (ImageEditor.tsx:2100-2103), so the pan translate is applied inside the rotated, fill-scaled frame — but the pan handler only divides the mouse delta by `zoom` (`setPanX(clamp(p.panX + (e.clientX - p.x) / zoom, ...))`, 2018-2019), with no counter-rotation and no `rotationFillScale` factor. With a straighten angle set (e.g. 10-15°), a horizontal drag pans the image diagonally and slightly too fast. Separately, wheel zoom multiplies about the fixed `transformOrigin: center` (1921-1923, 2103) instead of the cursor position, so zooming into a corner detail requires repeated zoom-then-pan cycles.",
+   "recommendation": "Rotate the pointer delta by -rotation_deg and divide by `zoom * rotationFillScale` before adding to pan; for wheel zoom, adjust pan so the image point under the cursor stays fixed (standard focal-point zoom).",
+   "source": "deep:imageEditor-core",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 245
+  },
+  {
+   "title": "Sidebar controls are 20-28px tall — far below the 44px touch-target rule, with no documented exemption",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:2810",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "Delete buttons are `className={\"size-5 ...\"}` (20px — lines 2810, 3129, 3179), kind-toggle buttons `h-5` (lines 2797, 3118), tool/kind selectors `h-6` (24px — lines 2949, 2959, 2973, 2981, 3314), action buttons `h-7` (28px — lines 2705, 2740, 3434). The 20px destructive delete sits directly beside the 20px toggle in each row, making accidental deletion on touch likely. Project rule 6 requires >=44px or a documented exemption; none is documented anywhere in the file or a co-located .md.",
+   "recommendation": "Either enlarge hit areas (e.g. size-5 visual with a min-h-11 pseudo-element/padding hit target, or move row actions into a context menu), or add the explicit documented density exemption the rule requires — deliberately, not by omission.",
+   "source": "deep:imageEditor-ux",
+   "mergedSources": [
+    "deep:imageEditor-core",
+    "deep:imageEditor-ux"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 251
+  },
+  {
+   "title": "Raw data-model kind values ('black'/'blur') rendered untranslated in brush-stroke and region rows",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:3110",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "Stroke row: `{stroke.kind} · {stroke.points.length}pt · ...` (line 3110) and region row: `{region.kind} {(region.x * 100).toFixed(0)}%...` (line 3168) print the raw stored kind string. The adjacent toggle buttons and the spot rows (lines 2787-2789) correctly use `t.censorBlur`/`t.censorBlack`/`t.spotHeal`, so a German consumer overriding `strings` still sees English 'black'/'blur' in these two lists — inconsistent within the same panel.",
+   "recommendation": "Map kind through the strings: `stroke.kind === \"blur\" ? t.censorBlur : t.censorBlack` in both row labels (mirroring the spot rows).",
+   "source": "deep:imageEditor-ux",
+   "mergedSources": [
+    "deep:imageEditor-core",
+    "deep:imageEditor-ux"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 252
+  },
+  {
+   "title": "Curves point aria-label cannot be localized — not part of ImageEditorStrings",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:3520",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "`buildCurvesStrings` forwards eight curves strings from `ImageEditorStrings` but hardcodes `pointAriaLabel: DEFAULT_COLOR_CURVES_STRINGS.pointAriaLabel` — the English default. A consumer who fully localizes via the `strings` prop still gets an English screen-reader label for every curve control point; there is no key for it in strings.ts (lines 29-36 cover only the other curves strings).",
+   "recommendation": "Add `curvesPointAriaLabel` to `ImageEditorStrings` (with English default) and forward it in buildCurvesStrings.",
+   "source": "deep:imageEditor-ux",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 253
+  },
+  {
+   "title": "Two different slider-row patterns inside one component: raw Slider+span rows vs SliderField",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:3048",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "AdjustmentsPanel (lines 3553-3582) and the spot panel (2721-2771) use the new `SliderField` (label above, scrubbable/click-editable value, double-click reset). CensorPanel's blur/brush sliders (3002-3080) and StraightenPanel's rotation slider (3454-3469) instead hand-roll `<span>{label}</span><Slider/><span>{value}</span>` rows — the value text there is inert while the visually identical value text two tabs away is editable/scrubbable, and the layout (label left vs label top) differs between tabs of the same sidebar.",
+   "recommendation": "Convert the blur-strength, brush size/feather, and rotation rows to `SliderField` (it already supports format/parse for the px and degree displays), so every slider in the editor has the same affordances.",
+   "source": "deep:imageEditor-ux",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 255
+  },
+  {
+   "title": "Canvas is labelled 'Editing menu' — wrong accessible name, duplicated with the sidebar's label",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:2111",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`<canvas ref={canvasRef} ... aria-label={t.imageEdit.editMenuLabel} />` gives the image preview the accessible name \"Editing menu\", and the `<aside ... aria-label={t.imageEdit.editMenuLabel}>` (line 2564) uses the identical string — a screen-reader user hears two different regions both called \"Editing menu\", and the actual image has no meaningful description.",
+   "recommendation": "Add a dedicated `imagePreviewLabel` string (e.g. \"Image preview\") with role=\"img\" on the canvas, and keep editMenuLabel only on the aside.",
+   "source": "deep:imageEditor-ux",
+   "mergedSources": [
+    "deep:imageEditor-core",
+    "deep:imageEditor-ux"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 256
+  },
+  {
+   "title": "Export has no busy state, allows double-trigger, and fails silently without onError",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:919",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`exportImage` (lines 919-959) renders the full-resolution master (seconds on a 42 MP image) with zero pending feedback: the Export button (line 2836) is never disabled while a render is in flight, so double clicks start concurrent renders/downloads. On the JS fallback, `const src = ensureSourceImageData(); if (!src) return;` (943-944) silently does nothing, and the catch only calls the optional `onError?.(...)` — a consumer that omits `onError` gets completely silent export failures. Rule 8 requires loading feedback and text-based error states. `autoDetectSpots` at least disables its button but shows no progress either (2737-2747).",
+   "recommendation": "Track an `exporting` state that disables the button and swaps the icon for a spinner (same for auto-detect), and console.error as a floor when `onError` is not provided so failures are never fully swallowed.",
+   "source": "deep:imageEditor-ux",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 257
+  },
+  {
+   "title": "Dead API surface: openEditor/closeEditor strings are required by the interface but never used",
+   "file": "lib/components/input/imageEditor/strings.ts:9",
+   "severity": "info",
+   "category": "API",
+   "evidence": "`readonly openEditor: string; readonly closeEditor: string;` (strings.ts:9-10, defaults at 78-79) exist in the exported `ImageEditorStrings`, but grep across the imageEditor directory shows no usage — the FAB/open-close chrome they belonged to was removed (comment at ImageEditor.tsx:319-322: \"there is no floating-action-button\"). Consumers localizing the full bundle translate two strings that do nothing, and the test at ImageEditor.test.tsx:36 asserts `open-editor` is absent.",
+   "recommendation": "Remove openEditor/closeEditor from ImageEditorStrings and DEFAULT_IMAGE_EDITOR_STRINGS (the package explicitly allows breaking changes: 'No backwards-compatibility shims').",
+   "source": "deep:imageEditor-ux",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 258
+  }
+ ]
+}

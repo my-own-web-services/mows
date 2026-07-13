@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
+import baseEn from "../../../lib/languages/en-US/default";
+import { MowsContext, type MowsContextType } from "../../../lib/mowsContext/MowsContext";
 import ConsoleManager, { type ConsoleType } from "./ConsoleManager";
 
 const dummyType = (id: string, label: string): ConsoleType => ({
@@ -306,6 +309,142 @@ describe(`ConsoleManager`, () => {
         ).toHaveLength(2);
     });
 
+    describe(`keyboard operability (A11Y)`, () => {
+        it(`applies a roving tabindex and ArrowDown moves the active tab to the next row`, () => {
+            const { container } = render(
+                <ConsoleManager
+                    types={[dummyType(`term`, `Terminal`)]}
+                    initialTabs={[{ typeId: `term` }, { typeId: `term` }]}
+                />
+            );
+            const rows = within(tabListOf(container)).getAllByRole(`tab`);
+            // Roving tabindex: only the active row is in the page tab order.
+            expect(rows[0]).toHaveAttribute(`tabindex`, `0`);
+            expect(rows[1]).toHaveAttribute(`tabindex`, `-1`);
+            act(() => fireEvent.keyDown(rows[0], { key: `ArrowDown` }));
+            const after = within(tabListOf(container)).getAllByRole(`tab`);
+            expect(after[1]).toHaveAttribute(`aria-selected`, `true`);
+            expect(after[1]).toHaveAttribute(`tabindex`, `0`);
+            expect(after[0]).toHaveAttribute(`tabindex`, `-1`);
+        });
+
+        it(`ArrowUp wraps to the last tab`, () => {
+            const { container } = render(
+                <ConsoleManager
+                    types={[dummyType(`term`, `Terminal`)]}
+                    initialTabs={[{ typeId: `term` }, { typeId: `term` }]}
+                />
+            );
+            const rows = within(tabListOf(container)).getAllByRole(`tab`);
+            act(() => fireEvent.keyDown(rows[0], { key: `ArrowUp` }));
+            const after = within(tabListOf(container)).getAllByRole(`tab`);
+            expect(after[1]).toHaveAttribute(`aria-selected`, `true`);
+        });
+
+        it(`Delete on the focused tab closes it`, () => {
+            const { container } = render(
+                <ConsoleManager
+                    types={[dummyType(`term`, `Terminal`)]}
+                    initialTabs={[{ typeId: `term` }, { typeId: `term` }]}
+                />
+            );
+            const rows = within(tabListOf(container)).getAllByRole(`tab`);
+            act(() => fireEvent.keyDown(rows[1], { key: `Delete` }));
+            expect(
+                within(tabListOf(container)).getAllByRole(`tab`)
+            ).toHaveLength(1);
+        });
+
+        it(`F2 on the focused tab starts a rename`, () => {
+            const { container } = render(
+                <ConsoleManager
+                    types={[dummyType(`term`, `Terminal`)]}
+                    initialTabs={[{ typeId: `term` }]}
+                />
+            );
+            const row = within(tabListOf(container)).getByRole(`tab`);
+            act(() => fireEvent.keyDown(row, { key: `F2` }));
+            expect(screen.getByDisplayValue(`Terminal 1`)).toBeInTheDocument();
+        });
+
+        it(`Alt+ArrowDown reorders the focused tab (keyboard alternative to drag)`, () => {
+            const { container } = render(
+                <ConsoleManager
+                    types={[dummyType(`term`, `Terminal`)]}
+                    initialTabs={[{ typeId: `term` }]}
+                />
+            );
+            act(() =>
+                fireEvent.click(
+                    within(tabListOf(container)).getByRole(`button`, {
+                        name: /^Split Terminal /
+                    })
+                )
+            );
+            let rows = within(tabListOf(container)).getAllByRole(`tab`);
+            expect(rows[0]).toHaveTextContent(`Terminal 1`);
+            expect(rows[1]).toHaveTextContent(`Terminal 2`);
+            act(() =>
+                fireEvent.keyDown(rows[0], { key: `ArrowDown`, altKey: true })
+            );
+            rows = within(tabListOf(container)).getAllByRole(`tab`);
+            expect(rows[0]).toHaveTextContent(`Terminal 2`);
+            expect(rows[1]).toHaveTextContent(`Terminal 1`);
+            // Reorder stays within the single group.
+            expect(groupCount(container)).toBe(1);
+        });
+    });
+
+    describe(`persistent terminal bodies (REACT)`, () => {
+        it(`splitting a terminal preserves its body DOM node (no remount)`, () => {
+            const { container } = render(
+                <ConsoleManager
+                    types={[dummyType(`term`, `Terminal`)]}
+                    initialTabs={[{ typeId: `term` }]}
+                />
+            );
+            const bodyBefore = screen.getByTestId(`body-term`);
+            act(() =>
+                fireEvent.click(
+                    within(tabListOf(container)).getByRole(`button`, {
+                        name: /^Split Terminal /
+                    })
+                )
+            );
+            // If the split remounted the original terminal, `bodyBefore`
+            // would be detached and a fresh node created. It must instead
+            // be the exact same node, merely re-parented in the DOM.
+            const bodiesAfter = screen.getAllByTestId(`body-term`);
+            expect(bodiesAfter).toContain(bodyBefore);
+        });
+
+        it(`closing a split sibling preserves the surviving body DOM node`, () => {
+            const { container } = render(
+                <ConsoleManager
+                    types={[dummyType(`term`, `Terminal`)]}
+                    initialTabs={[{ typeId: `term` }]}
+                />
+            );
+            const original = screen.getByTestId(`body-term`);
+            act(() =>
+                fireEvent.click(
+                    within(tabListOf(container)).getByRole(`button`, {
+                        name: /^Split Terminal /
+                    })
+                )
+            );
+            // Kill the newly-spawned sibling (Terminal 2).
+            act(() =>
+                fireEvent.click(
+                    within(tabListOf(container)).getByRole(`button`, {
+                        name: `Kill Terminal 2`
+                    })
+                )
+            );
+            expect(screen.getByTestId(`body-term`)).toBe(original);
+        });
+    });
+
     describe(`persistenceKey`, () => {
         const KEY = `test-persist`;
         const STORAGE_KEY = `mows:console:${KEY}`;
@@ -442,6 +581,204 @@ describe(`ConsoleManager`, () => {
                 />
             );
             expect(groupCount(container)).toBe(1);
+        });
+
+        it(`discards structurally-malformed persisted layouts without crashing the constructor`, () => {
+            // Every one of these shapes would have thrown a TypeError deep
+            // inside pruneLayout on the old code path, crash-looping the
+            // whole tree on every reload (REACT-88). They must now all
+            // fall back cleanly to the seed.
+            const shapes = [
+                JSON.stringify({ groups: [null], activeTabId: null, tabs: {} }),
+                JSON.stringify({
+                    groups: [{ id: `g`, layout: { kind: `split` } }],
+                    tabs: {}
+                }),
+                JSON.stringify({
+                    groups: [
+                        {
+                            id: `g`,
+                            layout: {
+                                kind: `split`,
+                                children: [{ kind: `terminal`, tabId: `x` }]
+                            }
+                        }
+                    ],
+                    tabs: {}
+                }),
+                JSON.stringify({ groups: `not-an-array`, tabs: 5 }),
+                JSON.stringify(42)
+            ];
+            for (const raw of shapes) {
+                window.localStorage.setItem(STORAGE_KEY, raw);
+                const { container, unmount } = render(
+                    <ConsoleManager
+                        types={[dummyType(`term`, `Terminal`)]}
+                        initialTabs={[{ typeId: `term` }]}
+                        persistenceKey={KEY}
+                    />
+                );
+                expect(groupCount(container)).toBe(1);
+                unmount();
+            }
+        });
+    });
+
+    describe(`ARIA tabs wiring (A11Y)`, () => {
+        it(`wires each tab to its terminal pane via id / aria-controls / aria-labelledby`, () => {
+            const { container } = render(
+                <ConsoleManager
+                    types={[dummyType(`term`, `Terminal`)]}
+                    initialTabs={[{ typeId: `term` }]}
+                />
+            );
+            const tab = within(tabListOf(container)).getByRole(`tab`);
+            const tabId = tab.getAttribute(`id`);
+            expect(tabId).toBeTruthy();
+            const paneId = tab.getAttribute(`aria-controls`);
+            expect(paneId).toBeTruthy();
+            const pane = container.querySelector(`#${paneId}`);
+            expect(pane).not.toBeNull();
+            expect(pane).toHaveAttribute(`role`, `tabpanel`);
+            // The pane points back at every tab it hosts.
+            expect(pane).toHaveAttribute(
+                `aria-labelledby`,
+                expect.stringContaining(tabId!)
+            );
+        });
+
+        it(`gives the inline rename field an accessible name`, () => {
+            const { container } = render(
+                <ConsoleManager
+                    types={[dummyType(`term`, `Terminal`)]}
+                    initialTabs={[{ typeId: `term` }]}
+                />
+            );
+            fireEvent.doubleClick(
+                within(tabListOf(container)).getByRole(`tab`)
+            );
+            // The rename input is announced by name, not as an unlabeled field.
+            expect(
+                screen.getByRole(`textbox`, { name: `Terminal name` })
+            ).toBeInTheDocument();
+        });
+    });
+
+    describe(`render factory contract (REACT)`, () => {
+        it(`invokes ConsoleType.render exactly once per tab across many re-renders`, () => {
+            const calls = new Map<string, number>();
+            const countingType: ConsoleType = {
+                id: `term`,
+                label: `Terminal`,
+                render: ({ tabId }): ReactNode => {
+                    calls.set(tabId, (calls.get(tabId) ?? 0) + 1);
+                    return <div data-testid={`body-${tabId}`}>{tabId}</div>;
+                }
+            };
+            const { container } = render(
+                <ConsoleManager
+                    types={[countingType]}
+                    initialTabs={[{ typeId: `term` }]}
+                />
+            );
+            const firstTab = within(tabListOf(container)).getByRole(`tab`);
+            const firstTabId = firstTab.getAttribute(`data-tab-id`)!;
+            expect(calls.get(firstTabId)).toBe(1);
+
+            // Force many ConsoleManager re-renders that used to re-invoke the
+            // factory: a drag-over setState, an activation, and a rename
+            // round-trip. render() must still have run exactly once.
+            const rect = (firstTab as HTMLElement).getBoundingClientRect();
+            const dt = makeDataTransfer();
+            act(() => fireEvent.dragStart(firstTab, { dataTransfer: dt }));
+            act(() =>
+                fireEvent.dragOver(firstTab, {
+                    dataTransfer: dt,
+                    clientY: rect.top + 1,
+                    clientX: rect.left + 1
+                })
+            );
+            act(() => fireEvent.dragEnd(firstTab, { dataTransfer: dt }));
+            act(() => fireEvent.click(firstTab));
+            fireEvent.doubleClick(firstTab);
+            const input = screen.getByDisplayValue(`Terminal 1`) as HTMLInputElement;
+            fireEvent.change(input, { target: { value: `renamed` } });
+            fireEvent.keyDown(input, { key: `Enter` });
+
+            expect(calls.get(firstTabId)).toBe(1);
+        });
+    });
+
+    describe(`storagePrefix namespacing (REACT)`, () => {
+        const KEY = `prefix-test`;
+        const APP_PREFIX = `myapp`;
+        const LEGACY_KEY = `mows:console:${KEY}`;
+        const PREFIXED_KEY = `${APP_PREFIX}:console:${KEY}`;
+
+        const ctx = { t: baseEn, storagePrefix: APP_PREFIX } as unknown as MowsContextType;
+        const withPrefix = (node: ReactNode): ReactNode => (
+            <MowsContext.Provider value={ctx}>{node}</MowsContext.Provider>
+        );
+
+        beforeEach(() => {
+            window.localStorage.removeItem(LEGACY_KEY);
+            window.localStorage.removeItem(PREFIXED_KEY);
+        });
+
+        it(`persists under the app-prefixed key, not the legacy mows key`, () => {
+            render(
+                withPrefix(
+                    <ConsoleManager
+                        types={[dummyType(`term`, `Terminal`)]}
+                        initialTabs={[{ typeId: `term` }]}
+                        persistenceKey={KEY}
+                    />
+                )
+            );
+            fireEvent.click(screen.getByRole(`button`, { name: `New Terminal` }));
+            expect(window.localStorage.getItem(PREFIXED_KEY)).not.toBeNull();
+            // Nothing must leak into the un-prefixed shared key that a
+            // sibling app on the same origin could read.
+            expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull();
+        });
+
+        it(`migrates a legacy un-prefixed layout to the prefixed key on mount`, () => {
+            // Simulate a layout written by an older build under the legacy key.
+            window.localStorage.setItem(
+                LEGACY_KEY,
+                JSON.stringify({
+                    groups: [
+                        {
+                            id: `grp_a`,
+                            layout: { kind: `terminal`, tabId: `tab_legacy` }
+                        }
+                    ],
+                    activeTabId: `tab_legacy`,
+                    tabs: {
+                        tab_legacy: {
+                            id: `tab_legacy`,
+                            typeId: `term`,
+                            name: `Legacy 1`
+                        }
+                    }
+                })
+            );
+            const { container } = render(
+                withPrefix(
+                    <ConsoleManager
+                        types={[dummyType(`term`, `Terminal`)]}
+                        initialTabs={[{ typeId: `term` }]}
+                        persistenceKey={KEY}
+                    />
+                )
+            );
+            // Legacy value moved to the prefixed key and removed from legacy.
+            expect(window.localStorage.getItem(PREFIXED_KEY)).not.toBeNull();
+            expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull();
+            // The migrated layout is what mounted, not the seed.
+            const rows = within(tabListOf(container)).getAllByRole(`tab`);
+            expect(rows).toHaveLength(1);
+            expect(rows[0]).toHaveTextContent(`Legacy 1`);
         });
     });
 });

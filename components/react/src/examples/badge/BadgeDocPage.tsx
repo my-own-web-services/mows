@@ -120,16 +120,22 @@ const buildBehaviourEntries = (
         testLine: 19
     },
     {
+        statement: statements.statusContrast,
+        testFile: TEST_FILE,
+        testName: `gives %s a dark-mode text shade for theme-aware contrast`,
+        testLine: 38
+    },
+    {
         statement: statements.forwardsClassName,
         testFile: TEST_FILE,
         testName: `forwards an extra className without dropping the variant classes`,
-        testLine: 34
+        testLine: 50
     },
     {
         statement: statements.forwardsAttributes,
         testFile: TEST_FILE,
         testName: `forwards arbitrary HTML attributes (e.g. data-*)`,
-        testLine: 41
+        testLine: 57
     }
 ];
 
@@ -222,7 +228,11 @@ export const BadgeDocPage = () => {
                 id={ANCHOR.rtl}
                 title={doc.rtl.title}
                 description={doc.rtl.body}
-            />
+            >
+                <div dir={`rtl`}>
+                    <ExampleCard example={badgeExampleById(`default`)} hideHeader />
+                </div>
+            </DocSection>
 
             <DocSection
                 id={ANCHOR.definedBehaviour}

@@ -1,0 +1,12 @@
+{
+ "title": "onSend rejection is swallowed as an unhandled promise rejection — user gets zero feedback on a failed send",
+ "file": "lib/components/chat/Chat/Composer.tsx:189",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "`submit` awaits `onSend(...)` with no try/catch (Composer.tsx:189-204) and is invoked as `void submit()` from Enter (209) and the send button (424). A rejecting consumer promise surfaces only as an unhandled rejection: the draft text stays (good) but no error state renders and Chat's `handleSend` (Chat.tsx:308-322) likewise sets sticky-bottom before/without knowing the outcome. The component's own optimistic `failed` message pattern only works if the consumer catches errors itself.",
+ "recommendation": "Wrap the await in try/catch, surface failures via the existing `error` alert row (add a `sendFailedComposer` string), and skip the sticky-bottom re-enable on rejection. Document that resolved onSend implies the message was accepted.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 299
+}

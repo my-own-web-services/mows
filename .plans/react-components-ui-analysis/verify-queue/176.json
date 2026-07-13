@@ -1,0 +1,16 @@
+{
+ "title": "WeatherExpandable ships hardcoded German default strings that bypass the Translation system entirely",
+ "file": "lib/components/map/weatherExpandable/types.ts:138",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "`export const DEFAULT_WEATHER_EXPANDABLE_STRINGS: WeatherExpandableStrings = { title: \\`Wetter\\`, forecastLabel: \\`Vorhersage\\`, conditionDry: \\`Trocken\\`, ... expandLabel: \\`Wetter-Details anzeigen\\` }` (lines 138-163). The comment admits it: 'German defaults ... Apps that ship multiple locales override individual fields via the strings prop.' `grep -i weather lib/lib/languages.ts` returns zero hits — the component (exported via main.ts:415) is not wired to the library's Translation system at all, violating rule 4 (keys in BOTH en-US and de). Worse, the sibling WeatherChip defaults to ENGLISH (`lib/components/map/weatherChip/types.ts:112` — `modeCurrent: \\`Now\\``), so an app rendering both gets a mixed-language weather UI out of the box; an English-locale app gets German labels/aria-labels unless it manually overrides ~25 fields.",
+ "recommendation": "Add a `weatherExpandable` / `weatherChip` slice to the Translation interface in lib/lib/languages.ts with keys in both languages/en-US.ts and languages/de.ts, and make both components read from the language context by default (keeping the `strings` prop as a per-field override). Pick ONE default locale (English, matching the rest of the library) for any remaining static fallbacks.",
+ "source": "rules-grep",
+ "mergedSources": [
+  "rules-grep",
+  "visual:shell-nav-misc"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 176
+}

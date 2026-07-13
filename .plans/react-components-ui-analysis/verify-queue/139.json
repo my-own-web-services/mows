@@ -1,0 +1,12 @@
+{
+ "title": "Step loading state is invisible to screen readers — aria-hidden SVG carries the progressbar role",
+ "file": "lib/components/ui/steps.tsx:193-199",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "LoadingRing's `<svg aria-hidden ... role={isDeterminate ? \\`progressbar\\` : undefined} aria-valuenow={...}>` is self-contradictory: `aria-hidden` removes the element (and its progressbar semantics) from the accessibility tree, so neither the indeterminate spinner nor the determinate percentage is ever announced. A SR user gets no indication that a step is in flight or how far along it is.",
+ "recommendation": "Keep the SVG `aria-hidden` as pure decoration and add an sr-only text/`role=\"progressbar\"` span (translated, e.g. \"loading, 40%\") next to the indicator, or move the progressbar role+aria-value* to the non-hidden wrapper span at line 308.",
+ "source": "a11y:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 139
+}

@@ -1,0 +1,12 @@
+{
+ "title": "ArrowDown navigation wraps to the top at the loaded-cache boundary instead of the end of the list",
+ "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:307",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`if (newIndex >= items.length) { newIndex = 0; } else if (newIndex < 0) { newIndex = total_count - 1; }` — the downward wrap checks the sparse cache length (items.length = highest loaded index + 1), while the upward wrap correctly uses total_count. On any list larger than one fetched page (~50 rows), pressing ArrowDown at the last loaded row jumps the selection back to row 0 instead of advancing; keyboard-only users can never reach items beyond the first page.",
+ "recommendation": "Use total_count for the wrap check (`newIndex >= total_count`), and ensure loadMoreItems is triggered when the newly selected index is not yet loaded (scrollToRow already helps via InfiniteLoader, but the wrap must not fire first).",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 277
+}

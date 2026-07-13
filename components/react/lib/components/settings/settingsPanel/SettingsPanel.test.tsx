@@ -22,6 +22,7 @@ vi.mock(`@/components/code/codeViewer/CodeViewer`, () => ({
     )
 }));
 import { defaultCodeThemes, type MowsCodeTheme } from "../../../lib/codeThemes";
+import type { Translation } from "../../../lib/languages";
 import enTranslation from "../../../lib/languages/en-US/default";
 import { defaultMapStyles, type MowsMapStyle } from "../../../lib/mapStyles";
 import { Action, ActionManager, ActionVisibility } from "../../../lib/mowsContext/ActionManager";
@@ -153,7 +154,7 @@ const buildContext = (stubs: ContextStubs = {}): MowsContextType => {
         },
         currentTheme,
         setLanguage: stubs.setLanguage ?? (() => undefined),
-        t: enTranslation,
+        t: enTranslation as Translation,
         currentLanguage: {
             code: `en-US`,
             originalName: `English`,
@@ -186,7 +187,8 @@ const buildContext = (stubs: ContextStubs = {}): MowsContextType => {
         currentTemperatureUnit: stubs.currentTemperatureUnit ?? `celsius`,
         setTemperatureUnit: stubs.setTemperatureUnit ?? (() => undefined),
         settingsManager,
-        appSettings
+        appSettings,
+        devTools: null
     };
 };
 
@@ -214,6 +216,27 @@ describe(`SettingsPanel`, () => {
         // language picker shows the current language — both originalName and
         // englishName render as "English"; assert at least one match.
         expect(screen.getAllByText(`English`).length).toBeGreaterThan(0);
+    });
+
+    it(`exposes the theme/code-theme/map/language pickers as keyboard-reachable, named comboboxes`, () => {
+        renderPanel();
+        // Each picker trigger is a role="combobox" reachable via Tab
+        // (tabIndex 0) and named by its row Label through aria-labelledby —
+        // not an inert, unlabelled <div>.
+        for (const name of [`Theme`, `Code theme`, `Map style`, `Language`]) {
+            const combobox = screen.getByRole(`combobox`, { name });
+            expect(combobox).toHaveAttribute(`tabindex`, `0`);
+        }
+    });
+
+    it(`collapses the section rail below sm so narrow viewports don't overflow`, () => {
+        renderPanel();
+        // jsdom can't measure layout, so guard the responsive contract at the
+        // class level: the rail is hidden by default and only shown from `sm`
+        // up (its section links all live in the scroll container regardless).
+        const nav = screen.getByRole(`navigation`, { name: `Settings` });
+        expect(nav).toHaveClass(`hidden`);
+        expect(nav).toHaveClass(`sm:flex`);
     });
 
     it(`switches to the JSON tab and shows the unified settings blob`, async () => {
@@ -564,5 +587,52 @@ describe(`SettingsPanel`, () => {
         await user.click(screen.getByRole(`button`, { name: `Save` }));
 
         expect(screen.getByText(/Invalid JSON/i)).toBeInTheDocument();
+    });
+
+    it(`re-binds the scroll-spy observer after toggling to JSON and back`, async () => {
+        const user = userEvent.setup();
+        interface Inst {
+            observed: Element[];
+            disconnected: boolean;
+        }
+        const instances: Inst[] = [];
+        const original = global.IntersectionObserver;
+        global.IntersectionObserver = vi.fn().mockImplementation(() => {
+            const inst: Inst = { observed: [], disconnected: false };
+            instances.push(inst);
+            return {
+                observe: (el: Element) => inst.observed.push(el),
+                unobserve: () => undefined,
+                disconnect: () => {
+                    inst.disconnected = true;
+                },
+                takeRecords: () => []
+            };
+        }) as unknown as typeof IntersectionObserver;
+
+        try {
+            renderPanel();
+            // Form → JSON unmounts the observed section nodes; JSON → Form
+            // mounts brand-new ones.
+            await user.click(screen.getByRole(`button`, { name: `JSON` }));
+            await user.click(screen.getByRole(`button`, { name: `Form` }));
+
+            // After the round trip there must be a *live* observer bound to
+            // section nodes that are actually attached to the document. Before
+            // the fix the single observer stayed bound to the detached
+            // first-mount nodes and never re-bound, so scroll-spy silently
+            // stopped tracking.
+            const live = instances.filter(
+                (i) => !i.disconnected && i.observed.length > 0
+            );
+            expect(live.length).toBeGreaterThan(0);
+            for (const obs of live) {
+                for (const el of obs.observed) {
+                    expect(document.contains(el)).toBe(true);
+                }
+            }
+        } finally {
+            global.IntersectionObserver = original;
+        }
     });
 });

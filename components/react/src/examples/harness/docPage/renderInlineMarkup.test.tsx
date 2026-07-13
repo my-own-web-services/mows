@@ -2,8 +2,11 @@ import "@testing-library/jest-dom/vitest";
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultCodeThemes } from "../../../../lib/lib/codeThemes";
+import type { Translation } from "../../../../lib/lib/languages";
 import enTranslation from "../../../../lib/lib/languages/en-US/default";
+import { defaultMapStyles } from "../../../../lib/lib/mapStyles";
 import { ActionManager } from "../../../../lib/lib/mowsContext/ActionManager";
+import { createAppSettingsContextValue } from "../../../../lib/lib/mowsContext/appSettings";
 import { HotkeyManager } from "../../../../lib/lib/mowsContext/HotkeyManager";
 import {
     defaultCodeEditorSettings,
@@ -11,6 +14,7 @@ import {
     MowsContext,
     type MowsContextType
 } from "../../../../lib/lib/mowsContext/MowsContext";
+import { SettingsManager } from "../../../../lib/lib/mowsContext/SettingsManager";
 import { renderInlineMarkup, renderDescription } from "./renderInlineMarkup";
 import {
     __resetComponentLinkRegistryForTests,
@@ -30,6 +34,8 @@ const buildContext = (): MowsContextType => {
         configStorageKey: `test_hk_${Math.random()}`,
         defaultHotkeys: {}
     });
+    const settingsManager = new SettingsManager({ storagePrefix: `test_${Math.random().toString(36).slice(2)}` });
+    const appSettings = createAppSettingsContextValue(settingsManager, null);
     return {
         auth: {} as never,
         authConfigured: false,
@@ -42,7 +48,7 @@ const buildContext = (): MowsContextType => {
         setCodeEditorSettings: () => undefined,
         toastSettings: defaultToastSettings,
         setToastSettings: () => undefined,
-        t: enTranslation,
+        t: enTranslation as Translation,
         currentLanguage: undefined,
         themes: [],
         languages: [],
@@ -52,7 +58,15 @@ const buildContext = (): MowsContextType => {
         changeActiveModal: () => undefined,
         codeThemes: defaultCodeThemes,
         currentCodeTheme: defaultCodeThemes[0],
-        setCodeTheme: () => undefined
+        setCodeTheme: () => undefined,
+        mapStyles: defaultMapStyles,
+        currentMapStyle: defaultMapStyles[0],
+        setMapStyle: () => undefined,
+        currentTemperatureUnit: `celsius`,
+        setTemperatureUnit: () => undefined,
+        settingsManager,
+        appSettings,
+        devTools: null
     };
 };
 
@@ -121,6 +135,35 @@ describe(`renderInlineMarkup`, () => {
             expect(link).toBeTruthy();
             expect(link?.getAttribute(`href`)).toBe(`/PrimaryMenu`);
             expect(link?.querySelector(`code`)).toHaveTextContent(`<PrimaryMenu>`);
+        });
+
+        it(`renders the doc-link aria-label from the harness translation`, () => {
+            // Provide a context whose `t.example` subtree exists (as in the
+            // docs app) so the aria-label comes from the translation, with
+            // `{name}` interpolated — not the hardcoded English fallback.
+            const ctx = buildContext();
+            const withHarness = {
+                ...ctx,
+                t: {
+                    ...ctx.t,
+                    example: {
+                        examples: {
+                            _harness: {
+                                openDocumentationAriaLabel: `Doku für {name} öffnen`
+                            }
+                        }
+                    }
+                }
+            } as unknown as MowsContextType;
+            const { container } = render(
+                <MowsContext.Provider value={withHarness}>
+                    {renderInlineMarkup(`Mount under <PrimaryMenu>.`)}
+                </MowsContext.Provider>
+            );
+            const link = container.querySelector(
+                `a[data-component-doc-link="PrimaryMenu"]`
+            );
+            expect(link?.getAttribute(`aria-label`)).toBe(`Doku für PrimaryMenu öffnen`);
         });
 
         it(`also links JSX tags wrapped in backticks`, () => {

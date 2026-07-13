@@ -1,6 +1,5 @@
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import type { Action } from "@/lib/mowsContext/ActionManager";
-import { log } from "@/lib/logging";
 import { cn } from "@/lib/utils";
 import { type CSSProperties, PureComponent } from "react";
 import { MdAdd, MdDelete, MdEdit, MdRestartAlt } from "react-icons/md";
@@ -58,7 +57,24 @@ export default class KeyboardShortcutEditor extends PureComponent<
         };
     }
 
-    componentDidMount = async () => {};
+    /** Unsubscribe handle for the HotkeyManager subscription; cleared on unmount. */
+    private unsubscribeHotkeys?: () => void;
+
+    componentDidMount = () => {
+        // Re-render whenever the hotkey config changes from anywhere — this
+        // component's own mutations, a second editor instance, a settings
+        // import, or an undo of a hotkey change — instead of relying on a
+        // manual forceUpdate after our own mutations only.
+        this.unsubscribeHotkeys = this.context?.hotkeyManager.subscribe(this.handleHotkeysChanged);
+    };
+
+    componentWillUnmount = () => {
+        this.unsubscribeHotkeys?.();
+    };
+
+    handleHotkeysChanged = () => {
+        this.forceUpdate();
+    };
 
     handleStartRecording = (actionId: string, key: string) => {
         this.setState({
@@ -126,8 +142,6 @@ export default class KeyboardShortcutEditor extends PureComponent<
                 recordedKey: ``,
                 error: null
             });
-
-            this.forceUpdate();
         } catch (err) {
             this.setState({ error: (err as Error).message });
         }
@@ -148,13 +162,11 @@ export default class KeyboardShortcutEditor extends PureComponent<
     handleResetToDefault = (actionId: string) => {
         if (!this.context) return;
         this.context.hotkeyManager.resetActionHotkeysToDefault(actionId);
-        this.forceUpdate();
     };
 
     handleResetAll = () => {
         if (!this.context) return;
         this.context.hotkeyManager.resetAllToDefaults();
-        this.forceUpdate();
     };
 
     handleStartAddingHotkey = (actionId: string) => {
@@ -216,7 +228,6 @@ export default class KeyboardShortcutEditor extends PureComponent<
                 return hk !== key;
             });
         this.context.hotkeyManager.updateHotkey(actionId, existingHotkeys);
-        this.forceUpdate();
     };
 
     handleSearchChange = (value: string) => {
@@ -282,8 +293,6 @@ export default class KeyboardShortcutEditor extends PureComponent<
                 return aDesc.localeCompare(bDesc);
             });
         });
-
-        log.debug(`Actions by category:`, byCategory);
 
         return byCategory;
     };
@@ -397,6 +406,10 @@ export default class KeyboardShortcutEditor extends PureComponent<
                                                                                 t.keyboardShortcuts
                                                                                     .edit
                                                                             }
+                                                                            aria-label={
+                                                                                t.keyboardShortcuts
+                                                                                    .edit
+                                                                            }
                                                                         >
                                                                             <MdEdit
                                                                                 className={`h-4 w-4`}
@@ -411,6 +424,10 @@ export default class KeyboardShortcutEditor extends PureComponent<
                                                                                 )
                                                                             }
                                                                             title={
+                                                                                t.keyboardShortcuts
+                                                                                    .reset
+                                                                            }
+                                                                            aria-label={
                                                                                 t.keyboardShortcuts
                                                                                     .reset
                                                                             }
@@ -429,6 +446,10 @@ export default class KeyboardShortcutEditor extends PureComponent<
                                                                                 )
                                                                             }
                                                                             title={
+                                                                                t.keyboardShortcuts
+                                                                                    .delete
+                                                                            }
+                                                                            aria-label={
                                                                                 t.keyboardShortcuts
                                                                                     .delete
                                                                             }
@@ -480,11 +501,8 @@ export default class KeyboardShortcutEditor extends PureComponent<
                             </DialogDescription>
                         </DialogHeader>
                         <div className={`space-y-4`}>
-                            <div
-                                className={`border-input flex min-h-10 w-full cursor-text items-center gap-2 rounded-md border bg-transparent px-3 py-2`}
-                                onClick={(e) =>
-                                    (e.target as HTMLElement).querySelector(`input`)?.focus()
-                                }
+                            <label
+                                className={`border-input focus-within:border-ring focus-within:ring-ring flex min-h-10 w-full cursor-text items-center gap-2 rounded-md border bg-transparent px-3 py-2 focus-within:ring-2`}
                             >
                                 {this.state.recordedKey ? (
                                     <KeyComboDisplay
@@ -504,11 +522,15 @@ export default class KeyboardShortcutEditor extends PureComponent<
                                     onKeyDown={this.handleKeyDown}
                                     onKeyUp={this.handleKeyUp}
                                     autoFocus
-                                    aria-label={`hotkey-input`}
+                                    aria-label={
+                                        t.keyboardShortcuts?.hotkeyDialog?.recordingFieldAriaLabel
+                                    }
                                 />
-                            </div>
+                            </label>
                             {this.state.error && (
-                                <p className={`text-destructive text-sm`}>{this.state.error}</p>
+                                <p role={`alert`} className={`text-destructive text-sm`}>
+                                    {this.state.error}
+                                </p>
                             )}
                             <div className={`flex justify-end gap-2`}>
                                 <Button variant={`outline`} onClick={this.handleCancelEdit}>

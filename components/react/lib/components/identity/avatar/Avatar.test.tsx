@@ -42,4 +42,15 @@ describe(`Avatar`, () => {
         const wrapper = container.firstChild as HTMLElement;
         expect(wrapper.style.marginLeft).toBe(`12px`);
     });
+
+    it(`uses a semantic border (border-2 border-border) instead of a currentColor outline`, () => {
+        // Avatar must use the border-2 width utility so border-border / hover:border-foreground
+        // tokens actually render a visible border, rather than the dead outline-2 that
+        // compiled to currentColor (finding i=117).
+        const { container } = render(<Avatar displayName={`Test`} />);
+        const wrapper = container.firstChild as HTMLElement;
+        expect(wrapper.className).toMatch(/\bborder-2\b/);
+        expect(wrapper.className).toMatch(/\bborder-border\b/);
+        expect(wrapper.className).not.toMatch(/\boutline-2\b/);
+    });
 });

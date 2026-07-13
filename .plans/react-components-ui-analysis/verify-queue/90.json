@@ -1,0 +1,12 @@
+{
+ "title": "AudioPlayer media listeners are attached mount-only; a runtime `variant` change remounts the <audio> element and permanently detaches all status updates",
+ "file": "lib/components/files/audioPlayer/AudioPlayer.tsx:295",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "The single events effect binds 11 listeners to `audioRef.current` and ends with `}, []);` (lines 218-295). The shared `audio` element is embedded at different child indexes in each variant branch: minimal/bar place it as the 5th child of the root div (lines 704, 845) while card places it as the 3rd (line 800). Switching e.g. `variant=\"bar\"` → `variant=\"card\"` (a natural responsive pattern) makes React reconcile by index, unmount the old <audio> and mount a new one — playback resets AND every listener stays bound to the dead node. audioRef points at the new element, so buttons still issue commands via refs, but `status` never updates again: time frozen, play/pause icon stuck, buffering/error never shown.",
+ "recommendation": "Attach/detach listeners in a callback ref (attach on node!==null, detach on null), or extract the listener wiring into an effect keyed on the element identity (store the element in state via callback ref and depend on it). At minimum re-run the effect on `variant`. Add a test that rerenders with a different variant and asserts timeupdate still drives the timestamp.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 90
+}

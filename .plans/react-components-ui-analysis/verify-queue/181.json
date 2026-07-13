@@ -1,0 +1,12 @@
+{
+ "title": "ButtonSelect docs teach Unicode box-drawing glyphs as icons (▦ ≣ ▤) in live examples and snippets",
+ "file": "src/examples/buttonSelect/Default.tsx:15",
+ "severity": "major",
+ "category": "RULES",
+ "evidence": "`options={[ { id: \\`grid\\`, icon: \\`▦\\`, label: \\`Grid\\` }, { id: \\`list\\`, icon: \\`≣\\`, label: \\`List\\` }, { id: \\`table\\`, icon: \\`▤\\`, label: \\`Table\\` } ]}` — repeated in Disabled.tsx:16-18, DisabledOption.tsx:15-17 and in the ButtonSelectDocPage.tsx snippet strings (lines 45-65). These render live on the docs site AND are the canonical copy-paste source for 7 consumer apps, directly propagating the rule-5 violation (ASCII/Unicode symbols as icons forbidden; lucide-react only). ButtonSelect's `icon` prop is `ReactNode` (ButtonSelect.tsx:7), so lucide icons are fully supported.",
+ "recommendation": "Swap the glyphs for lucide-react icons (LayoutGrid, List, Table) in all three example files and both doc-page snippet strings, keeping the .md/DocPage snippets in sync per the docs contract.",
+ "source": "rules-grep",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 181
+}

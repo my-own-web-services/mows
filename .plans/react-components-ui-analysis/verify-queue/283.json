@@ -1,0 +1,12 @@
+{
+ "title": "Hardcoded English UI strings: row-handler names and column-picker header bypass the translation system",
+ "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:227",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "OptionPicker gets `header={`Columns`}` (Column.tsx:227) — user-visible popover heading, hardcoded English. Handler display names `name = `Columns`` (Column.tsx:51) and `name = `Grid`` (Grid.tsx:30) surface as ButtonSelect option labels in the list header (ResourceList.tsx:927-933). The select-all checkbox's only label is the untranslated consumer prop selectAllTitle with no fallback (Column.tsx:139), and Grid's column-count Slider (Grid.tsx:72) has no label at all. Rule 4 requires every user-facing string in both en-US and de files; the existing t.resourceList group only has reload/crossListDoesNotAcceptDrops.",
+ "recommendation": "Add resourceList.columnsHeader, resourceList.columnLayoutName, resourceList.gridLayoutName, resourceList.selectAll, resourceList.gridColumnCount keys to lib/lib/languages.ts + both locales; row handlers can read them via resourceList.context or accept a t-backed label.",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 283
+}

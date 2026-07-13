@@ -85,11 +85,11 @@ describe(`ExpandableSection`, () => {
         expect(screen.getByText(`body`)).toBeInTheDocument();
     });
 
-    it(`disclosure button advertises the right aria-label per state`, async () => {
+    it(`keeps the visible header in the accessible name and appends the state label as sr-only text`, async () => {
         const user = userEvent.setup();
         render(
             <ExpandableSection
-                header={`H`}
+                header={`Weather 16°C`}
                 testId={`s`}
                 expandLabel={`Show`}
                 collapseLabel={`Hide`}
@@ -98,9 +98,16 @@ describe(`ExpandableSection`, () => {
             </ExpandableSection>
         );
         const trigger = screen.getByTestId(`s-trigger`);
-        expect(trigger).toHaveAttribute(`aria-label`, `Show`);
+        // aria-label must NOT be used — it would REPLACE the header content
+        // in the accessible name (WCAG 2.5.3 Label in Name).
+        expect(trigger).not.toHaveAttribute(`aria-label`);
+        // Collapsed: header text + the expand label are both in the name.
+        expect(trigger).toHaveAccessibleName(/Weather 16°C/);
+        expect(trigger).toHaveAccessibleName(/Show/);
         await user.click(trigger);
-        expect(trigger).toHaveAttribute(`aria-label`, `Hide`);
+        // Expanded: header still present, label swaps to the collapse label.
+        expect(trigger).toHaveAccessibleName(/Weather 16°C/);
+        expect(trigger).toHaveAccessibleName(/Hide/);
     });
 
     it(`disabled sections do not expand on click and have no chevron`, async () => {
@@ -125,7 +132,7 @@ describe(`ExpandableSection`, () => {
         expect(screen.queryByText(`body`)).toBeNull();
     });
 
-    it(`disabled sections have no aria-label so screen readers don't promise a disclosure`, () => {
+    it(`disabled sections append no supplementary label so screen readers don't promise a disclosure`, () => {
         render(
             <ExpandableSection
                 header={`H`}
@@ -136,7 +143,10 @@ describe(`ExpandableSection`, () => {
                 <p>body</p>
             </ExpandableSection>
         );
-        expect(screen.getByTestId(`s-trigger`)).not.toHaveAttribute(`aria-label`);
+        const trigger = screen.getByTestId(`s-trigger`);
+        expect(trigger).not.toHaveAttribute(`aria-label`);
+        // The expand label must not leak into the disabled trigger's name.
+        expect(trigger).not.toHaveAccessibleName(/Show/);
     });
 
     it(`renders a custom chevron when provided`, () => {

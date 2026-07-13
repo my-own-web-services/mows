@@ -2,7 +2,7 @@ import { Loader2 } from "lucide-react";
 import { type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { formatTimestamp } from "./keyboard";
-import { DEFAULT_STRINGS, type ThumbnailFrame, type VideoViewerStrings } from "./types";
+import { type ThumbnailFrame } from "./types";
 
 // Tile dimensions for the rendered preview. Pinned to a 16:9 box so very
 // wide sprite tiles don't blow out the bar; the inner thumbnail is letter-
@@ -29,8 +29,6 @@ export interface SeekPreviewProps {
     /** Total width of the slider track (CSS px). Used to clamp the preview
      * so it never sits off-screen on either edge. */
     readonly trackWidth: number;
-    /** Translated strings (aria labels). Falls back to English defaults. */
-    readonly strings?: Partial<VideoViewerStrings>;
     readonly className?: string;
 }
 
@@ -72,10 +70,8 @@ export const SeekPreview = ({
     chapterTitle = null,
     trackX,
     trackWidth,
-    strings,
     className
 }: SeekPreviewProps) => {
-    const t = { ...DEFAULT_STRINGS, ...strings };
     // Clamp the centred preview so it doesn't poke past either edge of the
     // slider — keeps the cursor and the preview vertically aligned without
     // letting the tile float into the page chrome on the left/right ends.
@@ -90,10 +86,13 @@ export const SeekPreview = ({
     const showTile = hasThumbnails || thumbnail !== null;
     return (
         <div
-            role={`tooltip`}
-            aria-label={`${t.seekTo} ${formatTimestamp(time)}`}
+            // Purely visual seek preview. The seek Slider itself announces the
+            // target time to assistive tech via `aria-valuetext`, so this tile
+            // stays out of the accessibility tree rather than carrying a
+            // `role="tooltip"` that nothing references.
+            aria-hidden
             className={cn(
-                `pointer-events-none absolute -top-2 z-10 flex -translate-x-1/2 -translate-y-full flex-col items-center gap-1`,
+                `SeekPreview pointer-events-none absolute -top-2 z-10 flex -translate-x-1/2 -translate-y-full flex-col items-center gap-1`,
                 className
             )}
             style={{ left: `${centerX}px` }}

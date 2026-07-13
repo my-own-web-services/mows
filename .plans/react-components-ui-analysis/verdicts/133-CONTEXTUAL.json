@@ -1,0 +1,7 @@
+{
+    "i": 133,
+    "lens": "CONTEXTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Empirically confirmed via a temporary vitest run: with focus on a day button, Enter and Space never fire onSelect; Enter on the next-month button never fires onMonthChange; fireEvent.click alone fires nothing (no click handler attached). calendar.tsx:398 strips onClick and line 439 rewires it to onPointerDown only; CalendarNavButton (450-462), the caption year button (281-292) and all year-picker buttons (314, 332, 347, 374) do the same. rdp v10's keydown handler (dist/esm/DayPicker.js:174-198) only maps Arrow/Page/Home/End — selection depends on the native click→onClick path (DayPicker.js:325), now severed. The pointerdown workaround comment shows the keyboard breakage is unintended, not a documented tradeoff. DateTimePicker's typed input is a partial fallback, but Calendar is a public export (lib/main.ts:492) and the open calendar itself is keyboard-inoperable everywhere — WCAG 2.1.1 failure on a primary flow."
+}

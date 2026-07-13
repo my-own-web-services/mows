@@ -6,6 +6,7 @@ import {
     type SettingsStorageAdapter,
     emptySettingsBlob
 } from "./SettingsManager";
+import { log } from "../logging";
 
 const inMemoryStorage = (): SettingsStorageAdapter & { dump: () => Map<string, string> } => {
     const data = new Map<string, string>();
@@ -31,6 +32,30 @@ describe(`SettingsManager`, () => {
     it(`starts from an empty blob when nothing is stored`, () => {
         const manager = new SettingsManager({ storagePrefix: `mows`, storage });
         expect(manager.getBlob()).toEqual(emptySettingsBlob());
+    });
+
+    it(`logs an error for an empty storagePrefix (colliding keys)`, () => {
+        const errorSpy = vi.spyOn(log, `error`).mockImplementation(() => {});
+        new SettingsManager({ storagePrefix: ``, storage });
+        expect(errorSpy).toHaveBeenCalled();
+        expect(errorSpy.mock.calls.some((c) => String(c[0]).includes(`storagePrefix`))).toBe(
+            true
+        );
+        errorSpy.mockRestore();
+    });
+
+    it(`logs an error for a storagePrefix with disallowed characters`, () => {
+        const errorSpy = vi.spyOn(log, `error`).mockImplementation(() => {});
+        new SettingsManager({ storagePrefix: `bad prefix!`, storage });
+        expect(errorSpy).toHaveBeenCalled();
+        errorSpy.mockRestore();
+    });
+
+    it(`accepts a valid storagePrefix without logging an error`, () => {
+        const errorSpy = vi.spyOn(log, `error`).mockImplementation(() => {});
+        new SettingsManager({ storagePrefix: `mows-app_1`, storage });
+        expect(errorSpy).not.toHaveBeenCalled();
+        errorSpy.mockRestore();
     });
 
     it(`persists core writes to the unified key`, () => {
@@ -92,6 +117,7 @@ describe(`SettingsManager`, () => {
         manager.replaceBlob({
             _v: SETTINGS_BLOB_VERSION,
             core: { theme: `light` },
+            device: {},
             app: {}
         });
         // replaceBlob calls notifyAll which fires every listener once,
@@ -167,13 +193,15 @@ describe(`SettingsManager`, () => {
 
     it(`coreSlotAdapter mirrors get/set on a typed core key`, () => {
         const manager = new SettingsManager({ storagePrefix: `mows`, storage });
-        const slot = manager.coreSlotAdapter(`hotkeyConfig`);
+        // `codeEditor` is a real `core` key (Record<string, unknown>); the
+        // round-trip is what this test exercises, not the specific slot.
+        const slot = manager.coreSlotAdapter(`codeEditor`);
         expect(slot.get()).toBeUndefined();
         slot.set({ "core.openSettings": { keyCombinations: [`mod+,`] } });
         expect(slot.get()).toEqual({
             "core.openSettings": { keyCombinations: [`mod+,`] }
         });
-        expect(manager.getCore(`hotkeyConfig`)).toEqual({
+        expect(manager.getCore(`codeEditor`)).toEqual({
             "core.openSettings": { keyCombinations: [`mod+,`] }
         });
     });

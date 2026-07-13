@@ -1,0 +1,16 @@
+{
+ "title": "ResourceList selection checkbox: non-interactive <div onClick> wrapper that mutates the React synthetic event (e.ctrlKey = true)",
+ "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:478",
+ "severity": "major",
+ "category": "RULES",
+ "evidence": "Lines 478-490: `<div onClick={(e) => { e.ctrlKey = true; rowProps.data?.handlers.onItemClick?.(e as unknown as React.MouseEvent<HTMLDivElement, MouseEvent>, item, rowProps.index); }} className={\\`flex h-full w-8 cursor-pointer ...\\`}><Checkbox checked={isSelected}></Checkbox></div>`. Three problems: (1) the interactive surface is a bare div (rule 1); (2) the wrapped Radix `<Checkbox>` has `checked` but no `onCheckedChange` and no accessible label, so it presents as a checkbox to AT but toggling it directly does nothing; (3) assigning `e.ctrlKey = true` mutates a read-only-by-contract synthetic-event field and smuggles 'toggle' semantics through a fake modifier key, hidden behind an `as unknown as` double-cast.",
+ "recommendation": "Give the Checkbox an `onCheckedChange` that calls a dedicated toggle-selection handler (add one to the handlers API instead of faking ctrlKey) plus an aria-label from translations; make the 32px hit area a `<label>` for the checkbox rather than a div onClick.",
+ "source": "rules-grep",
+ "mergedSources": [
+  "deep:resourceList",
+  "rules-grep"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 178
+}

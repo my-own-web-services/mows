@@ -204,6 +204,9 @@ export const SkeletonDocPage = () => {
                 </ExpandableCode>
             </DocSection>
 
+            {/* RTL prose-only (contract-blessed skip): skeletons are purely
+                visual placeholder rectangles with no directional content, so a
+                dir="rtl" ExampleCard would render identically to the LTR one. */}
             <DocSection
                 id={ANCHOR.rtl}
                 title={doc.rtl.title}

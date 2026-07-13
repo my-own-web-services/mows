@@ -1,0 +1,16 @@
+{
+ "title": "Dead duplicate Timeline component left behind after taxonomy move — stale pre-fix copy with its own live test suite",
+ "file": "lib/components/dateTime/timeline/Timeline.tsx:1",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "Both `lib/components/dateTime/timeline/Timeline.tsx` and `lib/components/input/timeline/Timeline.tsx` exist and are committed (commit c4c81557 'WIP — Timeline taxonomy move'). main.ts:134 exports only `./components/input/timeline/Timeline`; grep finds zero imports of the dateTime copy. `diff` shows the dateTime copy is the OLDER version — it lacks the `dir={\\`ltr\\`}` RTL correctness fix and the edge-anchored tick-label logic (`EDGE_THRESHOLD`) that input/timeline has. Its co-located Timeline.test.tsx still runs in every `pnpm test`, locking in the superseded behaviour and inviting future edits to the wrong file.",
+ "recommendation": "Delete lib/components/dateTime/timeline/ (component + test) entirely; the exported input/timeline copy is the survivor. Verify with `pnpm test` and `pnpm build` afterwards.",
+ "source": "rules-grep",
+ "mergedSources": [
+  "api-consistency",
+  "rules-grep"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 180
+}

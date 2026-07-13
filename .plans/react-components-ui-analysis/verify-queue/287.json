@@ -1,0 +1,12 @@
+{
+ "title": "Every `messages` update remounts all visible rows (react-window children identity) — in-progress edits/popovers are destroyed and streaming rebuilds full row DOM per update",
+ "file": "lib/components/chat/Chat/Chat.tsx:374",
+ "severity": "critical",
+ "category": "REACT",
+ "evidence": "`renderRow` is passed as the VariableSizeList children (`{renderRow}`, Chat.tsx:493) and is a `useCallback` whose deps include `renderRows`, `messageById`, and `setMeasured` (Chat.tsx:431-452) — all of which get new identities on every `messages` prop change. react-window v1 (pinned 1.8.11) uses children as the element TYPE: `react.createElement(children, {...})` (node_modules/react-window/dist/index.cjs.js:492/1376). A new function identity is a new component type, so React unmounts and remounts every rendered row on each messages update. Consequences: (a) MessageRow local state (`isEditing`, `editValue`, `reactionPopoverOpen`, MessageRow.tsx:140-142) is wiped — a user typing an edit loses their draft the moment ANY message arrives, a reaction lands, or a read receipt updates; (b) during streaming (tail message body growing per token) the entire visible row DOM incl. <img>/<video> elements is torn down and rebuilt on every token, plus all ResizeObservers (MessageRow.tsx:150-161) disconnect/reattach.",
+ "recommendation": "Make the row renderer identity-stable: define a module-level `Row` component and pass per-render data via react-window's `itemData` prop (renderRows, users, strings, callbacks in one memoized object), or at minimum hoist `renderRow` out of the messages-dependent closure. Wrap MessageRow in `React.memo`. Add a regression test: open the edit textarea, rerender with an appended message, assert the textarea and its value survive.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "critical",
+ "i": 287
+}

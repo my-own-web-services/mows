@@ -1,0 +1,7 @@
+{
+    "i": 63,
+    "lens": "CONTEXTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified in current code: ConsoleManager.tsx:813-834 renders each tab as a div role=tab with onClick/onDoubleClick but no tabIndex and no onKeyDown; the tablist (line 1038-1043) has no key handler either. The Split/Kill buttons sit in a `hidden ... group-hover/console-row:flex group-focus-within/console-row:flex` container (line 911-912) — display:none children are unfocusable, so focus-within can never fire. No hotkey/ActionManager integration or prop-level API exists for switching tabs (only setActiveTab via mouse at lines 763/823), and ConsoleManager.md documents no keyboard design. Only 'new terminal' (real Button, line 987) is keyboard-reachable; switching, splitting, killing, renaming existing terminals are mouse-only. This directly violates the repo's own keyboard-navigability conventions, so the CONTEXTUAL lens confirms rather than neutralises it: primary flow unusable via keyboard = critical."
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Scattered hardcoded English aria-labels/titles across ConsoleManager, ButtonSelect, LocationPicker, Chat MessageRow and ui/ primitives",
+ "file": "lib/components/console/consoleManager/ConsoleManager.tsx:991",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "ConsoleManager.tsx:991 `aria-label={`New ${defaultType.label}`}` and :1005 `aria-label={`Open new console of a specific type`}` escape the existing `consoleManager` translation section. Also: ButtonSelect.tsx:46 `aria-label={`Button group`}`; LocationPicker.tsx:281 `aria-label={`Clear picked location`}`; chat/Chat/MessageRow.tsx:497 `aria-label={`More`}` (ChatStrings has no key for it); ui/sidebar.tsx:410 `title={`Drag to resize · double-click to reset`}`, :461/:464 `Toggle Sidebar`; ui/calendar.tsx:320/338/353-354 `Previous years`/`Next years`/`Close year picker`; ui/dialog.tsx:65 and ui/sheet.tsx:69 sr-only `Close`. All are announced to screen-reader users in English regardless of locale (rule 4).",
+ "recommendation": "Route library-component labels through BaseTranslation sections; for ui/ primitives add optional label props with translated defaults injected by the wrapping components, or a small `ui` translation section.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 167
+}

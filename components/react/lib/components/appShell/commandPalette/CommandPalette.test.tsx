@@ -129,4 +129,48 @@ describe(`CommandPalette`, () => {
         await user.click(screen.getByText(`greet`));
         expect(exec).toHaveBeenCalled();
     });
+
+    it(`registers its action handler exactly once even after multiple re-renders`, () => {
+        // componentDidUpdate must NOT call registerActionHandler — doing so
+        // spams log.warn("Action handler already registered") on every
+        // MowsContext change while the palette is virtually always closed.
+        const ctx = buildContext([]);
+        const registerSpy = vi.spyOn(ctx.actionManager, `registerActionHandler`);
+        const { rerender } = render(
+            <MowsContext.Provider value={ctx}>
+                <CommandPalette />
+            </MowsContext.Provider>
+        );
+        rerender(
+            <MowsContext.Provider value={ctx}>
+                <CommandPalette className={`extra`} />
+            </MowsContext.Provider>
+        );
+        rerender(
+            <MowsContext.Provider value={ctx}>
+                <CommandPalette open={true} onOpenChange={() => undefined} />
+            </MowsContext.Provider>
+        );
+        expect(registerSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it(`skips catalog computation while closed — no action items rendered during context changes`, () => {
+        // When the palette is closed, render must bail out before calling
+        // getCommandsByCategory() so that MowsContext re-renders (theme,
+        // language, etc.) don't pay the full iteration + sort cost.
+        const ctx = buildContext([{ id: `expensiveAction` }]);
+        const { rerender } = render(
+            <MowsContext.Provider value={ctx}>
+                <CommandPalette open={false} onOpenChange={() => undefined} />
+            </MowsContext.Provider>
+        );
+        // Re-render as if a context value changed while still closed.
+        rerender(
+            <MowsContext.Provider value={{ ...ctx }}>
+                <CommandPalette open={false} onOpenChange={() => undefined} />
+            </MowsContext.Provider>
+        );
+        // No action labels should ever appear while closed.
+        expect(screen.queryByText(`expensiveAction`)).not.toBeInTheDocument();
+    });
 });

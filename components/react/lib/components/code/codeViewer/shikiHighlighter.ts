@@ -154,6 +154,12 @@ export const getShikiHighlighter = (): Promise<HighlighterGeneric<string, string
         langs: Object.values(LANG_LOADERS) as never[],
         engine: createJavaScriptRegexEngine()
     }) as Promise<HighlighterGeneric<string, string>>;
+    // Reset on failure so a transient network/CSP error (e.g. oniguruma
+    // WASM blocked) doesn't permanently poison every subsequent CodeViewer
+    // mount for the rest of the session. The next call will retry.
+    highlighterPromise.catch(() => {
+        highlighterPromise = null;
+    });
     return highlighterPromise;
 };
 

@@ -1,0 +1,17 @@
+{
+ "title": "ErrorBoundary default fallback and toast are hardcoded English, bypassing the Translation system",
+ "file": "lib/components/utils/errorBoundary/ErrorBoundary.tsx:65",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "`sonnerToast.error(error.message || `Something went wrong`);` (line 65), `<p ...>Something went wrong</p>` (line 90) and `<Button ...>Try again</Button>` (line 97). The class never reads MowsContext, so German-language apps show English error UI. Rule 4 requires every user-facing string (including toasts) to go through lib/lib/languages.ts with keys in both en-US and de.",
+ "recommendation": "Set `static contextType = MowsContext` and read `this.context?.t.errorBoundary.*` with the current strings as no-provider fallbacks; add the keys to both language files. The error message itself (`error.message`) can stay verbatim.",
+ "source": "a11y:shell-nav-misc",
+ "mergedSources": [
+  "a11y:shell-nav-misc",
+  "i18n",
+  "visual:shell-nav-misc"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 106
+}

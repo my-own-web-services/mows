@@ -1,0 +1,12 @@
+{
+ "title": "LoggingConfig duplicates global mutable Logger statics into component state and persists via raw localStorage, bypassing SettingsManager",
+ "file": "lib/components/settings/loggingConfig/LoggingConfig.tsx:47",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "Handlers mutate module-global singletons directly and mirror them into state: `Logger.fileFilter[newFilePattern] = newFileLevel; Logger.saveConfig(); this.setState({ fileFilters: { ...Logger.fileFilter }, ... })` (line 47) and `delete Logger.fileFilter[filePattern]` (line 56); state is seeded once in the constructor from `Logger.defaultLevel`/`Logger.fileFilter` (lines 30-32) with no subscription — two instances, or any `Logger.loadConfig()` elsewhere, silently desync. Persistence goes through `Logger.saveConfig()` → `localStorage.setItem(MOWS_LOG_LEVEL_LOCAL_STORAGE_KEY, ...)` (lib/lib/logging.ts:41) under the fixed, unprefixed key `mows_log_level` (lib/lib/constants.ts:1) — outside the SettingsManager unified blob, so logging config is absent from the JSON settings export/import, gets no cross-tab sync, and is shared between all MOWS apps on the same origin despite the `storagePrefix` namespacing contract.",
+ "recommendation": "Route logging config through SettingsManager (a core slot in the unified blob) and read it via useSyncExternalStore/subscribe instead of constructor-copied Logger statics; make Logger consume the slot rather than owning its own localStorage key.",
+ "source": "react:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 54
+}

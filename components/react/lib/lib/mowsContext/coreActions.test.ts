@@ -50,7 +50,7 @@ const buildFakeProvider = (
             auth: undefined,
             themes
         },
-        state: { currentTheme: themes[0]!, currentTranslation: enUsDefault },
+        state: { currentTheme: themes[0]!, currentTranslation: enUsDefault as Translation },
         changeActiveModal: () => undefined,
         actionManager,
         setTheme: setThemeSpy
@@ -304,7 +304,7 @@ describe(`built-in action tooltips are localised (A11Y-3)`, () => {
         );
         // Swapping the active translation must change the surfaced string —
         // proving it is read live from the bundle, not hardcoded English.
-        provider.state.currentTranslation = deDefault;
+        provider.state.currentTranslation = deDefault as Translation;
         expect(undo.getState().disabledReasonText).toBe(deDefault.actionTooltips.nothingToUndo);
         expect(undo.getState().disabledReasonText).toBe(`Nichts zum Rückgängigmachen`);
     });
@@ -329,7 +329,7 @@ describe(`built-in action tooltips are localised (A11Y-3)`, () => {
         );
 
         // German bundle drives the string when active.
-        provider.state.currentTranslation = deDefault;
+        provider.state.currentTranslation = deDefault as Translation;
         expect(logout.getState().disabledReasonText).toBe(`Nicht angemeldet`);
     });
 });

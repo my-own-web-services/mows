@@ -321,13 +321,13 @@ const buildBehaviourEntries = (
         statement: statements.legendEmptyPayload,
         testFile: TEST_FILE,
         testName: `renders nothing when payload is empty`,
-        testLine: 176
+        testLine: 177
     },
     {
         statement: statements.legendRendersRows,
         testFile: TEST_FILE,
         testName: `renders one row per payload entry with the configured label`,
-        testLine: 188
+        testLine: 189
     }
 ];
 

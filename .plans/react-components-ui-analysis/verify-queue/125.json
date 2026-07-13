@@ -1,0 +1,12 @@
+{
+ "title": "MonacoColorizer memoizes setTheme per id forever — switching code theme back leaves snippets rendered in the wrong theme's colors",
+ "file": "lib/components/code/codeSnippet/MonacoColorizer.tsx:41",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "`const activatedThemes = new Set<string>(); const ensureThemeStyles = (themeId) => { if (activatedThemes.has(themeId)) return; monaco.editor.setTheme(themeId); ... }`. `monaco.editor.setTheme` swaps the single global `.mtkN` CSS rule set, so only one theme's colors are active at a time. Switching the code theme A→B→A (via CodeThemePicker in PrimaryMenu) calls setTheme(A), setTheme(B), then nothing — A is already in the Set — so on any page containing only `<CodeSnippet>`s (doc prose pages, no live Monaco editor to re-assert its `theme` prop) all colorized HTML (including cache hits keyed on themeId A) keeps rendering with theme B's colors until reload.",
+ "recommendation": "Replace the Set with a `let lastSetThemeId: string | null` and call `monaco.editor.setTheme(themeId)` whenever it differs; the colorize effect already re-runs on themeId change, so this makes re-activation cheap and correct.",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 125
+}

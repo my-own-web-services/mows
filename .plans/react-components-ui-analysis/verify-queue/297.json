@@ -1,0 +1,12 @@
+{
+ "title": "Count strings built by concatenation instead of interpolation — unlocalizable word order for the new-messages pill and read receipts",
+ "file": "lib/components/chat/Chat/Chat.tsx:526",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "Jump-to-latest pill: `pendingNewCount > 1 ? `${pendingNewCount} ${strings.newMessages}` : strings.newMessages` (Chat.tsx:526-528) renders \"3 New messages — jump to latest\" — the count position is fixed in code, unlike the existing `{count}` placeholder pattern used by `typingMany` (types.ts:233). Read receipts: `{readByLabel}: {message.readBy.length}` (MessageRow.tsx:648-650 and 719-722) hardcodes the `label: N` shape.",
+ "recommendation": "Use placeholder interpolation consistently: `newMessagesMany: \"{count} new messages — jump to latest\"` and `readByLabel: \"Read by {count}\"`, replaced at render like TypingIndicator does.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 297
+}

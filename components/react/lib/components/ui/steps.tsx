@@ -119,11 +119,21 @@ const Steps = React.forwardRef<HTMLOListElement, StepsProps>(
         ref
     ) => {
         const childArray = React.Children.toArray(children);
+        // Recreating this object every render would force every consumer of
+        // the context to re-render even when none of these values changed;
+        // memoize it so identity is stable across renders with equal props.
+        const contextValue = React.useMemo<StepsContextValue>(
+            () => ({ orientation, current, mode, endAlignment }),
+            [orientation, current, mode, endAlignment]
+        );
         return (
-            <StepsContext.Provider value={{ orientation, current, mode, endAlignment }}>
+            <StepsContext.Provider value={contextValue}>
                 <ol
                     ref={ref}
-                    aria-orientation={orientation}
+                    // `aria-orientation` is NOT a valid attribute for the
+                    // implicit `list` role (axe flags it via
+                    // `aria-allowed-attr`), so orientation is exposed purely
+                    // as a `data-orientation` styling hook — never as ARIA.
                     data-orientation={orientation}
                     className={cn(
                         `flex w-full`,
@@ -134,6 +144,32 @@ const Steps = React.forwardRef<HTMLOListElement, StepsProps>(
                 >
                     {childArray.map((child, index) => {
                         if (!React.isValidElement<StepProps>(child)) return child;
+                        // Index/first/last injection only reaches a *direct*
+                        // <Step> child. A <Step> nested inside a wrapper
+                        // component would receive these props on the wrapper
+                        // and silently fall back to index 0 (wrong number,
+                        // connectors on both ends). Warn in development so the
+                        // direct-children contract fails loudly, not silently.
+                        if (child.type !== Step) {
+                            if (process.env.NODE_ENV !== `production`) {
+                                const childType = child.type as {
+                                    displayName?: string;
+                                    name?: string;
+                                };
+                                const childName =
+                                    typeof child.type === `string`
+                                        ? child.type
+                                        : (childType.displayName ??
+                                          childType.name ??
+                                          `component`);
+                                console.warn(
+                                    `<Steps> only supports direct <Step> children; ` +
+                                        `received <${childName}>. Wrapped steps are ` +
+                                        `misnumbered — render <Step> as a direct child.`
+                                );
+                            }
+                            return child;
+                        }
                         return React.cloneElement(child, {
                             index,
                             isFirst: index === 0,
@@ -164,6 +200,12 @@ interface StepProps extends Omit<React.HTMLAttributes<HTMLLIElement>, `title`> {
      * (typically the one matching `current`).
      */
     loading?: boolean | number;
+    /**
+     * Accessible name announced for the loading indicator's
+     * `role="progressbar"` (e.g. a translated "Loading"). Screen readers
+     * append the percentage for determinate rings. Defaults to `"Loading"`.
+     */
+    loadingLabel?: string;
     /** Injected by <Steps>; do not set manually. */
     index?: number;
     /** Injected by <Steps>; do not set manually. */
@@ -191,12 +233,13 @@ const LoadingRing: React.FC<LoadingRingProps> = ({ progress }) => {
         : RING_CIRCUMFERENCE * 0.7;
     return (
         <svg
+            // Pure decoration: the accessible progressbar semantics live on
+            // the visible wrapper span (see `indicator`), NOT on this
+            // `aria-hidden` SVG — an aria-hidden element and its role are
+            // stripped from the accessibility tree, so a `role="progressbar"`
+            // here would never be announced.
             aria-hidden
             data-loading={isDeterminate ? `determinate` : `indeterminate`}
-            role={isDeterminate ? `progressbar` : undefined}
-            aria-valuenow={isDeterminate ? Math.round(value) : undefined}
-            aria-valuemin={isDeterminate ? 0 : undefined}
-            aria-valuemax={isDeterminate ? 100 : undefined}
             viewBox={`0 0 ${RING_VIEWBOX} ${RING_VIEWBOX}`}
             className={cn(
                 `pointer-events-none absolute -inset-1 h-9 w-9 text-primary`,
@@ -253,6 +296,7 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
             description,
             status,
             loading = false,
+            loadingLabel = `Loading`,
             index = 0,
             isFirst = false,
             isLast = false,
@@ -278,6 +322,14 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
         const isLoading = loading !== false;
         const loadingProgress =
             typeof loading === `number` ? clampProgress(loading) : null;
+        // A step with an `onClick` is a real control (the documented
+        // `selection`-mode pattern). Render its content inside a native
+        // `<button>` so it is keyboard-operable (Enter / Space), focusable, and
+        // shows a focus-visible ring — instead of a mouse-only, unfocusable
+        // `<li onClick>`. The click bubbles from the button to the `<li>` where
+        // the caller's `onClick` still lives, so no handler wiring changes.
+        const interactive = props.onClick != null;
+        const interactiveClasses = `cursor-pointer rounded-md bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`;
 
         const indicatorCircle = (
             <span
@@ -309,6 +361,16 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
                 data-loading={
                     loadingProgress !== null ? `determinate` : `indeterminate`
                 }
+                // Progressbar semantics live on this *visible* wrapper (not
+                // the aria-hidden ring) so screen readers announce that the
+                // step is in flight — and, for determinate rings, how far.
+                role={`progressbar`}
+                aria-label={loadingLabel}
+                aria-valuenow={
+                    loadingProgress !== null ? Math.round(loadingProgress) : undefined
+                }
+                aria-valuemin={loadingProgress !== null ? 0 : undefined}
+                aria-valuemax={loadingProgress !== null ? 100 : undefined}
                 className={`relative flex shrink-0 items-center justify-center`}
             >
                 {indicatorCircle}
@@ -322,7 +384,10 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
             <span
                 data-status={resolvedStatus}
                 className={cn(
-                    `text-sm font-medium`,
+                    // `break-words` + `min-w-0` (on the flex ancestors) keeps a
+                    // long unbreakable title from inflating its flex column and
+                    // wrecking the evenly-spaced indicator layout / row width.
+                    `text-sm font-medium break-words`,
                     resolvedStatus === `upcoming`
                         ? `text-muted-foreground`
                         : `text-foreground`
@@ -333,7 +398,9 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
         );
 
         const descriptionNode = description ? (
-            <span className={`text-xs text-muted-foreground`}>{description}</span>
+            <span className={`text-xs text-muted-foreground break-words`}>
+                {description}
+            </span>
         ) : null;
 
         if (isHorizontal) {
@@ -368,15 +435,8 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
                       ? `items-end text-right`
                       : `items-center text-center`
                 : `items-center text-center`;
-            return (
-                <li
-                    ref={ref}
-                    data-status={resolvedStatus}
-                    data-end-alignment={endAlignment}
-                    aria-current={resolvedStatus === `current` ? `step` : undefined}
-                    className={cn(`flex flex-col`, flexWeight, className)}
-                    {...props}
-                >
+            const horizontalContent = (
+                <>
                     <div className={cn(`flex w-full items-center`, indicatorJustify)}>
                         {!isFirst ? (
                             <span
@@ -408,22 +468,37 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
                             <span aria-hidden className={`ml-2 h-px flex-1`} />
                         ) : null}
                     </div>
-                    <div className={cn(`mt-2 flex flex-col`, labelAlign)}>
+                    <div className={cn(`mt-2 flex min-w-0 flex-col`, labelAlign)}>
                         {titleNode}
                         {descriptionNode}
                     </div>
+                </>
+            );
+            return (
+                <li
+                    ref={ref}
+                    data-status={resolvedStatus}
+                    data-end-alignment={endAlignment}
+                    aria-current={resolvedStatus === `current` ? `step` : undefined}
+                    className={cn(`flex min-w-0 flex-col`, flexWeight, className)}
+                    {...props}
+                >
+                    {interactive ? (
+                        <button
+                            type={`button`}
+                            className={cn(`flex w-full flex-col`, interactiveClasses)}
+                        >
+                            {horizontalContent}
+                        </button>
+                    ) : (
+                        horizontalContent
+                    )}
                 </li>
             );
         }
 
-        return (
-            <li
-                ref={ref}
-                data-status={resolvedStatus}
-                aria-current={resolvedStatus === `current` ? `step` : undefined}
-                className={cn(`flex gap-3`, className)}
-                {...props}
-            >
+        const verticalContent = (
+            <>
                 <div className={`flex flex-col items-center`}>
                     {indicator}
                     {!isLast && (
@@ -439,10 +514,30 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
                         />
                     )}
                 </div>
-                <div className={cn(`flex flex-col`, !isLast && `pb-4`)}>
+                <div className={cn(`flex min-w-0 flex-col`, !isLast && `pb-4`)}>
                     {titleNode}
                     {descriptionNode}
                 </div>
+            </>
+        );
+        return (
+            <li
+                ref={ref}
+                data-status={resolvedStatus}
+                aria-current={resolvedStatus === `current` ? `step` : undefined}
+                className={cn(`flex gap-3`, className)}
+                {...props}
+            >
+                {interactive ? (
+                    <button
+                        type={`button`}
+                        className={cn(`flex w-full gap-3`, interactiveClasses)}
+                    >
+                        {verticalContent}
+                    </button>
+                ) : (
+                    verticalContent
+                )}
             </li>
         );
     }

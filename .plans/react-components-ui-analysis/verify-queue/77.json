@@ -1,0 +1,16 @@
+{
+ "title": "AudioPlayer, Lyrics, LogView and FileIcon bypass the Translation system — English defaults ship to all locales",
+ "file": "lib/components/files/audioPlayer/types.ts:19",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "`DEFAULT_AUDIO_PLAYER_STRINGS = { play: `Play`, ... errorTitle: `Playback failed`, ... }` (types.ts:19-35) is merged in AudioPlayer.tsx:195-198 without ever reading MowsContext — there is no `audioPlayer` section in lib/lib/languages.ts (only `videoViewer` and `consoleManager` exist). Same pattern in Lyrics (DEFAULT_LYRICS_STRINGS, types.ts:46) and LogView (`placeholders?.search ?? `Filter…``, `Clear log`, `No log lines.` — LogView.tsx:100,108,124) and FileIcon's `alt={`${fileName} file icon`}` (FileIcon.tsx:53). The sibling VideoViewer does it correctly: `const t = { ...DEFAULT_STRINGS, ...(this.context?.t?.videoViewer ?? {}), ...strings }` (VideoViewer.tsx:732-733). Rule 4 requires keys in BOTH en-US and de files; German users of the 7 consumer apps see 'Playback failed', 'No log lines.', 'Filter…' unless every consumer hand-passes ~15 keys per component.",
+ "recommendation": "Add `audioPlayer`, `lyrics`, `logView`, `fileIcon` sections to languages.ts (en-US + de) and merge context translations under the props override, exactly like VideoViewer.tsx:732-736. Keep the `strings` prop as the final override.",
+ "source": "visual:files-chat-list-console",
+ "mergedSources": [
+  "a11y:files-chat-list-console",
+  "visual:files-chat-list-console"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 77
+}

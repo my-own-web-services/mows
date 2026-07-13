@@ -25,6 +25,7 @@ const ANCHOR = {
     composition: `composition`,
     examples: `examples`,
     default: `examples-default`,
+    imperative: `examples-imperative`,
     rtl: `rtl`,
     definedBehaviour: `defined-behaviour`,
     apiReference: `api-reference`
@@ -72,7 +73,10 @@ const buildIndexItems = (t: Strings): PageIndexItem[] => {
         {
             id: ANCHOR.examples,
             label: doc.examples.title,
-            children: [{ id: ANCHOR.default, label: doc.examples.default.title }]
+            children: [
+                { id: ANCHOR.default, label: doc.examples.default.title },
+                { id: ANCHOR.imperative, label: doc.examples.imperative.title }
+            ]
         },
         { id: ANCHOR.usage, label: doc.usage.title },
         { id: ANCHOR.composition, label: doc.composition.title },
@@ -87,11 +91,15 @@ const TEST_FILE = `lib/components/appShell/modalHandler/ModalHandler.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.invisibleWhenNoModal, testFile: TEST_FILE, testName: `renders nothing visible when no modal is active`, testLine: 51 },
-    { statement: statements.themeSelector, testFile: TEST_FILE, testName: `renders the theme-selector dialog when modal=themeSelector`, testLine: 60 },
-    { statement: statements.languageSelector, testFile: TEST_FILE, testName: `renders the language-selector dialog when modal=languageSelector`, testLine: 71 },
-    { statement: statements.keyboardShortcutEditor, testFile: TEST_FILE, testName: `renders the keyboard-shortcut editor when modal=keyboardShortcutEditor`, testLine: 81 },
-    { statement: statements.customModal, testFile: TEST_FILE, testName: `renders a custom modal via extraModals`, testLine: 91 }
+    { statement: statements.invisibleWhenNoModal, testFile: TEST_FILE, testName: `renders nothing visible when no modal is active`, testLine: 58 },
+    { statement: statements.themeSelector, testFile: TEST_FILE, testName: `renders the theme-selector dialog when modal=themeSelector`, testLine: 67 },
+    { statement: statements.languageSelector, testFile: TEST_FILE, testName: `renders the language-selector dialog when modal=languageSelector`, testLine: 78 },
+    { statement: statements.keyboardShortcutEditor, testFile: TEST_FILE, testName: `renders the keyboard-shortcut editor when modal=keyboardShortcutEditor`, testLine: 88 },
+    { statement: statements.customModal, testFile: TEST_FILE, testName: `renders a custom modal via extraModals`, testLine: 110 },
+    { statement: statements.imperativeConfirm, testFile: TEST_FILE, testName: `requestConfirm resolves true after clicking the confirm button`, testLine: 135 },
+    { statement: statements.imperativeAlert, testFile: TEST_FILE, testName: `requestAlert resolves after clicking dismiss`, testLine: 153 },
+    { statement: statements.imperativePrompt, testFile: TEST_FILE, testName: `requestPrompt resolves with the entered value`, testLine: 170 },
+    { statement: statements.imperativeQueue, testFile: TEST_FILE, testName: `queued imperative requests are shown one at a time`, testLine: 190 }
 ];
 
 export const ModalHandlerDocPage = () => {
@@ -138,6 +146,13 @@ export const ModalHandlerDocPage = () => {
                         description={doc.examples.default.description}
                     >
                         <ExampleCard example={modalHandlerExampleById(`default`)} hideHeader />
+                    </DocSubsection>
+                    <DocSubsection
+                        id={ANCHOR.imperative}
+                        title={doc.examples.imperative.title}
+                        description={doc.examples.imperative.description}
+                    >
+                        <ExampleCard example={modalHandlerExampleById(`imperative`)} hideHeader />
                     </DocSubsection>
                 </div>
             </DocSection>

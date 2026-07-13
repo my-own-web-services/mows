@@ -120,6 +120,12 @@ const PROPS: PropRow[] = [
         description: `Placeholder shown while the react-vnc chunk loads or while the connection comes up.`
     },
     {
+        name: `labels`,
+        type: `MachineMonitorLabels`,
+        default: `English defaults`,
+        description: `Accessible name for the screen region plus the connecting / connected / disconnected / security-failure status strings announced via a role="status" live region and shown in the on-canvas overlay.`
+    },
+    {
         name: `onConnect`,
         type: `() => void`,
         default: `—`,
@@ -203,31 +209,37 @@ const buildBehaviourEntries = (
         statement: statements.remountsOnUrl,
         testFile: TEST_FILE,
         testName: `remounts the inner VncScreen when the url prop changes`,
-        testLine: 45
+        testLine: 62
+    },
+    {
+        statement: statements.remountsOnWebsocket,
+        testFile: TEST_FILE,
+        testName: `remounts the inner VncScreen when the websocket instance is swapped`,
+        testLine: 88
     },
     {
         statement: statements.readOnlyForcesViewOnly,
         testFile: TEST_FILE,
         testName: `readOnly forces viewOnly + disables focusOnClick / dot cursor`,
-        testLine: 71
+        testLine: 120
     },
     {
         statement: statements.readOnlyPointerEventsNone,
         testFile: TEST_FILE,
         testName: `readOnly wraps the canvas in a pointer-events:none element`,
-        testLine: 80
+        testLine: 129
     },
     {
         statement: statements.noPointerEventsWithoutReadOnly,
         testFile: TEST_FILE,
         testName: `does not set pointer-events:none when readOnly is omitted`,
-        testLine: 99
+        testLine: 148
     },
     {
         statement: statements.preservesExplicitViewOnly,
         testFile: TEST_FILE,
         testName: `explicit viewOnly is preserved when readOnly is not set`,
-        testLine: 111
+        testLine: 160
     }
 ];
 
@@ -316,6 +328,10 @@ export const MachineMonitorDocPage = () => {
                 </ExpandableCode>
             </DocSection>
 
+            {/* RTL prose-only (contract-blessed skip): the panel renders a
+                remote framebuffer whose pixels are the server's responsibility;
+                the wrapper is direction-agnostic, so a dir="rtl" ExampleCard
+                would render identically to the LTR one. */}
             <DocSection
                 id={ANCHOR.rtl}
                 title={doc.rtl.title}

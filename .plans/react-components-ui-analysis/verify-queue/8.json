@@ -1,0 +1,16 @@
+{
+ "title": "Hardcoded English UI/aria strings across the input components — none route through the library Translation system (lib/lib/languages.ts)",
+ "file": "lib/components/input/locationPicker/LocationPicker.tsx:272",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "`lib/lib/languages.ts` has only a `map` section; Map.tsx consumes `this.context?.t.map` (Map.tsx:203) — the pattern exists but no input component uses it. Worst: LocationPicker hardcodes `Click the map to pick a location` (line 272) and `aria-label={\\`Clear picked location\\`}` (line 281) with NO override prop despite already importing MowsContext. StaggeredCheckboxes hardcodes `aria-label={isExpanded ? \\`Collapse\\` : \\`Expand\\`}` (line 315) and fallback `No matches` (line 389) with no override for the former. English-default override objects elsewhere: Timeline `DEFAULT_LABELS` (Timeline.tsx:51-60), ColorCurves `DEFAULT_COLOR_CURVES_STRINGS` (ColorCurves.tsx:41-51), InlineEdit `editAriaLabel = \\`Edit\\`` etc. (InlineEdit.tsx:75-77), SearchInput `clearAriaLabel = \\`Clear search\\`` (SearchInput.tsx:40), CopyValueButton `Copied`/`Copied!` (CopyValueButton.tsx:42,75), ButtonSelect `aria-label={\\`Button group\\`}` (ButtonSelect.tsx:46), OptionPicker default trigger `Options` (OptionPicker.tsx:57). German users of the 7 consumer apps get English screen-reader output unless every consumer remembers to override. Rule 4.",
+ "recommendation": "Add per-component sections to lib/lib/languages.ts (en-US + de) and read them via MowsContext with the existing `?? baseEnglishTranslation` fallback, keeping the props as overrides — exactly the Map.tsx pattern. LocationPicker and StaggeredCheckboxes must gain the strings first since they currently cannot be translated at all.",
+ "source": "a11y:input",
+ "mergedSources": [
+  "a11y:input",
+  "visual:input"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 8
+}

@@ -12,10 +12,14 @@ import {
     type PointerEvent as ReactPointerEvent
 } from "react";
 
+import { ChevronDown, ChevronUp } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 import {
+    addDays,
     byStartThenLength,
     dayKey,
     eventOnDay,
@@ -30,9 +34,16 @@ import { layoutDayEvents, offsetToMinutes } from "./eventLayout";
 import type { SchedulerStrings } from "./strings";
 import type { MoveChange, ScheduleItem, SchedulerView, SlotInfo, WeekStart } from "./types";
 
-/** Minutes from midnight for a Date. */
-const minutesOfDay = (d: Date): number =>
-    (d.getTime() - startOfDay(d).getTime()) / 60_000;
+/** Wall-clock minutes from midnight for a Date (DST-safe: derived from the
+ *  local hour/minute components, not a `getTime()` delta, so a 10:00 event
+ *  reports 600 even on a 23h spring-forward day). */
+const minutesOfDay = (d: Date): number => d.getHours() * 60 + d.getMinutes();
+
+/** Wall-clock `Date` on `day` at `totalMinutes` past midnight (DST-aware:
+ *  the minute overflow normalises on the local wall clock, so the result is
+ *  the instant the clock reads that time on `day`). */
+const atMinutesOfDay = (day: Date, totalMinutes: number): Date =>
+    new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, totalMinutes);
 
 const HOUR_PX = 48;
 
@@ -73,7 +84,32 @@ const TimeGridView = ({
     const hours = Array.from({ length: maxHour - minHour }, (_, i) => minHour + i);
     const totalMins = (maxHour - minHour) * 60;
     const bodyHeight = (maxHour - minHour) * HOUR_PX;
-    const today = new Date();
+
+    // The today-highlight and the now-indicator must advance over wall-clock
+    // time, not freeze at first render: a calendar left open would otherwise
+    // show a stale now-line (minutes-to-hours behind) and keep today's ring on
+    // yesterday's column past midnight. Re-tick `now` on the next whole minute,
+    // then every minute, and clean the timers up on unmount. Only run the timer
+    // when the live indicator is actually wanted.
+    const [now, setNow] = useState(() => new Date());
+    useEffect(() => {
+        if (!nowIndicator) {
+            return;
+        }
+        let intervalId: ReturnType<typeof setInterval> | undefined;
+        const msToNextMinute = 60_000 - (Date.now() % 60_000);
+        const alignId = setTimeout(() => {
+            setNow(new Date());
+            intervalId = setInterval(() => setNow(new Date()), 60_000);
+        }, msToNextMinute);
+        return () => {
+            clearTimeout(alignId);
+            if (intervalId !== undefined) {
+                clearInterval(intervalId);
+            }
+        };
+    }, [nowIndicator]);
+    const today = now;
 
     const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -118,16 +154,38 @@ const TimeGridView = ({
         getDateTimeFormat(locale, { hour: `numeric` }).format(new Date(2021, 0, 1, h));
 
     const selectSlot = (day: Date, e: MouseEvent<HTMLElement>) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const ratio = (e.clientY - rect.top) / rect.height;
-        const mins = offsetToMinutes(ratio, minHour, maxHour, slotMinutes);
-        const start = new Date(startOfDay(day).getTime() + (minHour * 60 + mins) * 60_000);
+        // Keyboard (Enter/Space) and other synthetic activations arrive with
+        // `detail === 0` and no pointer coordinates — `clientY` would be 0, so
+        // a coordinate-derived time silently lands every slot at minHour. For
+        // those, fall back to a sensible default hour (start of the working
+        // day, clamped to the visible window) and announce the chosen time so
+        // a keyboard / switch user knows what the "add here" affordance created.
+        const keyboard = e.detail === 0;
+        let mins: number;
+        if (keyboard) {
+            const defaultHour = Math.max(minHour, Math.min(9, maxHour - 1));
+            mins = (defaultHour - minHour) * 60;
+        } else {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = (e.clientY - rect.top) / rect.height;
+            mins = offsetToMinutes(ratio, minHour, maxHour, slotMinutes);
+        }
+        const start = atMinutesOfDay(day, minHour * 60 + mins);
         onSelectSlot?.({
             start,
             end: new Date(start.getTime() + slotMinutes * 60_000),
             allDay: false,
             view
         });
+        if (keyboard) {
+            setMoveAnnouncement(
+                `${strings.addEvent}: ${getDateTimeFormat(locale, {
+                    weekday: `short`,
+                    hour: `numeric`,
+                    minute: `2-digit`
+                }).format(start)}`
+            );
+        }
     };
 
     // --- drag-to-reschedule (only items with `editable` + an onItemMove) ---
@@ -142,7 +200,12 @@ const TimeGridView = ({
     // latest value without listing `drag` in its deps (which re-attached the
     // pointermove/pointerup listeners on every move).
     const dragRef = useRef<typeof drag>(null);
-    dragRef.current = drag;
+    // Mirror in an effect, not the render body: React 19 forbids ref writes
+    // during render (a discarded/concurrent or StrictMode double render would
+    // otherwise leave the ref pointing at state that never committed).
+    useEffect(() => {
+        dragRef.current = drag;
+    }, [drag]);
     // True once a drag actually moves, so the click that fires on pointerup is
     // swallowed instead of selecting the item.
     const movedRef = useRef(false);
@@ -157,29 +220,34 @@ const TimeGridView = ({
             return;
         }
         const slotMs = slotMinutes * 60_000;
-        let startMs = event.start.getTime();
+        let moved: Date;
         if (e.key === `ArrowUp`) {
-            startMs -= slotMs;
+            moved = new Date(event.start.getTime() - slotMs);
         } else if (e.key === `ArrowDown`) {
-            startMs += slotMs;
+            moved = new Date(event.start.getTime() + slotMs);
         } else if (view === `week` && e.key === `ArrowLeft`) {
-            startMs -= 86_400_000;
+            // addDays shifts the wall clock by a calendar day (DST-aware) rather
+            // than a fixed 86_400_000 ms, which would move the wall-clock time
+            // by an hour across a DST boundary.
+            moved = addDays(event.start, -1);
         } else if (view === `week` && e.key === `ArrowRight`) {
-            startMs += 86_400_000;
+            moved = addDays(event.start, 1);
         } else {
             return;
         }
         e.preventDefault();
         e.stopPropagation();
         const durationMs = event.end.getTime() - event.start.getTime();
-        // Clamp the start within the target day's visible window.
-        const base = startOfDay(new Date(startMs)).getTime();
-        const windowStart = base + minHour * 3_600_000;
-        const windowEnd = base + maxHour * 3_600_000;
-        const clamped = Math.max(windowStart, Math.min(startMs, windowEnd - durationMs));
+        // Clamp the start within the target day's visible window, using
+        // wall-clock instants for the window bounds so the clamp stays correct
+        // on a DST-transition day.
+        const movedDay = startOfDay(moved);
+        const windowStart = atMinutesOfDay(movedDay, minHour * 60).getTime();
+        const windowEnd = atMinutesOfDay(movedDay, maxHour * 60).getTime();
+        const clamped = Math.max(windowStart, Math.min(moved.getTime(), windowEnd - durationMs));
         const start = new Date(clamped);
         const end = new Date(clamped + durationMs);
-        onItemMove(event, { start, end, allDay: false });
+        onItemMove(event, { start, end });
         setMoveAnnouncement(
             `${event.title}: ${getDateTimeFormat(locale, {
                 weekday: `short`,
@@ -208,18 +276,32 @@ const TimeGridView = ({
         if (!onItemMove || !event.editable || event.disabled) {
             return;
         }
+        // Only the primary button of the primary pointer starts a drag. Without
+        // this, right-/middle-click (button 1/2) and secondary touch points
+        // begin a drag; on platforms whose context menu opens on pointerdown the
+        // matching pointerup is swallowed, leaving the drag stuck and committing
+        // an unintended reschedule on the next release.
+        if (!e.isPrimary || e.button !== 0) {
+            return;
+        }
         const at = pointerToGrid(e.clientX, e.clientY);
         if (!at) {
             return;
         }
         e.preventDefault();
         e.stopPropagation();
+        // preventDefault on pointerdown also cancels the browser's default
+        // click-to-focus in Chromium/Safari, which would break the natural
+        // "click an event, then Arrow-key to nudge it" flow (the keyboard
+        // reschedule only fires while the block is focused). Restore focus
+        // explicitly so a plain click still lands focus on the block.
+        e.currentTarget.focus();
         movedRef.current = false;
         setDrag({
             event,
             grabOffsetMin: at.mins - minutesOfDay(event.start),
             colIndex: at.colIndex,
-            preview: { start: event.start, end: event.end, allDay: false }
+            preview: { start: event.start, end: event.end }
         });
     };
 
@@ -266,11 +348,29 @@ const TimeGridView = ({
                 movedRef.current = false;
             }, 0);
         };
+        // Abandon the drag WITHOUT committing when the pointer stream is
+        // cancelled (palm rejection, device rotation, browser gesture, tab
+        // switch mid-drag) or the user presses Escape. Otherwise the drag state
+        // sticks and the next pointerup anywhere commits a reschedule the user
+        // never confirmed.
+        const cancelDrag = () => {
+            movedRef.current = false;
+            setDrag(null);
+        };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === `Escape`) {
+                cancelDrag();
+            }
+        };
         window.addEventListener(`pointermove`, onMove);
         window.addEventListener(`pointerup`, onUp);
+        window.addEventListener(`pointercancel`, cancelDrag);
+        window.addEventListener(`keydown`, onKeyDown);
         return () => {
             window.removeEventListener(`pointermove`, onMove);
             window.removeEventListener(`pointerup`, onUp);
+            window.removeEventListener(`pointercancel`, cancelDrag);
+            window.removeEventListener(`keydown`, onKeyDown);
         };
         // Attach once per drag session (gated on whether a drag is active); the
         // handlers read live state via dragRef so they need not list `drag`.
@@ -354,7 +454,11 @@ const TimeGridView = ({
                         {strings.allDay}
                     </span>
                 </div>
-                <div className={`grid min-h-7 flex-1`} style={gridCols}>
+                {/* Cap the all-day band so a day stacked with holidays / multi-day
+                    bookings scrolls inside a fixed ~3-row height instead of pushing
+                    the scrollable hour grid out of the viewport. */}
+                <ScrollArea className={`min-h-7 max-h-[5.5rem] flex-1`}>
+                    <div className={`grid`} style={gridCols}>
                     {days.map((day) => {
                         const allDay = events
                             .filter((e) => e.allDay && eventOnDay(e, day))
@@ -382,7 +486,8 @@ const TimeGridView = ({
                             </div>
                         );
                     })}
-                </div>
+                    </div>
+                </ScrollArea>
             </div>
 
             {/* Scrollable time grid */}
@@ -422,10 +527,15 @@ const TimeGridView = ({
                                     <Button
                                         variant={`ghost`}
                                         onClick={(e) => selectSlot(day, e)}
-                                        aria-label={`${strings.addEvent} – ${day.toDateString()}`}
+                                        aria-label={`${strings.addEvent} – ${getDateTimeFormat(locale, {
+                                            weekday: `long`,
+                                            day: `numeric`,
+                                            month: `long`,
+                                            year: `numeric`
+                                        }).format(day)}`}
                                         className={`absolute inset-0 h-full w-full rounded-none p-0 hover:bg-accent/20`}
                                     />
-                                    {positioned.map(({ event, topPct, heightPct, leftPct, widthPct }) => {
+                                    {positioned.map(({ event, topPct, heightPct, leftPct, widthPct, clippedStart, clippedEnd }) => {
                                         const durationMin =
                                             (event.end.getTime() - event.start.getTime()) / 60_000;
                                         // A ~40-minute block (≈32px at 48px/h) is too short for
@@ -475,11 +585,22 @@ const TimeGridView = ({
                                                 className={cn(
                                                     `absolute flex w-full flex-col items-start gap-0 overflow-hidden`,
                                                     `rounded-[5px] py-0.5 pr-1 pl-2 text-left leading-tight`,
+                                                    // Flatten the clipped edge so an event cut off by
+                                                    // minHour/maxHour reads as "continues past the
+                                                    // window" rather than a block that starts/ends there.
+                                                    clippedStart && `rounded-t-none`,
+                                                    clippedEnd && `rounded-b-none`,
                                                     `hover:brightness-[0.97]`,
                                                     draggable && `cursor-grab active:cursor-grabbing`,
                                                     drag?.event.id === event.id && `opacity-40`
                                                 )}
                                             >
+                                                {clippedStart && (
+                                                    <ChevronUp
+                                                        aria-hidden
+                                                        className={`pointer-events-none absolute inset-x-0 top-0 mx-auto size-3 text-foreground/60`}
+                                                    />
+                                                )}
                                                 {compactBlock ? (
                                                     <span className={`w-full truncate text-[11px] font-medium text-foreground`}>
                                                         <span className={`tabular-nums opacity-70`}>{time}</span>{` `}
@@ -499,6 +620,12 @@ const TimeGridView = ({
                                                             </span>
                                                         )}
                                                     </>
+                                                )}
+                                                {clippedEnd && (
+                                                    <ChevronDown
+                                                        aria-hidden
+                                                        className={`pointer-events-none absolute inset-x-0 bottom-0 mx-auto size-3 text-foreground/60`}
+                                                    />
                                                 )}
                                             </Button>
                                         );

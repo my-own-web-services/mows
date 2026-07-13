@@ -195,8 +195,8 @@ const buildBehaviourEntries = (
     { statement: statements.crossMidnight, testFile: TEST_FILE, testName: `clamps cross-midnight intervals at the day boundary as 24:00`, testLine: 156 },
     { statement: statements.stringsOverride, testFile: TEST_FILE, testName: `renders translation overrides for headline + detail`, testLine: 168 },
     { statement: statements.collapsibleDefault, testFile: TEST_FILE, testName: `hides the week table behind a disclosure by default and reveals it on toggle`, testLine: 184 },
-    { statement: statements.defaultOpen, testFile: TEST_FILE, testName: `starts open when defaultOpen is true`, testLine: 207 },
-    { statement: statements.localeFallback, testFile: TEST_FILE, testName: `picks bundled German strings when locale="de" without explicit strings prop`, testLine: 224 }
+    { statement: statements.defaultOpen, testFile: TEST_FILE, testName: `starts open when defaultOpen is true`, testLine: 211 },
+    { statement: statements.localeFallback, testFile: TEST_FILE, testName: `picks bundled German strings when locale="de" without explicit strings prop`, testLine: 226 }
 ];
 
 export const OpeningHoursDocPage = () => {

@@ -1,0 +1,142 @@
+{
+ "component": "lib/components/input/emojiPicker",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 10,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "No virtualization: all 1914 emoji buttons render eagerly on mount and re-render on every state change",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:474",
+   "severity": "major",
+   "category": "PERF",
+   "evidence": "`{EMOJI_CATEGORIES.map((cat) => { const entries = emojisInCategory(cat.id); ... entries.map((e) => renderEmojiButton(e, ...)) })}` (lines 474-496) renders every category fully into a 360px-tall scrollport — ~1914 `<button>` DOM nodes created on mount (in Chat this is the popover-open path, so first open janks). Because `renderEmojiButton` is a plain closure and cells are not memoized, every state change (each search keystroke transition, `setActiveCategory` fired from the scroll handler at lines 294-296, skin-tone change) reconciles all 1914 elements. `handleScroll` additionally does `querySelectorAll` + per-header `getBoundingClientRect()` layout reads on every scroll event without rAF throttling (lines 283-293).",
+   "recommendation": "Virtualize (windowed rows, or render category sections lazily via IntersectionObserver placeholders with fixed estimated heights), memoize the cell component (React.memo keyed on char+skinTone), and throttle handleScroll with requestAnimationFrame.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 303
+  },
+  {
+   "title": "Touch targets far below minimum: 14px clear-search button, ~30px emoji cells, 32px category tabs",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:325",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "The clear-search control is a raw `<button ... className={\\`text-muted-foreground hover:text-foreground absolute top-1/2 right-4 -translate-y-1/2\\`}>` whose only content is `<X className={\\`h-3.5 w-3.5\\`} />` — a 14x14px hit area with no padding, failing even WCAG 2.5.8 AA (24x24 minimum), let alone the project's 44px rule. Emoji cells compute to ~30px (max-w-[320px] minus px-2 and 8x gap-1 across 9 columns, aspect-square) and category tabs are `h-8` = 32px (line 371). No documented exemption exists for any of them (rule 6).",
+   "recommendation": "Replace the clear button with the ui/ Button (size=\"icon-sm\") or give the raw button a padded >=24px (ideally 44px) hit area; document the dense-grid exemption for cells/tabs in the component doc if 30-32px is a deliberate density trade-off, or add invisible padding to extend hit areas.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 304
+  },
+  {
+   "title": "Scroll handler sets activeCategory to \"recent\" (not an EmojiCategoryId) — all tabs deselect near the top",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:289",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "The recents section carries `data-category-section={\\`recent\\`}` (line 454) and handleScroll blindly casts: `current = node.dataset.categorySection as EmojiCategoryId;` (line 289). With recents present, the recents header sits 8px (pt-2) below the container top, so `rect.top - top <= 8` is true at scrollTop 0 — the first scroll event sets `activeCategory` to `\"recent\"`, a value outside the `EmojiCategoryId` union. No tab matches (`cat.id === activeCategory` all false, line 346), so the tab bar shows no active tab, and there is no \"recent\" tab to represent the state.",
+   "recommendation": "Either exclude the recents section from the scroll-spy query (`[data-category-section]:not([data-category-section=\"recent\"])`), or add a real Recent tab (with a Clock lucide icon) and widen the state type honestly. Remove the unsound `as` cast by validating against EMOJI_CATEGORIES.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 307
+  },
+  {
+   "title": "Category tablist violates the ARIA tabs pattern: no arrow-key nav, no tabpanel wiring, non-tab child inside tablist",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:341",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`role={\\`tablist\\`}` sits on the header row (line 341) that also contains the skin-tone `DropdownMenu` trigger (lines 382-395) — a non-tab child inside a tablist. Each `role={\\`tab\\`}` button (line 351) has `aria-selected` but no `aria-controls`, there is no `role=\"tabpanel\"` anywhere, every tab is its own tab stop (no roving tabindex), and Left/Right arrow navigation between tabs is not implemented. Additionally `onMouseDown={(e) => e.preventDefault()}` (line 359) means clicking a tab never focuses it, so keyboard state and pointer state diverge.",
+   "recommendation": "Move the skin-tone trigger outside the tablist element, implement roving tabindex + ArrowLeft/ArrowRight/Home/End on the tabs, and either wire aria-controls to the scrollport sections or downgrade the semantics to plain buttons with aria-pressed if the tabs pattern is not fully implemented.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 308
+  },
+  {
+   "title": "Skin-tone menu communicates selection by background color alone and has no translatable text labels",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:400",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`<DropdownMenuItem ... className={cn(\\`gap-2\\`, sw.tone === skinTone && \\`bg-accent\\`)}>` — the selected tone is indicated only by `bg-accent` (color alone; no check icon, no `aria-checked`, plain menuitem instead of menuitemradio). The item content is only `<span className={\\`text-base\\`}>{sw.emoji}</span>`; `EmojiPickerStrings` has no per-tone labels (types.ts:8-16), so tones cannot be named in the app language.",
+   "recommendation": "Use DropdownMenuRadioGroup/DropdownMenuRadioItem (gives aria-checked plus the built-in indicator dot) and add tone label strings (default/light/…​/dark) to EmojiPickerStrings, rendered next to the swatch.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 309
+  },
+  {
+   "title": "onClose/Escape only works from the search input, contradicting the prop's documented contract",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:200",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "types.ts:41-42 documents `onClose` as \"invoked when the user hits Escape inside the picker\", but the only Escape handler is `handleSearchKeyDown` attached to the search input (lines 200-209, 319). With `hideSearch`, or with focus on a grid cell / category tab / skin-tone trigger, Escape does nothing standalone (in Chat it only works because the Radix Popover independently dismisses).",
+   "recommendation": "Move the Escape handling to an onKeyDown on the picker root (clear query first if non-empty and search visible, else call onClose), and fix the doc comment. Add a test for Escape from a grid cell.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 310
+  },
+  {
+   "title": "Search is unranked contains-matching; Enter selects the first arbitrary substring hit and the code comment overstates it",
+   "file": "lib/components/input/emojiPicker/emojiData.ts:131",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "The doc comment claims \"Case-insensitive prefix-and-contains search\" but the implementation is contains-only: `tokens.every((tok) => haystack.includes(tok))` (line 142) with results in raw dataset order — mid-word false positives (\"cat\" matches any haystack containing \"…certificate…\", \"us\" matches hundreds of entries) and no ranking that puts name-prefix or whole-word matches first. Enter in the search input commits `searchResults[0]` (EmojiPicker.tsx:210-215), so the keyboard fast-path selects an effectively arbitrary match for short queries.",
+   "recommendation": "Rank results (exact name > name prefix > whole-word keyword > substring) before rendering, or at least require word-boundary matches for tokens shorter than 3 chars; align the comment with the actual algorithm.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 311
+  },
+  {
+   "title": "Category smooth-scroll ignores prefers-reduced-motion",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:269",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "`container.scrollTo({ top: target, behavior: \\`smooth\\` });` animates the scrollport on every category-tab click unconditionally. Rule 9 requires animations to respect prefers-reduced-motion; there is no `matchMedia(\"(prefers-reduced-motion: reduce)\")` check here (nor anywhere else in lib/, so this is the first place to establish the pattern).",
+   "recommendation": "Use `behavior: window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches ? \"auto\" : \"smooth\"` (extract a small shared helper so other components can adopt it).",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 312
+  },
+  {
+   "title": "Search row uses physical left/right utilities, so the layout does not mirror in RTL despite a shipped RTL example",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:312",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "Search icon: `absolute top-1/2 left-4` (line 312), input padding `pr-8 pl-7` (line 322), clear button `absolute top-1/2 right-4` (line 330) — all physical properties. Under `dir=\"rtl\"` (the docs ship src/examples/emojiPicker/Rtl.tsx as a supported mode) the magnifier stays on the visual left instead of the inline-start and the clear affordance sits where RTL text begins. Other lib components already use logical/rtl-aware classes (e.g. InlineEdit, OpeningHours, SettingsPanel).",
+   "recommendation": "Switch to logical utilities: `start-4`/`end-4`, `ps-7 pe-8`, so the search row mirrors automatically in RTL.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 313
+  },
+  {
+   "title": "iconEmoji doc comment claims a lucide icon name but holds emoji characters; emoji-as-icons violates rule 5",
+   "file": "lib/components/input/emojiPicker/emojiData.ts:34",
+   "severity": "minor",
+   "category": "DOC",
+   "evidence": "`/** A lucide-react icon name string used by <EmojiPicker> to pick a glyph. */ readonly iconEmoji: string;` — the actual values are emoji literals (`{ id: \\`smileys\\`, iconEmoji: \\`😀\\` }`, lines 39-47) rendered directly as category-tab icons (EmojiPicker.tsx:377) and the skin-tone trigger renders `applySkinTone(\\`✋\\`, skinTone)` (line 393). Rule 5 forbids emoji as icons (lucide-only); the doc comment is also factually wrong either way.",
+   "recommendation": "Either adopt lucide icons for the tabs/trigger (Smile, Hand, Dog, Pizza, Trophy, Car, Lightbulb, Heart, Flag exist) — arguably justifiable to keep emoji as the tabs preview actual rendering, but then document that exemption explicitly — and in all cases fix the false doc comment.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 314
+  },
+  {
+   "title": "Default storagePrefix is a fixed cross-app key; Chat does not forward the app's storage namespace",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:41",
+   "severity": "info",
+   "category": "API",
+   "evidence": "`const DEFAULT_STORAGE_PREFIX = \\`mows-emoji-picker\\`;` — every app on the same origin that omits `storagePrefix` shares one recents list and skin-tone preference, contrary to the library convention that localStorage namespacing is driven by the per-app `storagePrefix` on `<MowsProvider>` (CLAUDE.md \"App-specific localStorage… never hardcode an app name\"). Composer.tsx:406 mounts the picker without a prefix, so all Chat consumers collide.",
+   "recommendation": "Derive the default prefix from the MowsProvider storagePrefix context (falling back to the constant only outside a provider), and have Composer pass it through.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 315
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Timeline header row mounts when zooming with no title set — whole track shifts down mid-drag",
+ "file": "lib/components/input/timeline/Timeline.tsx:796",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`{title || isZoomed ? (<div className=\\`flex items-center justify-between gap-2\\`>...` — when no `title` is passed, the header row (containing the Reset-zoom button) does not exist until `isZoomed` flips true, which happens on the first `commitRange` of a resize-handle drag. The tick row, track, and scrubber all jump ~30px down under the user's pointer mid-gesture. Rule 3: interaction states must never resize/shift layout.",
+ "recommendation": "Always render the header row (fixed height) and toggle the Reset-zoom button with opacity/visibility + pointer-events (the same stable-slot technique InlineEdit documents), or overlay the button absolutely over the track corner so zoom state never changes flow layout.",
+ "source": "visual:input",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 15
+}

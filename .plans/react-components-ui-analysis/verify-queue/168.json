@@ -1,0 +1,16 @@
+{
+ "title": "Chat timestamps hardcode 24h HH:MM and DateDivider falls through to the browser locale, mixing locales with ChatStrings",
+ "file": "lib/components/chat/Chat/MessageRow.tsx:85",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "MessageRow.tsx:85-90 `formatTime` builds `${h}:${m}` via getHours/padStart — always 24h, although the library itself detects the user's hour-cycle preference (lib/lib/dateTimeUtils.ts getDetectedTimeFormat); en-US users expect \"2:30 PM\". DateDivider.tsx:22 formats non-today dates with `date.toLocaleDateString(undefined, { weekday: `long`, … })` — the BROWSER locale — while \"Today\"/\"Yesterday\" on the same divider come from `strings` (default English): a de-browser + default-strings app shows \"Mittwoch, 1. Juli 2026\" between \"Today\" dividers, and an app that passes German strings on an en browser gets the reverse mix.",
+ "recommendation": "Give Chat a `locale` prop defaulting to `MowsContext.currentLanguage?.code`, use `Intl.DateTimeFormat(locale, { hour: 'numeric', minute: 'numeric' })` for message times, and pass the same locale to DateDivider.",
+ "source": "i18n",
+ "mergedSources": [
+  "deep:chat",
+  "i18n"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 168
+}

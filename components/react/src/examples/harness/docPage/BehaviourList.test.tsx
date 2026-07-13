@@ -1,6 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { MowsContext, type MowsContextType } from "../../../../lib/lib/mowsContext/MowsContext";
 import { BehaviourList } from "./BehaviourList";
 
 // CodeViewer pulls in monaco-editor which crashes under jsdom. We aren't
@@ -23,6 +25,26 @@ vi.mock(`../../../../lib/components/code/codeViewer/CodeViewer`, () => ({
     )
 }));
 
+// BehaviourList reads its aria-label / loading strings from the harness
+// translation subtree, so wrap it in a minimal MowsContext stub.
+const stubContext = (): MowsContextType =>
+    ({
+        t: {
+            ui: { close: `Close` },
+            example: {
+                examples: {
+                    _harness: {
+                        showTestSourceAriaLabel: `Show test source: {testName}`,
+                        loadingTestSource: `Loading test source…`
+                    }
+                }
+            }
+        }
+    }) as unknown as MowsContextType;
+
+const renderList = (ui: ReactNode) =>
+    render(<MowsContext.Provider value={stubContext()}>{ui}</MowsContext.Provider>);
+
 const entries = [
     {
         statement: `does the thing`,
@@ -37,7 +59,7 @@ const entries = [
 
 describe(`BehaviourList`, () => {
     it(`renders one button per entry that opens a dialog with the test source`, async () => {
-        render(<BehaviourList entries={entries} verifiedByLabel={`Verified by`} />);
+        renderList(<BehaviourList entries={entries} verifiedByLabel={`Verified by`} />);
 
         // Only the path:line chip is the clickable trigger — the
         // "verified by" label and the test-name suffix are static
@@ -78,7 +100,7 @@ describe(`BehaviourList`, () => {
     });
 
     it(`shows a clear error when the test source path doesn't resolve`, async () => {
-        render(
+        renderList(
             <BehaviourList
                 entries={[
                     {

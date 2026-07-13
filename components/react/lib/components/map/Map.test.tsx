@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultCodeThemes } from "../../lib/codeThemes";
+import type { Translation } from "../../lib/languages";
 import baseEn from "../../lib/languages/en-US/default";
 import baseDe from "../../lib/languages/de/default";
 import { defaultMapStyles, type MowsMapStyle } from "../../lib/mapStyles";
@@ -50,6 +51,9 @@ interface MapMock {
     zoomOut(): void;
     easeTo(args: { bearing?: number; pitch?: number }): void;
     flyTo(args: unknown): void;
+    dragPan: { enabledCalls: number; disabledCalls: number };
+    scrollZoom: { enabledCalls: number; disabledCalls: number };
+    dragRotate: { enabledCalls: number; disabledCalls: number };
 }
 
 interface MarkerMock {
@@ -81,6 +85,27 @@ const { mapInstances, markerInstances, styleLayersTemplate } = vi.hoisted(() => 
         }
     };
 });
+
+interface HandlerMock {
+    enable(): void;
+    disable(): void;
+    enabledCalls: number;
+    disabledCalls: number;
+}
+
+const makeHandlerMock = (): HandlerMock => {
+    const rec: HandlerMock = {
+        enabledCalls: 0,
+        disabledCalls: 0,
+        enable: () => {
+            rec.enabledCalls++;
+        },
+        disable: () => {
+            rec.disabledCalls++;
+        }
+    };
+    return rec;
+};
 
 vi.mock(`./mapboxModule`, () => {
     class FakeMap {
@@ -154,6 +179,14 @@ vi.mock(`./mapboxModule`, () => {
                 layer.layout = { ...layer.layout, visibility: value as string };
             }
         }
+        dragPan = makeHandlerMock();
+        scrollZoom = makeHandlerMock();
+        boxZoom = makeHandlerMock();
+        dragRotate = makeHandlerMock();
+        keyboard = makeHandlerMock();
+        doubleClickZoom = makeHandlerMock();
+        touchZoomRotate = makeHandlerMock();
+        touchPitch = makeHandlerMock();
         zoomIn() {
             this.zoomCalls.push({ dir: `in` });
         }
@@ -360,7 +393,7 @@ describe(`<Map>`, () => {
     });
 
     it(`localises the control labels from the active translation (A11Y-4)`, async () => {
-        renderMap({}, buildContext({ t: baseDe }));
+        renderMap({}, buildContext({ t: baseDe as Translation }));
         await waitForReady();
         // German bundle drives the aria-labels — no hardcoded English leaks.
         expect(
@@ -645,6 +678,63 @@ describe(`<Map>`, () => {
         expect(clearWatch).toHaveBeenCalledWith(99);
     });
 
+    it(`renders a keyboard-accessible stop button that stops the watch while tracking`, async () => {
+        const user = userEvent.setup();
+        const watchPosition = vi.fn(
+            (success: PositionCallback) => {
+                queueMicrotask(() =>
+                    success({
+                        coords: {
+                            longitude: 13.4,
+                            latitude: 52.5,
+                            accuracy: 5,
+                            altitude: null,
+                            altitudeAccuracy: null,
+                            heading: null,
+                            speed: null
+                        },
+                        timestamp: Date.now()
+                    } as GeolocationPosition)
+                );
+                return 77;
+            }
+        );
+        const clearWatch = vi.fn();
+        Object.defineProperty(navigator, `geolocation`, {
+            value: { watchPosition, clearWatch },
+            configurable: true
+        });
+        renderMap();
+        await waitForReady();
+        // No stop button before tracking starts.
+        expect(
+            screen.queryByRole(`button`, { name: `Stop showing your location` })
+        ).toBeNull();
+        await user.click(
+            await screen.findByRole(`button`, { name: `Show your location` })
+        );
+        // Wait for the first fix so the main button is the recenter (not
+        // stop) affordance — the only way to stop is now the dedicated
+        // button, reachable without a mouse.
+        await waitFor(() => expect(mapInstances[0]!.flyToCalls).toHaveLength(1));
+        const stop = await screen.findByRole(`button`, {
+            name: `Stop showing your location`
+        });
+        // Keyboard activation (Space) — no right-click, no pointer.
+        stop.focus();
+        await user.keyboard(`[Space]`);
+        expect(clearWatch).toHaveBeenCalledWith(77);
+        // Watch ended: the stop button disappears and the toggle resets.
+        await waitFor(() =>
+            expect(
+                screen.queryByRole(`button`, { name: `Stop showing your location` })
+            ).toBeNull()
+        );
+        expect(
+            await screen.findByRole(`button`, { name: `Show your location` })
+        ).toHaveAttribute(`aria-pressed`, `false`);
+    });
+
     it(`the compass SVG rotates with the live bearing`, async () => {
         const { container } = renderMap();
         await waitForReady();
@@ -658,5 +748,71 @@ describe(`<Map>`, () => {
             // for the camera heading.
             expect(svg!.getAttribute(`style`)).toMatch(/rotate\(-90deg\)/);
         });
+    });
+
+    it(`re-applies the projection when the projection prop changes at runtime`, async () => {
+        const { rerender } = renderMap({ projection: `globe` });
+        await waitForReady();
+        const inst = mapInstances[0]!;
+        // globe applied on style.load during waitForReady.
+        expect(inst.setProjectionCalls).toEqual([{ type: `globe` }]);
+        rerender(
+            <MowsContext.Provider value={buildContext()}>
+                <MowsMap projection={`mercator`} />
+            </MowsContext.Provider>
+        );
+        expect(inst.setProjectionCalls).toEqual([
+            { type: `globe` },
+            { type: `mercator` }
+        ]);
+    });
+
+    it(`enables/disables the gesture handlers when the interactive prop changes at runtime`, async () => {
+        const { rerender } = renderMap({ interactive: true });
+        await waitForReady();
+        const inst = mapInstances[0]!;
+        const baselineDisabled = inst.dragPan.disabledCalls;
+        rerender(
+            <MowsContext.Provider value={buildContext()}>
+                <MowsMap interactive={false} />
+            </MowsContext.Provider>
+        );
+        expect(inst.dragPan.disabledCalls).toBe(baselineDisabled + 1);
+        expect(inst.scrollZoom.disabledCalls).toBeGreaterThan(0);
+        expect(inst.dragRotate.disabledCalls).toBeGreaterThan(0);
+        const baselineEnabled = inst.dragPan.enabledCalls;
+        rerender(
+            <MowsContext.Provider value={buildContext()}>
+                <MowsMap interactive={true} />
+            </MowsContext.Provider>
+        );
+        expect(inst.dragPan.enabledCalls).toBe(baselineEnabled + 1);
+    });
+
+    it(`does not call setState while tearing down the geolocation watch on unmount`, async () => {
+        const user = userEvent.setup();
+        const watchPosition = vi.fn(() => 7);
+        const clearWatch = vi.fn();
+        Object.defineProperty(navigator, `geolocation`, {
+            value: { watchPosition, clearWatch },
+            configurable: true
+        });
+        const errorSpy = vi.spyOn(console, `error`).mockImplementation(() => undefined);
+        const { unmount } = renderMap();
+        await waitForReady();
+        // Start the watch so unmount has a live watch + potential state write.
+        await user.click(
+            await screen.findByRole(`button`, { name: `Show your location` })
+        );
+        expect(watchPosition).toHaveBeenCalledTimes(1);
+        unmount();
+        // Watch cleared on unmount, and React logged no "setState on
+        // unmounted component" warning.
+        expect(clearWatch).toHaveBeenCalledWith(7);
+        const setStateWarnings = errorSpy.mock.calls.filter((args) =>
+            String(args[0]).includes(`unmounted component`)
+        );
+        expect(setStateWarnings).toHaveLength(0);
+        errorSpy.mockRestore();
     });
 });

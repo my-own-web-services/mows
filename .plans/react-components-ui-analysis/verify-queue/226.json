@@ -1,0 +1,12 @@
+{
+ "title": "Every deep link into the docs site 404s in production (no SPA fallback for path-based routes)",
+ "file": "src/componentRoutes.ts:11",
+ "severity": "critical",
+ "category": "DOC",
+ "evidence": "Routes are real paths (`pathForDemoName` -> `/Button`, `/guide/CreatingApps`). App.tsx:339-346 deliberately lets ctrl/meta/middle-click 'fall through to the browser's default <a> behaviour so power users can still open the target in a new tab'. The site is deployed as static files to GitHub Pages (publish-docs.yml copies dist-site into the pages repo subdir; public/ contains only apps_logo.svg — no 404.html, and the workflow generates none). Verified live: `curl https://my-own-web-services.github.io/mows-react-components/` -> 200, `/Button` -> 404, `/guide/CreatingApps` -> 404. Every bookmarked, shared, or new-tab-opened component URL is dead in production; only the root loads.",
+ "recommendation": "Ship a SPA fallback: emit a 404.html into dist-site that redirects to index.html preserving the path (the standard GitHub-Pages SPA trick, e.g. rafgraph/spa-github-pages pattern with sessionStorage), and have App.tsx restore the stashed path on boot. Alternatively switch the docs site to hash-based routes. Add an e2e/CI check that a deep link returns the app.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "critical",
+ "i": 226
+}

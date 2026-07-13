@@ -2,6 +2,8 @@ import type { ChatStrings } from "./types";
 
 interface DateDividerProps {
     readonly date: Date;
+    /** BCP-47 locale for the full-date fallback; browser default when unset. */
+    readonly locale?: string;
     readonly strings: Pick<ChatStrings, `today` | `yesterday`>;
 }
 
@@ -11,7 +13,8 @@ const startOfDay = (d: Date): number => {
 
 const formatDate = (
     date: Date,
-    strings: Pick<ChatStrings, `today` | `yesterday`>
+    strings: Pick<ChatStrings, `today` | `yesterday`>,
+    locale?: string
 ): string => {
     const now = new Date();
     const today = startOfDay(now);
@@ -19,7 +22,7 @@ const formatDate = (
     const target = startOfDay(date);
     if (target === today) return strings.today;
     if (target === yesterday) return strings.yesterday;
-    return date.toLocaleDateString(undefined, {
+    return date.toLocaleDateString(locale, {
         weekday: `long`,
         year: `numeric`,
         month: `long`,
@@ -36,7 +39,7 @@ const DateDivider = (props: DateDividerProps) => {
         >
             <div className={`bg-border h-px flex-1`} />
             <span className={`text-muted-foreground text-xs font-medium tracking-wide uppercase`}>
-                {formatDate(props.date, props.strings)}
+                {formatDate(props.date, props.strings, props.locale)}
             </span>
             <div className={`bg-border h-px flex-1`} />
         </div>

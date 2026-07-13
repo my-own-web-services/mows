@@ -40,6 +40,7 @@ export interface MapTranslation {
         reactsToContextChange: string;
         firesOnLoad: string;
         cleansUpOnUnmount: string;
+        keyboardStopTracking: string;
       };
     };
     rtl: { title: string; body: string };
@@ -88,6 +89,7 @@ export const mapEn: MapTranslation = {
         reactsToContextChange: `Calls setStyle when the context's current map style changes.`,
         firesOnLoad: `Fires onLoad once the underlying map emits "load".`,
         cleansUpOnUnmount: `Calls map.remove() on unmount.`,
+        keyboardStopTracking: `While tracking, a dedicated stop button ends the geolocation watch by keyboard, click or touch — not only via right-click.`,
       },
     },
     rtl: {
@@ -139,6 +141,7 @@ export const mapDe: MapTranslation = {
         reactsToContextChange: `Ruft setStyle, wenn sich der aktive Kartenstil im Context ändert.`,
         firesOnLoad: `Feuert onLoad, sobald die Karte das "load"-Event sendet.`,
         cleansUpOnUnmount: `Ruft beim Unmount map.remove() auf.`,
+        keyboardStopTracking: `Während der Ortung beendet ein eigener Stopp-Button die Standortverfolgung per Tastatur, Klick oder Touch — nicht nur per Rechtsklick.`,
       },
     },
     rtl: {

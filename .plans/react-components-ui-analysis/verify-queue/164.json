@@ -1,0 +1,12 @@
+{
+ "title": "Calendar never receives a locale — month captions and weekday headers are always English (react-day-picker default), even in German apps",
+ "file": "lib/components/ui/calendar.tsx:128",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "calendar.tsx contains zero `locale` wiring (grep: no hits); react-day-picker 10 (package.json:123) defaults to date-fns enUS, so `<DateTimePicker>` (DateTimePicker.tsx:97 renders `<Calendar` with no locale) and `<DateTimeRangePicker>` (DateTimeRangePicker.tsx:455) show \"July 2026\" / \"Su Mo Tu…\" regardless of app language. Worse, the month dropdown formatter at calendar.tsx:128 uses `date.toLocaleString(`default`, { month: `short` })` — the BROWSER locale — so a German-browser user in an app pinned to en-US gets German month names in the dropdown next to English weekday headers: two locales mixed in one widget, neither from the app's language setting.",
+ "recommendation": "Bridge `MowsContext.currentLanguage.code` to a date-fns Locale (map of supported codes) and pass it to DayPicker; replace `toLocaleString('default', …)` with `Intl.DateTimeFormat(<app locale>, …)`. Allow a `locale` prop override for context-free usage.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 164
+}

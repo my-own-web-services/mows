@@ -1,0 +1,12 @@
+{
+ "title": "Controlled/uncontrolled support is inconsistent; SearchSelectPicker has onOpenChange but no `open` prop",
+ "file": "lib/components/input/searchSelectPicker/SearchSelectPicker.tsx:44",
+ "severity": "major",
+ "category": "API",
+ "evidence": "Value state: DateTimePicker (value/defaultValue/onChange, DateTimePicker.tsx:15-19), DateTimeRangePicker (:190-192) and LocationPicker (:40-44) support both modes, while NumberInput.tsx:8, SliderField.tsx:9, SearchInput.tsx:12, StaggeredCheckboxes.tsx:40 and ColorCurves.tsx:54 are controlled-only with no defaultValue. Open state: CommandPalette supports dual mode (`open?` + `onOpenChange?` + internal state, CommandPalette.tsx:20-21), ExpandableSection (:24-26) and WeatherExpandable (:47-49) too — but SearchSelectPicker offers only `defaultOpen` + `onOpenChange` (:44-46) with `useState(defaultOpen)`; its own comment says \"For controlled behaviour callers should manage open state themselves and pass it explicitly\" (:100-104) yet there is no `open` prop to pass, so onOpenChange is a notification you can never act on. ExpandableCode names the same concept `defaultExpanded` (:15).",
+ "recommendation": "Adopt one convention: every stateful prop comes as the `x` / `defaultX` / `onXChange` trio (Radix pattern). Minimum fix: add `open?` to SearchSelectPicker (or delete the misleading comment), add `defaultValue` to the controlled-only inputs or document controlled-only explicitly, rename `defaultExpanded` to `defaultOpen`.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 191
+}

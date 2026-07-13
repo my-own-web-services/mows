@@ -1,0 +1,12 @@
+{
+ "title": "The `*` settings subscriber fires on EVERY write, so each action dispatch triggers a full context resync + app-wide re-render",
+ "file": "lib/lib/mowsContext/SettingsManager.ts:347",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "SettingsManager.notify() ends with `this.fireBucket(this.listeners.get(`*`))` — every setCore/setDevice/setApp fires `*` listeners, not just replaceBlob. MowsContext.tsx:456 subscribes syncStateFromBlob to `*` believing otherwise (its comment says \"the JSON tab is the only writer that bypasses set* methods\"). Consequence: every dispatched action appends to the audit log via setDevice('auditLog') → notify → syncStateFromBlob → setState with FRESH object identities (readCodeEditorFromBlob/readToastFromBlob build new objects every call) → new context value → every useMows/contextType consumer in the app re-renders, plus applyThemeClassSynchronously re-runs — on every single action dispatch and on every setTheme/setCodeTheme (which already setState themselves, so they render twice).",
+ "recommendation": "Either stop notify() from firing `*` (reserve `*` for replaceBlob/cross-tab notifyAll), or make syncStateFromBlob bail when derived values are deep-equal to current state before calling setState. Add a test asserting a setDevice('auditLog') write does not re-render context consumers.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 203
+}

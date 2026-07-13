@@ -1,0 +1,12 @@
+{
+ "title": "HistoryPanel two-stage clear: armed label resizes the toolbar and never auto-resets (contrary to its own comment)",
+ "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:216",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "Clicking Clear swaps the button text `{this.state.confirmingClear ? t.historyPanel.clearConfirmation : t.historyPanel.clearButton}` (lines 217-219) — a longer label grows the button and, because the search input is `flex-1`, the whole toolbar reflows (rule 3: state changes must not resize). Worse, the comment on handleClearClick says \"Resets if the user changes any other filter\" (lines 301-302) but neither the search onChange (line 185) nor the category onValueChange (line 191) clears `confirmingClear` — once armed it stays armed forever, so a user who armed it, filtered, and comes back minutes later wipes the entire history with what they believe is the first (arming) click.",
+ "recommendation": "Reset `confirmingClear: false` in the search/category setState calls (and on a ~3s timeout), and reserve the width (e.g. fixed min-w on the button or swap only the icon + use a destructive colour) so arming doesn't shift layout.",
+ "source": "visual:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 115
+}

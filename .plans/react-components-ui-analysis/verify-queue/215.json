@@ -1,0 +1,12 @@
+{
+ "title": "Double-Shipping: alle Heavy-Deps sind harte \"dependencies\", obwohl sie vollständig in dist/ gebundelt sind — jeder Consumer installiert ~450MB+ node_modules, die zur Laufzeit nie importiert werden",
+ "file": "package.json:80-142",
+ "severity": "major",
+ "category": "DEP",
+ "evidence": "rollupOptions.external in vite.config.ts:80 externalisiert nur `[\"react\", \"react-dom\", \"react/jsx-runtime\", \"tailwindcss\"]` — alles andere wird in dist/ gebundelt (verifiziert: bare imports in dist/*.js sind ausschließlich `from \"react\"` / `\"react/jsx-runtime\"`). Trotzdem stehen alle Heavy-Deps als harte dependencies: monaco-editor (75MB installiert), shaka-player (77MB), react-icons (84MB), maplibre-gl (45MB), lucide-react (43MB), three (33MB), date-fns (33MB), recharts (8,7MB), @shikijs/langs (8,6MB), vscode-material-icons (5,1MB), lodash (4,9MB, genutzt für genau EIN `import cloneDeep from \"lodash/cloneDeep\"`), opening_hours (3,9MB) — zusammen >420MB pro Consumer-Install (×7 Apps via yalc). Nur 3 Pakete werden in den publizierten d.ts referenziert und sind damit für Consumer-Typechecking nötig: monaco-editor (2×), maplibre-gl (2×), recharts (1×). Auch tailwindcss-animate ist reine Build-Zeit (@plugin in lib/main.css:3, in dist/assets/main.css einkompiliert), steht aber als Runtime-dependency.",
+ "recommendation": "Entweder (a) alle nur-gebundelten Pakete nach devDependencies verschieben und für die 3 typ-referenzierten (monaco-editor, maplibre-gl, recharts) die Typen inlinen bzw. sie als optionale peerDependencies deklarieren, oder (b) Bundling aufgeben und Heavy-Deps als externals + optionale Peers ausliefern. Variante (a) ist der kleinste Eingriff: Runtime-Verhalten ändert sich nicht, nur der Install-Footprint der 7 Consumer sinkt um Hunderte MB. tailwindcss-animate in jedem Fall zu devDependencies.",
+ "source": "deps-bundle",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 215
+}

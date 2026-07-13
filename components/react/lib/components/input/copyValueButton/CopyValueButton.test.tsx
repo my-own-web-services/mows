@@ -31,9 +31,36 @@ describe(`CopyValueButton`, () => {
         expect(screen.getByText(`Copy hello`)).toBeInTheDocument();
     });
 
-    it(`omits the label when none is provided`, () => {
+    it(`omits the visible label when none is provided`, () => {
         const { container } = render(<CopyValueButton value={`hello`} />);
-        expect(container.querySelector(`span`)).toBeNull();
+        // The only span left is the visually-hidden live region; there is no
+        // visible label span.
+        expect(container.querySelector(`span:not(.sr-only)`)).toBeNull();
+    });
+
+    it(`is a real button reachable and named for assistive tech`, () => {
+        // A11Y: icon-only usage must still expose an accessible name and be a
+        // keyboard-operable <button>, not a bare clickable <div>.
+        render(<CopyValueButton value={`hello`} />);
+        const button = screen.getByRole(`button`, { name: `Copy` });
+        expect(button.tagName).toBe(`BUTTON`);
+    });
+
+    it(`uses the visible label as the accessible name when provided`, () => {
+        render(<CopyValueButton value={`hello`} label={`Copy hello`} />);
+        expect(
+            screen.getByRole(`button`, { name: `Copy hello` })
+        ).toBeInTheDocument();
+    });
+
+    it(`announces the copied state via a live region`, async () => {
+        const { container } = render(
+            <CopyValueButton value={`hello`} copiedLabel={`Copied!`} />
+        );
+        const status = container.querySelector(`[role="status"]`) as HTMLElement;
+        expect(status).toHaveTextContent(``);
+        (container.querySelector(`.CopyValueButton`) as HTMLElement).click();
+        await waitFor(() => expect(status).toHaveTextContent(`Copied!`));
     });
 
     it(`writes the value to the clipboard on click`, async () => {
@@ -46,7 +73,12 @@ describe(`CopyValueButton`, () => {
     it(`shows the copied title for ~1.5s after a copy`, async () => {
         vi.useFakeTimers();
         const { container } = render(
-            <CopyValueButton value={`hello`} label={`Copy`} title={`Click to copy`} />
+            <CopyValueButton
+                value={`hello`}
+                label={`Copy`}
+                title={`Click to copy`}
+                copiedLabel={`Copied!`}
+            />
         );
         const root = container.querySelector(`.CopyValueButton`) as HTMLElement;
 

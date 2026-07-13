@@ -12,6 +12,7 @@ import {
     VolumeX
 } from "lucide-react";
 import {
+    useCallback,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -283,6 +284,19 @@ export const ControlBar = ({
     const [hoverX, setHoverX] = useState<number | null>(null);
     const [previewThumbnail, setPreviewThumbnail] = useState<ThumbnailFrame | null>(null);
     const lastThumbReqRef = useRef(0);
+    // Live-capture frames (from `captureCurrentFrame`) are blob object URLs we
+    // own — the browser never frees them until they are revoked or the
+    // document unloads. Track the one currently displayed and revoke it
+    // whenever a newer capture replaces it, when the drag ends, and on
+    // unmount. Hover frames come from `getThumbnail` (manifest URLs or the
+    // frame grabber's own LRU), so those must NOT be revoked here.
+    const liveCaptureUriRef = useRef<string | null>(null);
+    const revokeLiveCapture = useCallback(() => {
+        if (liveCaptureUriRef.current !== null) {
+            URL.revokeObjectURL(liveCaptureUriRef.current);
+            liveCaptureUriRef.current = null;
+        }
+    }, []);
 
     const previewActive = (isSeekDragging || hoverX !== null) && seekMax > 0;
     const previewX = isSeekDragging
@@ -325,9 +339,26 @@ export const ControlBar = ({
         if (!captureCurrentFrame || !hasThumbnails) return;
         const requestId = ++lastThumbReqRef.current;
         void captureCurrentFrame().then((frame) => {
-            if (requestId === lastThumbReqRef.current && frame) setPreviewThumbnail(frame);
+            if (!frame) return;
+            if (requestId === lastThumbReqRef.current) {
+                // Free the previously displayed capture before replacing it.
+                revokeLiveCapture();
+                liveCaptureUriRef.current = frame.uri;
+                setPreviewThumbnail(frame);
+            } else {
+                // Superseded by a newer request before it could be shown —
+                // revoke its blob URL right away so it doesn't leak.
+                URL.revokeObjectURL(frame.uri);
+            }
         });
-    }, [isSeekDragging, status.currentTime, captureCurrentFrame, hasThumbnails]);
+    }, [isSeekDragging, status.currentTime, captureCurrentFrame, hasThumbnails, revokeLiveCapture]);
+
+    // Release the held live-capture blob URL when the drag ends (the tile is
+    // replaced by a hover frame or removed) and on unmount.
+    useEffect(() => {
+        if (!isSeekDragging) revokeLiveCapture();
+    }, [isSeekDragging, revokeLiveCapture]);
+    useEffect(() => () => revokeLiveCapture(), [revokeLiveCapture]);
 
     const handleTrackPointerMove = (e: PointerEvent<HTMLDivElement>): void => {
         const rect = trackRef.current?.getBoundingClientRect();
@@ -338,7 +369,7 @@ export const ControlBar = ({
     const handleTrackPointerLeave = (): void => {
         setHoverX(null);
     };
-    // Volume goes 0 – 1.5 (150 %). Anything above 1.0 is honoured by the
+    // Volume goes 0 – 4.0 (400 %). Anything above 1.0 is honoured by the
     // VideoViewer through a GainNode — see VideoViewer.setVolume. The
     // slider's scale matches the volume value directly (no /SLIDER_MAX
     // scaling) so the 100 % mark sits at a known absolute position.
@@ -387,7 +418,14 @@ export const ControlBar = ({
         <TooltipProvider delayDuration={400}>
             <div
                 role={`toolbar`}
-                aria-label={t.seek}
+                aria-label={t.playerControls}
+                // When auto-hidden the bar is only visually gone
+                // (opacity-0) — `inert` also pulls every button, slider and
+                // menu trigger out of the tab order so a keyboard user can't
+                // land an invisible focus ring on an off-screen control
+                // (WCAG 2.4.7). Keyboard interaction on the player re-reveals
+                // it (VideoViewer.handleKeyDown / handleFocus).
+                inert={!visible}
                 onPointerDown={onSurfacePointerDown}
                 onClick={stopPropagation}
                 style={style}
@@ -442,6 +480,9 @@ export const ControlBar = ({
                     )}
                     <Slider
                         aria-label={t.seek}
+                        // Announce the human-readable position (e.g. "1:23")
+                        // instead of Radix's bare 0–1000 numeric value.
+                        aria-valuetext={formatTimestamp(displayedTime)}
                         value={[sliderValue]}
                         min={0}
                         max={SLIDER_MAX}
@@ -460,7 +501,6 @@ export const ControlBar = ({
                             }
                             trackX={previewX}
                             trackWidth={trackWidth}
-                            strings={strings}
                         />
                     )}
                 </div>
@@ -504,9 +544,10 @@ export const ControlBar = ({
                             onPointerEnter={() => setVolumeHover(true)}
                             onPointerLeave={() => setVolumeHover(false)}
                         >
-                            {/* 100 % marker — fixed at 1.0 / VOLUME_SLIDER_MAX of
-                              * the interior width (= 66.67 %). The wrapper has
-                              * 8 px horizontal padding so we mirror that here. */}
+                            {/* 100 % marker — fixed at VOLUME_HUNDRED_PCT_RATIO
+                              * (= 1.0 / VOLUME_SLIDER_MAX = 25 %) of the interior
+                              * width. The wrapper has 8 px horizontal padding so
+                              * we mirror that here. */}
                             <span
                                 aria-hidden
                                 className={`pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-sm bg-white/80 shadow-[0_0_0_1px_rgba(0,0,0,0.45)]`}
@@ -531,8 +572,11 @@ export const ControlBar = ({
                                 className={`w-24`}
                             />
                             {volumeHover && (
+                                // Purely visual readout — the volume Slider
+                                // already announces its own value to AT, so
+                                // this stays out of the accessibility tree
+                                // (`aria-hidden`) without a contradictory role.
                                 <div
-                                    role={`tooltip`}
                                     aria-hidden
                                     className={`pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white shadow`}
                                 >

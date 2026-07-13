@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -179,10 +179,14 @@ describe(`HistoryPanel`, () => {
             manager.dispatchAction(`test.translated`);
         });
         // Give the action a translated label so the visible text differs from
-        // the raw actionId. Clone `t` (never mutate the shared baseEn).
-        rig.context.t = {
-            ...rig.context.t,
-            actions: { ...rig.context.t.actions, [`test.translated`]: `Verschoben Label` }
+        // the raw actionId. Build a fresh context (never mutate the shared baseEn
+        // or the read-only context fields).
+        rig.context = {
+            ...rig.context,
+            t: {
+                ...rig.context.t,
+                actions: { ...rig.context.t.actions, [`test.translated`]: `Verschoben Label` }
+            }
         };
         renderPanel(rig);
         const searchBox = screen.getByLabelText(baseEn.historyPanel.searchPlaceholder);
@@ -325,5 +329,143 @@ describe(`HistoryPanel`, () => {
         // No <img> appears in the rendered DOM; the literal text is what's
         // rendered, escaped by React's default text-node handling.
         expect(document.querySelector(`img[onerror]`)).toBeNull();
+    });
+
+    it(`resets the armed clear confirmation when the search changes, so a stale click can't wipe history`, async () => {
+        const user = userEvent.setup();
+        const rig = buildRig((manager) => {
+            manager.defineAction(makeUndoable(`actions.move`));
+            manager.dispatchAction(`actions.move`);
+        });
+        renderPanel(rig);
+        const clear = screen.getByRole(`button`, {
+            name: baseEn.historyPanel.clearButton
+        });
+        await user.click(clear);
+        // Armed: the confirmation label is now shown.
+        expect(clear).toHaveAccessibleName(baseEn.historyPanel.clearConfirmation);
+
+        // Typing in the search box must disarm the confirmation.
+        await user.type(
+            screen.getByLabelText(baseEn.historyPanel.searchPlaceholder),
+            `move`
+        );
+        expect(clear).toHaveAccessibleName(baseEn.historyPanel.clearButton);
+
+        // A click now only re-arms — it does NOT clear the (still-present) log.
+        await user.click(clear);
+        expect(rig.manager.getAuditLog().length).toBeGreaterThan(0);
+    });
+
+    it(`auto-resets the armed clear confirmation after the timeout`, async () => {
+        vi.useFakeTimers();
+        try {
+            const rig = buildRig((manager) => {
+                manager.defineAction(makeUndoable(`actions.move`));
+                manager.dispatchAction(`actions.move`);
+            });
+            renderPanel(rig);
+            const clear = screen.getByRole(`button`, {
+                name: baseEn.historyPanel.clearButton
+            });
+            // fireEvent (not userEvent) so we don't couple the click to the
+            // fake-timer clock — the click is synchronous here.
+            fireEvent.click(clear);
+            expect(clear).toHaveAccessibleName(baseEn.historyPanel.clearConfirmation);
+            // After the confirmation window elapses it disarms on its own.
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(3000);
+            });
+            expect(clear).toHaveAccessibleName(baseEn.historyPanel.clearButton);
+            expect(rig.manager.getAuditLog().length).toBeGreaterThan(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it(`clear button never resizes when armed (both labels are always laid out)`, () => {
+        const rig = buildRig((manager) => {
+            manager.defineAction(makeUndoable(`actions.move`));
+            manager.dispatchAction(`actions.move`);
+        });
+        renderPanel(rig);
+        // Both the idle and the confirmation label are present in the DOM at
+        // all times (one is visually hidden), so the button reserves the width
+        // of the longer label and arming can't reflow the toolbar.
+        expect(screen.getByText(baseEn.historyPanel.clearButton)).toBeInTheDocument();
+        expect(
+            screen.getByText(baseEn.historyPanel.clearConfirmation)
+        ).toBeInTheDocument();
+    });
+
+    it(`formats timestamps with the app language, not the browser locale`, () => {
+        // Pin the clock BEFORE dispatch so the audit entry records the fixed
+        // timestamp (read-only on AuditEntry — set it at the source instead of
+        // mutating the frozen log entry afterwards).
+        const fixed = Date.UTC(2020, 0, 1, 13, 5, 9);
+        vi.useFakeTimers();
+        vi.setSystemTime(fixed);
+        try {
+            const rig = buildRig((manager) => {
+                manager.defineAction(makeUndoable(`actions.move`));
+                manager.dispatchAction(`actions.move`);
+            });
+            // Force a de-DE language via a fresh context (currentLanguage is a
+            // read-only context field) so we can assert against the Intl output
+            // for that exact locale (24h, no AM/PM).
+            rig.context = {
+                ...rig.context,
+                currentLanguage: { code: `de-DE`, name: `Deutsch` } as never
+            };
+            renderPanel(rig);
+            const expected = new Intl.DateTimeFormat(`de-DE`, {
+                timeStyle: `medium`
+            }).format(new Date(fixed));
+            expect(screen.getByText(expected)).toBeInTheDocument();
+            // Sanity: German medium time is 24h, so it must not contain an AM/PM marker.
+            expect(expected).not.toMatch(/AM|PM/);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it(`disables every "undo to here" button while an undo loop is in flight`, async () => {
+        let resolveInvert: (() => void) | undefined;
+        const invertGate = new Promise<void>((resolve) => {
+            resolveInvert = resolve;
+        });
+        // An invertAction that blocks until we resolve it, so the loop stays
+        // in flight and we can observe the disabled state deterministically.
+        const invert = vi.fn(() => invertGate);
+        const rig = buildRig((manager) => {
+            manager.defineAction(makeUndoable(`actions.a`, `Files`, { invertAction: invert }));
+            manager.defineAction(makeUndoable(`actions.b`, `Files`, { invertAction: invert }));
+            manager.dispatchAction(`actions.a`);
+            manager.dispatchAction(`actions.b`);
+        });
+        renderPanel(rig);
+        const buttons = screen.getAllByRole(`button`, {
+            name: baseEn.historyPanel.undoToHere
+        });
+        expect(buttons).toHaveLength(2);
+        expect(buttons[0]!).not.toBeDisabled();
+
+        // fireEvent so we don't await the (deliberately blocked) async loop.
+        fireEvent.click(buttons[0]!);
+        // While the first loop awaits the blocked invert, all undo buttons are
+        // disabled so a second click can't start an interleaved loop.
+        await waitFor(() => {
+            for (const b of screen.getAllByRole(`button`, {
+                name: baseEn.historyPanel.undoToHere
+            })) {
+                expect(b).toBeDisabled();
+            }
+        });
+
+        // Let the loop finish; buttons re-enable once it settles.
+        await act(async () => {
+            resolveInvert?.();
+            await invertGate;
+        });
     });
 });

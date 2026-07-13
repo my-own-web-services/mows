@@ -3,16 +3,18 @@
  *  so clicks fall through to it, while each chip re-enables pointer events) —
  *  that keeps every interactive surface a real library Button. */
 
-import { useMemo } from "react";
-import { startOfDay } from "date-fns";
+import { useEffect, useMemo, useState } from "react";
+import { addDays, startOfDay } from "date-fns";
 
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 import {
     byStartThenLength,
     dayKey,
     eventOnDay,
+    getDateTimeFormat,
     isSameDay,
     isSameMonth,
     monthMatrix,
@@ -49,7 +51,17 @@ const MonthView = ({
 }: MonthViewProps) => {
     const weeks = monthMatrix(date, weekStartsOn);
     const headings = weekdayHeadings(locale, weekStartsOn);
-    const today = new Date();
+
+    // The today-highlight must roll over at midnight rather than freeze at the
+    // render that mounted the calendar. Re-tick on the next local midnight (the
+    // only boundary a day-granularity highlight can change on) and clean up on
+    // unmount, so a month view left open past midnight moves the ring forward.
+    const [today, setToday] = useState(() => new Date());
+    useEffect(() => {
+        const nextMidnight = addDays(startOfDay(today), 1).getTime();
+        const timeoutId = setTimeout(() => setToday(new Date()), nextMidnight - Date.now());
+        return () => clearTimeout(timeoutId);
+    }, [today]);
 
     // Bucket events per day once instead of filtering the whole array in each of
     // the ~42 cells on every render. Keyed on the stable month range.
@@ -67,7 +79,9 @@ const MonthView = ({
 
     const slotFor = (day: Date): SlotInfo => {
         const start = startOfDay(day);
-        return { start, end: new Date(start.getTime() + 86_400_000), allDay: true, view: `month` };
+        // Next midnight via addDays (DST-aware) — `+ 86_400_000` would land on
+        // 23:00 / 01:00 on a DST-transition day instead of the next midnight.
+        return { start, end: addDays(start, 1), allDay: true, view: `month` };
     };
 
     return (
@@ -82,11 +96,17 @@ const MonthView = ({
                     </div>
                 ))}
             </div>
-            <div
-                className={`grid flex-1 grid-cols-7`}
-                style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}
-            >
-                {weeks.flat().map((day) => {
+            {/* Wrap the weeks grid in a scroll container so a 6-week month at
+                the component's own minimum height (30rem) scrolls instead of
+                crushing each `min-h-24` cell below its content — which made
+                rows overlap and hid the "+N more" affordance. Rows keep a 6rem
+                floor and grow to fill (1fr) when there is room. */}
+            <ScrollArea className={`min-h-0 flex-1`} viewportClassName={`[&>div]:h-full`}>
+                <div
+                    className={`grid h-full min-h-full grid-cols-7`}
+                    style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(6rem, 1fr))` }}
+                >
+                    {weeks.flat().map((day) => {
                     const inMonth = isSameMonth(day, date);
                     const isToday = isSameDay(day, today);
                     const dayEvents = eventsByDay.get(dayKey(day)) ?? [];
@@ -104,7 +124,12 @@ const MonthView = ({
                             <Button
                                 variant={`ghost`}
                                 onClick={() => onSelectSlot?.(slotFor(day))}
-                                aria-label={`${strings.addEvent} – ${day.toDateString()}`}
+                                aria-label={`${strings.addEvent} – ${getDateTimeFormat(locale, {
+                                    weekday: `long`,
+                                    day: `numeric`,
+                                    month: `long`,
+                                    year: `numeric`
+                                }).format(day)}`}
                                 className={cn(
                                     `absolute inset-0 h-full w-full rounded-none p-0`,
                                     `hover:bg-accent/40`
@@ -166,7 +191,8 @@ const MonthView = ({
                         </div>
                     );
                 })}
-            </div>
+                </div>
+            </ScrollArea>
         </div>
     );
 };

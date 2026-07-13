@@ -80,4 +80,31 @@ describe(`ensureShikiMonacoReady`, () => {
         await ensureShikiMonacoReady(m as never);
         expect(setLanguageConfiguration.mock.calls.length).toBe(firstCallCount);
     });
+
+    it(`resets the promise cache after failure so a transient error is retryable`, async () => {
+        // Verify the fix for "rejected promise cached forever" — a shiki
+        // init failure (e.g. network error, CSP blocking WASM) must not
+        // permanently block every subsequent CodeViewer mount. After
+        // rejection, the module-level cache must be cleared so the next
+        // call starts a fresh attempt.
+        const { getShikiHighlighter } = await import(`./shikiHighlighter`);
+        const { ensureShikiMonacoReady } = await import(`./shikiBridge`);
+        const { m } = buildMonacoStub();
+
+        // Clear any call history from prior tests in this describe block.
+        vi.mocked(getShikiHighlighter).mockClear();
+
+        // First attempt: fail with a transient error.
+        vi.mocked(getShikiHighlighter).mockRejectedValueOnce(new Error(`network failure`));
+        await expect(ensureShikiMonacoReady(m as never)).rejects.toThrow(`network failure`);
+
+        // After the rejection settles, the cache must be cleared so the
+        // next call creates a fresh attempt (calls getShikiHighlighter again).
+        vi.mocked(getShikiHighlighter).mockResolvedValueOnce({} as never);
+        await ensureShikiMonacoReady(m as never);
+
+        // getShikiHighlighter must have been invoked exactly twice:
+        // once for the failed attempt and once for the successful retry.
+        expect(vi.mocked(getShikiHighlighter)).toHaveBeenCalledTimes(2);
+    });
 });

@@ -83,8 +83,8 @@ const TEST_FILE = `lib/components/dateTime/dateTimeDisplay/DateTimeDisplay.test.
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.formatsTimestamp, testFile: TEST_FILE, testName: `renders a formatted timestamp without throwing`, testLine: 62 },
-    { statement: statements.utcNaive, testFile: TEST_FILE, testName: `renders a naive UTC datetime when utcTime is set`, testLine: 73 }
+    { statement: statements.formatsTimestamp, testFile: TEST_FILE, testName: `renders a formatted timestamp without throwing`, testLine: 84 },
+    { statement: statements.utcNaive, testFile: TEST_FILE, testName: `renders a naive UTC datetime when utcTime is set`, testLine: 95 }
 ];
 
 export const DateTimeDisplayDocPage = () => {
@@ -147,6 +147,10 @@ export const DateTimeDisplayDocPage = () => {
                 </ExpandableCode>
             </DocSection>
 
+            {/* RTL prose-only (contract-blessed skip): the output is a single
+                inline text node whose BIDI ordering is handled by the browser
+                from the locale — the wrapper is layout-neutral, so a dir="rtl"
+                ExampleCard would only re-verify browser BIDI, not our layout. */}
             <DocSection id={ANCHOR.rtl} title={doc.rtl.title} description={doc.rtl.body} />
 
             <DocSection

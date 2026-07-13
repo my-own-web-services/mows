@@ -1,0 +1,12 @@
+{
+ "title": "react-icons used in the harness and imageEditor example instead of lucide-react",
+ "file": "src/examples/harness/ExampleCard.tsx:2",
+ "severity": "minor",
+ "category": "DOC",
+ "evidence": "`import { LuMaximize2 } from \"react-icons/lu\";` (ExampleCard.tsx:2) and `import { LuPencil } from \"react-icons/lu\";` (src/examples/imageEditor/Default.tsx:2) — the only two react-icons imports in the repo; everything else uses lucide-react, which ships identical `Maximize2`/`Pencil` icons (react-icons/lu is a repackaged Lucide). Project rule: lucide-react icons only. This also drags the react-icons dependency (package.json:126) into the build and into the copy-paste example source readers see.",
+ "recommendation": "Swap both imports to lucide-react (`Maximize2`, `Pencil`) and drop react-icons from package.json.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 233
+}

@@ -1,0 +1,53 @@
+{
+ "component": "lib/components/input/colorCurves",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 3
+ },
+ "findings": [
+  {
+   "title": "ColorCurves keyboard focus indicator on curve points is a no-op: Tailwind ring (box-shadow) does not render on SVG <circle>, and outline is removed",
+   "file": "lib/components/input/colorCurves/ColorCurves.tsx:710",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`className={cn(\\`outline-none focus-visible:ring-2 focus-visible:ring-ring\\`, ...)}` on the focusable `<circle tabIndex={0} role=\\`slider\\`>` (lines 675-715). Tailwind's `ring-*` is implemented via `box-shadow`, which browsers do not paint on SVG shape elements — so the intended focus ring never appears while `outline-none` suppresses the UA default. The only visible cue is the active-halo (r 9 + strokeOpacity 0.35) driven by `onFocus={() => setActivePointIndex(i)}` (line 692), which is shared with pointer-drag state and never cleared on blur, so it is ambiguous and goes stale.",
+   "recommendation": "Use an SVG-compatible indicator: `focus-visible:outline` (outline works on SVG elements in modern browsers) or toggle a dedicated focus stroke/halo from `onFocus`/`onBlur`, clearing it on blur.",
+   "source": "a11y:input",
+   "mergedSources": [
+    "a11y:input",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 9
+  },
+  {
+   "title": "ColorCurves channel switcher: role=\"tablist\"/\"tab\" without the tabs keyboard pattern, built from raw <button> elements",
+   "file": "lib/components/input/colorCurves/ColorCurves.tsx:492",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`<div role={\\`tablist\\`}>` (line 492) containing raw `<button type=\\`button\\` role={\\`tab\\`} aria-selected=...>` (lines 498-501): no roving tabindex, no Left/Right arrow navigation, no `aria-controls`/`tabpanel` counterpart — AT announces \"tab 1 of 4\" and users expect arrow-key switching that doesn't exist. The buttons are raw HTML controls outside ui/ (rule 1) and carry no focus-visible ring classes, unlike every ui/ primitive.",
+   "recommendation": "Use the ui/ Tabs primitive (Radix implements roving tabindex + arrow keys), or drop the tab roles in favor of a `role=\"radiogroup\"`/ToggleGroup semantic; either way replace the raw buttons with ui/ components.",
+   "source": "a11y:input",
+   "mergedSources": [
+    "a11y:input",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 10
+  },
+  {
+   "title": "ColorCurves: index-as-key on insertable/deletable curve points plus index-based activePointIndex that goes stale across channel switches",
+   "file": "lib/components/input/colorCurves/ColorCurves.tsx:664,232-234,219-228",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`activePoints.map((p, i) => <g key={i}>...)` — points are sorted by x (curveMath.ts:39 `cloned.sort(...)`) and inserted/deleted mid-list, so keys shift identity on every add/delete; the focusable `<circle tabIndex={0}>` keeps DOM focus while representing a different point, and its aria-valuenow/label swap under the user. Separately, `activePointIndex` is a bare array index that `setActiveChannel` (:222-228) never resets — switch from R (point 2 active) to G and the G channel's point at index 2 renders with the active ring/enlarged radius (r=9, strokeOpacity 0.35 at :668-671) despite never being touched.",
+   "recommendation": "Key each point group by a stable identity (e.g. rounded `\\`${p.x}\\``, unique after dedupe) and reset `activePointIndex` to null inside setActiveChannel.",
+   "source": "react:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 24
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Hardcoded crossOrigin=\"anonymous\" on the main <video> breaks playback of CORS-less cross-origin sources",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:770",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "`crossOrigin={`anonymous`}` with the comment \"Cross-origin sources that don't return CORS headers still play — the capture just fails gracefully\". That claim is wrong for progressive playback: with crossorigin=\"anonymous\" the media fetch is a CORS-mode request, and a cross-origin server that omits Access-Control-Allow-Origin causes the load itself to fail (MEDIA_ERR_SRC_NOT_SUPPORTED) — the video does not play at all. This affects both the native fallback (src set directly) and Shaka's src= mode for plain video/*. FileViewer's contract explicitly makes URL resolution the consumer's responsibility, so cross-origin CDN URLs are an expected input.",
+ "recommendation": "Only set crossOrigin when capture is actually viable (e.g. same-origin src or an opt-in prop like `corsCapture`), or retry the load without crossOrigin on a media error and permanently set captureBlocked in that session. Fix the misleading comment.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 261
+}

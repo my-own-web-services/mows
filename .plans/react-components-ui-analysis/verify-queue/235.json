@@ -1,0 +1,12 @@
+{
+ "title": "TranslationsGuide teaches a raw-<button> + emoji-as-icon snippet that the library's own rules forbid",
+ "file": "src/guides/TranslationsGuide.tsx:334",
+ "severity": "minor",
+ "category": "DOC",
+ "evidence": "SWITCH_RUNTIME_SNIPPET (TranslationsGuide.tsx:334-354) is copy-paste guidance for consumers and models `{languages.map((lang) => (<button key={lang.code} onClick={() => setLanguage(lang)} ...>{lang.emoji} {lang.originalName}</button>))}` — a raw HTML button (banned for app code by CLAUDE.md:244-259 and rule 1) using an emoji as the icon (rule 5). The trailing comment even concedes '<LanguagePicker> component does the same thing with built-in keyboard navigation', i.e. the snippet demonstrates the anti-pattern first.",
+ "recommendation": "Rewrite the snippet on the exported `<Button variant=\"ghost\">` primitive (dropping the emoji or rendering it as content next to a proper label), or lead with the `<LanguagePicker>` usage and frame the manual version purely as the underlying setLanguage() API call.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 235
+}

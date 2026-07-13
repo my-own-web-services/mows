@@ -1,6 +1,6 @@
 import update from "immutability-helper";
 import cloneDeep from "lodash/cloneDeep";
-import { RefreshCw } from "lucide-react";
+import { Inbox, RefreshCw } from "lucide-react";
 import React, { CSSProperties, Component, JSX, createRef } from "react";
 import AutoSizer from "react-virtualized-auto-sizer";
 import { FixedSizeList } from "react-window";
@@ -29,7 +29,7 @@ import {
 } from "./dragBus";
 import { getSelectedCount, getSelectedItems } from "./utils";
 
-interface ResourceListProps<ResourceType> {
+export interface ResourceListProps<ResourceType> {
     /**
      A DOM wide unique ID for the list instance.
      */
@@ -46,9 +46,11 @@ interface ResourceListProps<ResourceType> {
     readonly rowHandlers: ListRowHandler<ResourceType>[];
 
     /**
-     * The initial row handler to use. This has to match one of the names of the provided row handlers.
+     * The initial row handler to use. This has to match the `id` of one
+     * of the provided row handlers. Optional — defaults to the first
+     * entry in `rowHandlers` when omitted.
      */
-    readonly initialRowHandler: string;
+    readonly initialRowHandler?: string;
 
     /**
      A function that gets the resource in from the server/db and returns it. This has to be implemented in a specific way to support the infinite scrolling.
@@ -112,7 +114,7 @@ interface ResourceListState<ResourceType> {
 
     readonly lastSelectedItemIndex?: number;
     readonly arrowKeyShiftSelectItemIndex?: number;
-    readonly scrollOffset: number;
+    readonly scrollbarWidth: number;
     readonly width: number | null;
     readonly height: number | null;
     readonly sortBy: string;
@@ -120,6 +122,7 @@ interface ResourceListState<ResourceType> {
     readonly currentRowHandler: ListRowHandler<ResourceType>;
     readonly dropIndicatorBeforeIndex: number | null;
     readonly dragSession: DragSession | null;
+    readonly initialLoadComplete: boolean;
 }
 
 export default class ResourceList<ResourceType extends BaseResource> extends Component<
@@ -135,24 +138,42 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
     lastStartIndex = 0;
     contextMenuRender: JSX.Element;
     dragUnsubscribe: (() => void) | null = null;
+    // Scroll position is kept off React state so a plain scroll does not
+    // re-render the whole virtualized subtree on every tick (react-window
+    // already handles its own row updates). We only force a re-render while
+    // a drop indicator is on screen and has to track the scroll position.
+    scrollOffsetRef = 0;
 
     constructor(props: ResourceListProps<ResourceType>) {
         super(props);
         this.contextMenuRender = <></>;
+
+        // Bind every handler to this list up front so their
+        // context-driven labels (the translated `name`) resolve even
+        // before a handler is activated. A handler instance must not be
+        // shared across two mounted lists — it binds to whichever mounts
+        // last.
+        this.props.rowHandlers.forEach((h) => {
+            //@ts-expect-error resourceList is assigned by the owning list
+            h.resourceList = this;
+        });
 
         this.state = {
             resources: [],
             totalItemCount: 0,
             committedSearch: ``,
             selectedItems: [],
-            scrollOffset: 0,
+            scrollbarWidth: 0,
             width: null,
             height: null,
             sortBy: this.props.defaultSortBy ?? `CreatedTime`,
             sortDirection: this.props.defaultSortDirection ?? SortDirection.Descending,
-            currentRowHandler: this.getRowHandlerById(this.props.initialRowHandler)!,
+            currentRowHandler: this.getRowHandlerById(
+                this.props.initialRowHandler ?? this.props.rowHandlers[0]!.id
+            )!,
             dropIndicatorBeforeIndex: null,
-            dragSession: null
+            dragSession: null,
+            initialLoadComplete: false
         };
 
         log.debug(`ResourceList initial state:`, this.state);
@@ -189,6 +210,23 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
         ) {
             await this.loadItems(LoadItemMode.NewId);
         }
+        // A scrollbar only appears once content overflows, which happens
+        // a commit after the rows render — measure here rather than
+        // hardcoding a platform-specific width.
+        this.measureScrollbarWidth();
+    };
+
+    // Measure the real vertical scrollbar width of the scroll container so
+    // the (non-scrolling) header can reserve exactly that much space and
+    // stay column-aligned with the rows. macOS/mobile overlay scrollbars
+    // are 0px, Windows is ~17px, Linux themes vary — never assume a value.
+    measureScrollbarWidth = () => {
+        const el = this.listOuterRef.current;
+        if (!el) return;
+        const width = el.offsetWidth - el.clientWidth;
+        if (width >= 0 && width !== this.state.scrollbarWidth) {
+            this.setState({ scrollbarWidth: width });
+        }
     };
 
     getCurrentVisibleItemsRange = (
@@ -211,7 +249,7 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
         }
 
         const currentlyVisibleItemRange = this.getCurrentVisibleItemsRange(
-            mode === LoadItemMode.NewId ? 0 : this.state.scrollOffset
+            mode === LoadItemMode.NewId ? 0 : this.scrollOffsetRef
         );
 
         let { startIndex, limit } = this.state.currentRowHandler.getStartIndexAndLimit(
@@ -230,7 +268,8 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
             fromIndex: startIndex,
             limit,
             sortBy: this.state.sortBy,
-            sortDirection: this.state.sortDirection
+            sortDirection: this.state.sortDirection,
+            search: this.state.committedSearch
         });
 
         this.moreItemsLoading = false;
@@ -252,7 +291,12 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
                 selectedItemsLength: selectedItems.length
             });
 
-            return { resources: items, totalItemCount: totalCount, selectedItems };
+            return {
+                resources: items,
+                totalItemCount: totalCount,
+                selectedItems,
+                initialLoadComplete: true
+            };
         });
     };
 
@@ -270,7 +314,8 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
             fromIndex: startIndex,
             limit,
             sortBy: this.state.sortBy,
-            sortDirection: this.state.sortDirection
+            sortDirection: this.state.sortDirection,
+            search: this.state.committedSearch
         });
 
         const updatedItems = update(this.state.resources, {
@@ -290,6 +335,7 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
             //@ts-expect-error
             this.infiniteLoaderRef.current?.resetloadMoreItemsCache(true);
             this.loadItems(LoadItemMode.NewId);
+            this.props.handlers?.onSearch?.(search);
         });
     };
 
@@ -297,6 +343,7 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
         //@ts-expect-error
         this.infiniteLoaderRef.current?.resetloadMoreItemsCache(true);
         await this.loadItems(LoadItemMode.Reload);
+        this.props.handlers?.onRefresh?.();
     };
 
     onItemClick = async (
@@ -312,30 +359,8 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
         const afterStateUpdate = () =>
             this.props.handlers?.onSelect?.(this.getSelectedItems(), item);
 
-        if (e.ctrlKey) {
-            const selectedItems = cloneDeep(this.state.selectedItems);
-            const currentSelectionState = this.state.selectedItems[index];
-            selectedItems[index] = currentSelectionState === true ? undefined : true;
-
-            const lastSelectedItemIndex = (() => {
-                if (index === this.state.lastSelectedItemIndex || currentSelectionState) {
-                    return undefined;
-                }
-
-                return index;
-            })();
-
-            this.setState(
-                update(this.state, {
-                    selectedItems: {
-                        $set: selectedItems
-                    },
-                    lastSelectedItemIndex: {
-                        $set: lastSelectedItemIndex
-                    }
-                }),
-                afterStateUpdate
-            );
+        if (e.ctrlKey || e.metaKey) {
+            this.toggleItemSelection(index, item);
         } else if (e.shiftKey) {
             const toBeSet = await (async () => {
                 const state = this.state;
@@ -409,6 +434,37 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
         }
     };
 
+    /**
+     * Additively toggles a single item's selection (the same semantics
+     * as Ctrl/Cmd-clicking a row). Used by the per-row selection
+     * checkbox so it does not have to smuggle a fake `ctrlKey` through a
+     * synthetic mouse event.
+     */
+    toggleItemSelection = (index: number, item: ResourceType) => {
+        const selectedItems = cloneDeep(this.state.selectedItems);
+        const currentSelectionState = this.state.selectedItems[index];
+        selectedItems[index] = currentSelectionState === true ? undefined : true;
+
+        const lastSelectedItemIndex = (() => {
+            if (index === this.state.lastSelectedItemIndex || currentSelectionState) {
+                return undefined;
+            }
+            return index;
+        })();
+
+        this.setState(
+            update(this.state, {
+                selectedItems: {
+                    $set: selectedItems
+                },
+                lastSelectedItemIndex: {
+                    $set: lastSelectedItemIndex
+                }
+            }),
+            () => this.props.handlers?.onSelect?.(this.getSelectedItems(), item)
+        );
+    };
+
     isItemRangeLoaded = (startIndex: number, endIndex: number) => {
         const { resources: items } = this.state;
         for (let i = startIndex; i < endIndex; i++) {
@@ -432,7 +488,14 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
         scrollOffset: number;
         scrollUpdateWasRequested: boolean;
     }) => {
-        this.setState({ scrollOffset });
+        this.scrollOffsetRef = scrollOffset;
+        // Only re-render when a drop indicator is currently painted and
+        // must follow the scroll — otherwise a plain scroll would re-render
+        // the entire list subtree (header, AutoSizer, InfiniteLoader) on
+        // every tick for nothing.
+        if (this.state.dropIndicatorBeforeIndex !== null) {
+            this.forceUpdate();
+        }
     };
 
     getItemKey = (index: number) => {
@@ -448,16 +511,13 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
         scaledWidth: number;
         width: number;
     }) => {
-        this.setState({ width, height });
-    };
-
-    onAddResourceClick = () => {
-        this.props.handlers?.onCreateClick?.();
+        this.setState({ width, height }, this.measureScrollbarWidth);
     };
 
     updateRowHandler = (rowHandlerId: string) => {
         const rowHandler = this.getRowHandlerById(rowHandlerId);
         this.setState({ currentRowHandler: rowHandler });
+        this.props.handlers?.onListTypeChange?.(rowHandlerId);
     };
 
     /**
@@ -719,8 +779,7 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
 
     getRowHandlerById = (id: string) => {
         const rowHandler = this.props.rowHandlers.find((r) => r.id === id);
-        if (!rowHandler)
-            throw new Error(`No row handler found with name ${this.props.initialRowHandler}`);
+        if (!rowHandler) throw new Error(`No row handler found with name ${id}`);
 
         //@ts-expect-error
         rowHandler.resourceList = this;
@@ -749,22 +808,23 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
     };
 
     deselectAll = () => {
+        // Clearing the selection needs no data at all — never fetch the
+        // whole dataset just to uncheck the header checkbox. Reset the
+        // selection and report the empty result.
         this.setState(
             {
-                selectedItems: new Array(this.state.totalItemCount).fill(false)
+                selectedItems: [],
+                lastSelectedItemIndex: undefined,
+                arrowKeyShiftSelectItemIndex: undefined
             },
-            async () => {
-                await this.loadItems(LoadItemMode.All);
-                this.props.handlers?.onSelect?.(
-                    this.getSelectedItems(),
-                    this.state.resources[this.state.lastSelectedItemIndex ?? 0]
-                );
+            () => {
+                this.props.handlers?.onSelect?.([], undefined);
             }
         );
     };
 
     handleCommonHotkeys = (e: React.KeyboardEvent<HTMLDivElement>) => {
-        if (e.ctrlKey) {
+        if (e.ctrlKey || e.metaKey) {
             if (e.key === `a`) {
                 e.preventDefault();
                 this.selectAll();
@@ -773,8 +833,13 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
     };
 
     onListKeyDown = async (e: React.KeyboardEvent<HTMLDivElement>) => {
-        e.preventDefault();
-
+        // Only swallow the keys the list actually handles. A blanket
+        // preventDefault here would trap the keyboard: Tab could no
+        // longer move focus out of the list (WCAG 2.1.2), Space could
+        // not toggle the row checkboxes, and browser shortcuts (copy,
+        // refresh, …) would be eaten. handleCommonHotkeys calls
+        // preventDefault for Ctrl/Cmd+A itself; arrow-key handling
+        // prevents default below only once it has a result to apply.
         this.handleCommonHotkeys(e);
 
         const selectedItemsAfterKeypress =
@@ -788,6 +853,10 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
             );
 
         if (selectedItemsAfterKeypress === undefined) return;
+
+        // A navigation key was handled — stop the default (page scroll on
+        // arrows, etc.) now that we know we own this keypress.
+        e.preventDefault();
 
         const { scrollToRowIndex, nextSelectedItemIndex, arrowKeyShiftSelectItemIndex } =
             selectedItemsAfterKeypress;
@@ -828,8 +897,12 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
 
     scrollToRow = (index?: number) => {
         if (index === undefined) return;
-        // @ts-expect-error
-        this.infiniteLoaderRef.current._listRef.scrollToItem(index);
+        // @ts-expect-error react-window-infinite-loader exposes its inner
+        // FixedSizeList only through the undocumented private `_listRef`.
+        // Guard both the ref and the field so a call that happens before
+        // AutoSizer has rendered children (e.g. loadItems(NewId) from
+        // componentDidUpdate at 0x0 size) is a no-op instead of a TypeError.
+        this.infiniteLoaderRef.current?._listRef?.scrollToItem(index);
     };
 
     renderCrossListOverlay = () => {
@@ -872,7 +945,7 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
         // Position the 2px line at the boundary `idx` would land on, in
         // the list's scroll space: 0 = above row 0, totalRowCount =
         // below the last row.
-        const top = idx * rowHeight - this.state.scrollOffset;
+        const top = idx * rowHeight - this.scrollOffsetRef;
         return (
             <div
                 aria-hidden
@@ -937,8 +1010,39 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
         );
     };
 
+    renderEmptyState = () => {
+        const { t } = this.context!;
+        return (
+            <div
+                className={`ResourceListEmptyState text-muted-foreground flex h-full w-full flex-col items-center justify-center gap-2 p-8 text-center`}
+                role={`status`}
+            >
+                <Inbox aria-hidden className={`size-8 opacity-60`} />
+                <p className={`text-foreground text-sm font-medium`}>
+                    {t.resourceList.emptyTitle}
+                </p>
+                <p className={`text-xs`}>{t.resourceList.emptyDescription}</p>
+            </div>
+        );
+    };
+
     render = () => {
+        const { t } = this.context!;
         const totalRowCount = this.state.currentRowHandler.getRowCount(this.state.totalItemCount);
+
+        // Only show the empty state once the first fetch has resolved —
+        // otherwise a freshly-mounted list would flash "nothing here"
+        // before its data arrives.
+        const isEmpty = this.state.initialLoadComplete && this.state.totalItemCount === 0;
+
+        // aria-activedescendant must reference a rendered element id; the
+        // selected row's id is `${listInstanceId}-option-${index}`. Only
+        // set it when there is an active selection (and the list is not
+        // empty) so we never point at a non-existent node.
+        const activeDescendantId =
+            !isEmpty && this.state.lastSelectedItemIndex !== undefined
+                ? `${this.props.listInstanceId}-option-${this.state.lastSelectedItemIndex}`
+                : undefined;
 
         const minimumBatchSize = this.state.currentRowHandler.getMinimumBatchSize(
             this.state.totalItemCount
@@ -963,10 +1067,17 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
                 {this.listHeader()}
                 {this.state.currentRowHandler.headerRenderer?.()}
                 <div
-                    className={`OuterResourceList relative h-full w-full focus:outline-none`}
+                    className={`OuterResourceList focus-visible:ring-ring relative h-full w-full focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none`}
                     onKeyDown={this.onListKeyDown}
                     tabIndex={0}
+                    role={isEmpty ? undefined : `listbox`}
+                    aria-multiselectable={isEmpty ? undefined : true}
+                    aria-label={isEmpty ? undefined : t.resourceList.listLabel}
+                    aria-activedescendant={activeDescendantId}
                 >
+                    {isEmpty ? (
+                        this.renderEmptyState()
+                    ) : (
                     <AutoSizer onResize={this.updateDimensions}>
                         {({ height, width }) => {
                             return (
@@ -1020,7 +1131,8 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
                                                     dropTargetAcceptsTypes:
                                                         this.props.dropTargetAcceptsTypes,
                                                     handlers: {
-                                                        onItemClick: this.onItemClick
+                                                        onItemClick: this.onItemClick,
+                                                        onToggleSelect: this.toggleItemSelection
                                                     },
                                                     functions: {
                                                         getSelectedItems: this.getSelectedItems,
@@ -1055,6 +1167,7 @@ export default class ResourceList<ResourceType extends BaseResource> extends Com
                             );
                         }}
                     </AutoSizer>
+                    )}
                 </div>
                 {this.debugBar()}
             </div>

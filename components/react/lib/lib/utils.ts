@@ -5,6 +5,26 @@ export const cn = (...inputs: ClassValue[]) => {
     return twMerge(clsx(inputs));
 };
 
+/**
+ * Resolve the `ScrollBehavior` for a programmatic scroll while honouring the
+ * user's `prefers-reduced-motion` setting. Motion-sensitive users get an
+ * instant (`"auto"`) jump instead of an animated (`"smooth"`) scroll (web
+ * design rule 9). Falls back to the requested behaviour when `matchMedia` is
+ * unavailable (SSR / very old jsdom).
+ */
+export const resolveScrollBehavior = (
+    preferred: ScrollBehavior = `smooth`
+): ScrollBehavior => {
+    if (
+        typeof window !== `undefined` &&
+        typeof window.matchMedia === `function` &&
+        window.matchMedia(`(prefers-reduced-motion: reduce)`).matches
+    ) {
+        return `auto`;
+    }
+    return preferred;
+};
+
 export const formatFileSizeToHumanReadable = (maybe_bigint_bytes: bigint | number): string => {
     const bytes = Number(maybe_bigint_bytes);
     // Added `PiB` + `EiB` so very large sizes don't render `2.3 undefined`

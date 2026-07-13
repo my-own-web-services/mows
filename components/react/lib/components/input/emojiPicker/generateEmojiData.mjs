@@ -26,6 +26,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 /** @type {Array<{emoji:string,label:string,tags?:string[],group?:number,order?:number,skins?:unknown[]}>} */
 const data = require("emojibase-data/en/data.json");
+/** @type {Array<{emoji:string,label:string,tags?:string[]}>} */
+const dataDe = require("emojibase-data/de/data.json");
 const pkg = require("emojibase-data/package.json");
 
 // emojibase group id → our picker category id. Group 2 ("component": skin-tone
@@ -122,4 +124,57 @@ console.log(
     `emojiData.generated.ts: ${rows.length} emoji from emojibase-data@${pkg.version} ` +
         `(${rows.filter((r) => r.hasSkinTone).length} skin-toneable, ` +
         `${rows.filter((r) => r.category === `flags`).length} flags)`
+);
+
+// --- German localization overlay ---------------------------------------
+// Emit a parallel table of localized name + keywords, keyed by the SAME base
+// emoji chars (and in the same order) as the English set. `<EmojiPicker>`
+// lazy-loads this chunk only when a German locale is active, then uses it for
+// cell titles / aria-labels and unions its keywords into the search corpus.
+/** @type {Map<string, {label:string,tags?:string[]}>} */
+const deByEmoji = new Map(dataDe.map((e) => [e.emoji, e]));
+const deRows = rows.map((r) => {
+    const d = deByEmoji.get(r.char);
+    return {
+        char: r.char,
+        name: d ? d.label : r.name,
+        keywords: d ? Array.from(new Set(d.tags ?? [])).join(` `) : r.keywords
+    };
+});
+
+const deBody = deRows
+    .map(
+        (r) =>
+            `    [${JSON.stringify(r.char)}, ${JSON.stringify(r.name)}, ` +
+            `${JSON.stringify(r.keywords)}]`
+    )
+    .join(`,\n`);
+
+const deOut = `/* eslint-disable */
+// AUTO-GENERATED — DO NOT EDIT BY HAND.
+//
+// German (de-DE) localization overlay for <EmojiPicker>, derived from
+// emojibase-data@${pkg.version} (Unicode CLDR, \`de\` locale). Regenerate with
+// \`pnpm run generate:emoji\`; \`build:lib\` runs it automatically.
+//
+// Rows are [char, name, keywords] and align 1:1 (same chars, same order) with
+// emojiData.generated.ts so the two tables can be zipped by index or looked up
+// by char.
+
+export type GeneratedEmojiRowDe = readonly [
+    char: string,
+    name: string,
+    keywords: string
+];
+
+export const GENERATED_EMOJIS_DE: ReadonlyArray<GeneratedEmojiRowDe> = [
+${deBody}
+];
+`;
+
+const targetDe = join(here, `emojiData.de.generated.ts`);
+writeFileSync(targetDe, deOut, `utf8`);
+console.log(
+    `emojiData.de.generated.ts: ${deRows.length} localized entries ` +
+        `(${deRows.filter((r) => deByEmoji.has(r.char)).length} with a German label)`
 );

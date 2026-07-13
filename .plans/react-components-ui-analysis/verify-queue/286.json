@@ -1,0 +1,12 @@
+{
+ "title": "scrollToRow reaches into InfiniteLoader's private _listRef without a null guard",
+ "file": "lib/components/list/ResourceList/ResourceList.tsx:829",
+ "severity": "minor",
+ "category": "FW",
+ "evidence": "`scrollToRow = (index?) => { ... // @ts-expect-error\\n this.infiniteLoaderRef.current._listRef.scrollToItem(index); }` — unlike commitSearch/refreshList (which use `?.`), this dereferences `.current` unguarded and depends on the undocumented private `_listRef` field of react-window-infinite-loader; a call before the ref attaches (loadItems(NewId) runs from componentDidUpdate before AutoSizer has ever rendered children at 0x0 size) throws a TypeError, and any minor-version change to the library's internals breaks scrolling silently behind @ts-expect-error.",
+ "recommendation": "Guard with `this.infiniteLoaderRef.current?._listRef?.scrollToItem(index)` at minimum; better, keep a direct ref to the FixedSizeList (a ref callback can feed both InfiniteLoader's ref and a local one) and call its public scrollToItem.",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 286
+}

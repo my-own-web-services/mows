@@ -1,0 +1,17 @@
+{
+ "title": "WeatherExpandable defaults to Unicode emoji glyphs — violates the lucide-only icon rule",
+ "file": "lib/components/map/weatherExpandable/WeatherExpandable.tsx:137",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "`glyphStyle = `emoji`` is the prop default, and `renderGlyph` renders `resolveWeatherEmoji(icon)` (types.ts:170 maps to `☀️`, `🌧️`, …). Project rule 5 forbids emoji as icons — lucide-react only. A compliant lucide mode exists (`glyphStyle=\"icon\"` via resolveWeatherLucideIcon) but is opt-in, so every consumer gets the rule-violating rendering by default; emoji also render inconsistently across platforms and don't follow the theme's stroke/color.",
+ "recommendation": "Flip the default to `glyphStyle=\"icon\"` (lucide). If the emoji mode must stay for omniviv parity, keep it opt-in and document the exemption explicitly in the component docs.",
+ "source": "a11y:shell-nav-misc",
+ "mergedSources": [
+  "a11y:shell-nav-misc",
+  "rules-grep",
+  "visual:shell-nav-misc"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 105
+}

@@ -108,25 +108,25 @@ const buildBehaviourEntries = (
         statement: statements.showsCurrent,
         testFile: TEST_FILE,
         testName: `shows the current code theme name`,
-        testLine: 71
+        testLine: 92
     },
     {
         statement: statements.listsAll,
         testFile: TEST_FILE,
         testName: `lists all theme options when opened (standalone)`,
-        testLine: 76
+        testLine: 97
     },
     {
         statement: statements.callsSetCodeTheme,
         testFile: TEST_FILE,
         testName: `calls setCodeTheme with the selected theme`,
-        testLine: 84
+        testLine: 105
     },
     {
         statement: statements.filtersBySearch,
         testFile: TEST_FILE,
         testName: `filters themes by search`,
-        testLine: 95
+        testLine: 116
     }
 ];
 

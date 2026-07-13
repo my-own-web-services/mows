@@ -134,7 +134,7 @@ const PROPS: PropRow[] = [
     { name: `displayListHeader`, type: `boolean`, default: `true`, description: `Hide the header bar (row-handler picker / refresh) when false.` },
     { name: `listHeaderElement`, type: `JSX.Element`, default: `—`, description: `Custom content rendered inside the header bar.` },
     { name: `overscanCount`, type: `number`, default: `20`, description: `Number of items rendered outside the visible window for smoother scrolling.` },
-    { name: `handlers`, type: `ResourceListHandlers<T>`, default: `—`, description: `Optional event-handler bag: onSelect, onSearch, onRefresh, onCreateClick, onListTypeChange, onItemRightClick, onReorder, onItemsAccepted, onItemsMovedOut.` },
+    { name: `handlers`, type: `ResourceListHandlers<T>`, default: `—`, description: `Optional event-handler bag: onSelect, onSearch, onRefresh, onListTypeChange, onItemRightClick, onReorder, onItemsAccepted, onItemsMovedOut.` },
     { name: `dropTargetAcceptsTypes`, type: `string[]`, default: `—`, description: `Drag-and-drop: which payload types the list accepts as a drop target.` },
     { name: `reorderable`, type: `boolean`, default: `false`, description: `When true, the Column row handler renders a drag grip on every row and the list emits handlers.onReorder(fromIndex, toIndex) after a successful drop.` },
     { name: `reorderAcceptsFrom`, type: `string[]`, default: `—`, description: `Other listInstanceIds whose drags this list will accept as drops. The list always accepts drags from itself. While a drag is in flight, lists not in this set render a "does not accept drops" overlay.` },
@@ -186,11 +186,17 @@ const TEST_FILE = `lib/components/list/ResourceList/ResourceList.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.callsFetcher, testFile: TEST_FILE, testName: `calls getResourcesList on mount`, testLine: 238 },
-    { statement: statements.firstWindow, testFile: TEST_FILE, testName: `first fetch passes fromIndex=0 + a finite limit`, testLine: 247 },
-    { statement: statements.forwardsSort, testFile: TEST_FILE, testName: `forwards a sortBy + sortDirection in the request body`, testLine: 260 },
-    { statement: statements.reorderFires, testFile: TEST_FILE, testName: `fires onReorder when a row is dropped onto another row`, testLine: 409 },
-    { statement: statements.crossListAccept, testFile: TEST_FILE, testName: `accepts a drop from a list whose id is in reorderAcceptsFrom`, testLine: 756 }
+    { statement: statements.callsFetcher, testFile: TEST_FILE, testName: `calls getResourcesList on mount`, testLine: 239 },
+    { statement: statements.firstWindow, testFile: TEST_FILE, testName: `first fetch passes fromIndex=0 + a finite limit`, testLine: 248 },
+    { statement: statements.forwardsSort, testFile: TEST_FILE, testName: `forwards a sortBy + sortDirection in the request body`, testLine: 261 },
+    { statement: statements.reorderFires, testFile: TEST_FILE, testName: `fires onReorder when a row is dropped onto another row`, testLine: 410 },
+    { statement: statements.crossListAccept, testFile: TEST_FILE, testName: `accepts a drop from a list whose id is in reorderAcceptsFrom`, testLine: 757 },
+    { statement: statements.keyboardNotTrapped, testFile: TEST_FILE, testName: `does not preventDefault on Tab keydown but does on handled arrow keys`, testLine: 1033 },
+    { statement: statements.metaSelect, testFile: TEST_FILE, testName: `treats Cmd/meta+click as an additive toggle (macOS)`, testLine: 1052 },
+    { statement: statements.deselectNoFetch, testFile: TEST_FILE, testName: `deselectAll clears the selection without fetching the whole dataset`, testLine: 1093 },
+    { statement: statements.emptyState, testFile: TEST_FILE, testName: `renders an empty state when the list has no items after loading`, testLine: 1152 },
+    { statement: statements.sortButton, testFile: TEST_FILE, testName: `renders the column sort control as a real, operable button`, testLine: 1182 },
+    { statement: statements.listboxRoles, testFile: TEST_FILE, testName: `exposes listbox + option roles with aria-selected + aria-activedescendant`, testLine: 1201 }
 ];
 
 export const ResourceListDocPage = () => {

@@ -1,8 +1,13 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import baseDe from "@/lib/languages/de/default";
+import {
+    MowsContext,
+    type MowsContextType
+} from "@/lib/mowsContext/MowsContext";
 import TimePicker from "./TimePicker";
 
 const noon = () => new Date(2026, 4, 20, 12, 0, 0);
@@ -94,7 +99,88 @@ describe(`TimePicker`, () => {
         expect(screen.getByText(`PM`)).toBeInTheDocument();
     });
 
-    // The TimePicker disabled prop is currently advisory — the inner
-    // Button cells do not forward it. Re-add an enforcement test once the
-    // prop is wired through to each cell.
+    it(`exposes each column as a single tab stop (roving tabindex)`, () => {
+        render(
+            <TimePicker
+                date={noon()}
+                onChange={() => undefined}
+                timeFormat={`24h`}
+                showSeconds={false}
+            />
+        );
+        const hours = screen.getByRole(`listbox`, { name: `Hours` });
+        const options = within(hours).getAllByRole(`option`);
+        // 24 hour options, but only one is in the tab order at a time.
+        expect(options.length).toBe(24);
+        const tabbable = options.filter(
+            (o) => o.getAttribute(`tabindex`) === `0`
+        );
+        expect(tabbable).toHaveLength(1);
+        // The tabbable option is the selected one (12 at noon in 24h).
+        expect(tabbable[0]).toHaveTextContent(`12`);
+    });
+
+    it(`moves the roving focus with ArrowDown/ArrowUp/Home/End`, async () => {
+        const user = userEvent.setup();
+        render(
+            <TimePicker
+                date={noon()}
+                onChange={() => undefined}
+                timeFormat={`24h`}
+                showSeconds={false}
+            />
+        );
+        const hours = screen.getByRole(`listbox`, { name: `Hours` });
+        within(hours).getByRole(`option`, { name: `12` }).focus();
+        await user.keyboard(`{ArrowDown}`);
+        expect(within(hours).getByRole(`option`, { name: `13` })).toHaveFocus();
+        await user.keyboard(`{ArrowUp}`);
+        expect(within(hours).getByRole(`option`, { name: `12` })).toHaveFocus();
+        await user.keyboard(`{Home}`);
+        expect(within(hours).getByRole(`option`, { name: `00` })).toHaveFocus();
+        await user.keyboard(`{End}`);
+        expect(within(hours).getByRole(`option`, { name: `23` })).toHaveFocus();
+    });
+
+    it(`forwards disabled to every time cell so keyboard + pointer are both blocked`, () => {
+        render(
+            <TimePicker
+                date={noon()}
+                onChange={() => undefined}
+                timeFormat={`12h`}
+                showSeconds={false}
+                disabled
+            />
+        );
+        const hours = screen.getByRole(`listbox`, { name: `Hours` });
+        for (const option of within(hours).getAllByRole(`option`)) {
+            expect(option).toBeDisabled();
+        }
+        // AM/PM toggle buttons are disabled too.
+        expect(screen.getByRole(`button`, { name: `AM` })).toBeDisabled();
+        expect(screen.getByRole(`button`, { name: `PM` })).toBeDisabled();
+    });
+
+    it(`localizes the column labels from the MowsContext translation`, () => {
+        const ctx = { t: baseDe } as unknown as MowsContextType;
+        render(
+            <MowsContext.Provider value={ctx}>
+                <TimePicker
+                    date={noon()}
+                    onChange={() => undefined}
+                    timeFormat={`24h`}
+                    showSeconds
+                />
+            </MowsContext.Provider>
+        );
+        expect(
+            screen.getByRole(`listbox`, { name: `Stunden` })
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole(`listbox`, { name: `Minuten` })
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole(`listbox`, { name: `Sekunden` })
+        ).toBeInTheDocument();
+    });
 });

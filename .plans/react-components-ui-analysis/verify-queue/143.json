@@ -1,0 +1,12 @@
+{
+ "title": "CommandInput has no accessible label mechanism — naming relies on placeholder only",
+ "file": "lib/components/ui/command.tsx:42-57",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "The wrapper renders the decorative Search icon plus `<CommandPrimitive.Input ...>` (a role=combobox input) with no label element and no `aria-label`; cmdk's built-in `label` prop (which renders an sr-only label) is not surfaced or defaulted. Consumers that skip `placeholder` produce an unnamed combobox, and placeholder-as-name disappears once text is entered.",
+ "recommendation": "Surface cmdk's `label` prop on the `Command` wrapper with a translated default (\"Command menu search\"), or set a translated `aria-label` on CommandInput when the caller provides none.",
+ "source": "a11y:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 143
+}

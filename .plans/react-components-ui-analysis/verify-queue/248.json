@@ -1,0 +1,12 @@
+{
+ "title": "Moving the Rotation slider silently replaces or wipes the user's crop",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:874",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`setRotation` unconditionally recomputes crop: `let crop: CropRect | null = null; if (deg && imgDimensions) { ... crop = { x: off, y: off, w: inv, h: inv }; } updateEdits({ rotation_deg: deg || undefined, crop });`. If the user has drawn a custom crop (stored in `edits.crop`) and then nudges the Rotation slider, their crop is replaced with the centred auto cover-crop; dragging the slider back to 0 sets `crop: null`, deleting the crop entirely. Silent data loss of user work with no way back except redrawing (the component has no internal undo — the parent may not either).",
+ "recommendation": "Preserve an existing user crop when rotation changes: intersect/clamp it with the rotation cover rect (Lightroom behaviour) instead of replacing it, and never null it out when deg returns to 0 unless it was auto-generated (track a flag or compare against the computed auto-crop).",
+ "source": "deep:imageEditor-ux",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 248
+}

@@ -6,9 +6,19 @@ import { Terminal as Xterm, type ITheme } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import * as React from "react";
 import type { TerminalHandle, TerminalProps } from "./Terminal";
-import { buildXtermThemeFromCodeTheme } from "./xtermTheme";
+import { buildXtermThemeFromCodeTheme, type XtermThemeFallbacks } from "./xtermTheme";
 
 const FONT_FAMILY = `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, "Cascadia Mono", "Liberation Mono", Consolas, "Courier New", monospace`;
+
+// Concrete last-resort colors used when neither the active code theme nor a
+// resolved CSS variable yields a value. Kept as a single constant so the
+// pure initial-state theme (no DOM access) and the CSS-var probe path share
+// the exact same fallbacks.
+const STATIC_XTERM_FALLBACKS: XtermThemeFallbacks = {
+    background: `#0b0b0b`,
+    foreground: `#e6e6e6`,
+    selection: `#3f3f3f`
+};
 
 // Resolve a Tailwind v4 "--color-*" CSS variable on the project's theme into
 // a concrete color string xterm can consume. We probe via a detached element
@@ -29,13 +39,33 @@ const resolveCssVar = (cssVar: string, fallback: string): string => {
 
 const buildXtermTheme = (codeTheme: MowsCodeTheme | undefined): ITheme =>
     buildXtermThemeFromCodeTheme(codeTheme, {
-        background: resolveCssVar(`--color-background`, `#0b0b0b`),
-        foreground: resolveCssVar(`--color-foreground`, `#e6e6e6`),
-        selection: resolveCssVar(`--color-accent`, `#3f3f3f`)
+        background: resolveCssVar(`--color-background`, STATIC_XTERM_FALLBACKS.background),
+        foreground: resolveCssVar(`--color-foreground`, STATIC_XTERM_FALLBACKS.foreground),
+        selection: resolveCssVar(`--color-accent`, STATIC_XTERM_FALLBACKS.selection)
     });
 
+// Pure variant used to seed React state: derives the initial palette from the
+// code theme's own `colors` map (when present) but never touches the DOM, so
+// it is safe to run in a `useState` initializer / during render. The mount
+// theme effect below immediately re-resolves the CSS-var fallbacks a frame
+// later, so any code theme without a `colors` map is upgraded from the static
+// fallback to the real workbench colors without a visible flash.
+const buildInitialXtermTheme = (codeTheme: MowsCodeTheme | undefined): ITheme =>
+    buildXtermThemeFromCodeTheme(codeTheme, STATIC_XTERM_FALLBACKS);
+
 const XtermTerminal = React.forwardRef<TerminalHandle, TerminalProps>(
-    ({ className, style, onData, onResize, onReady, fontSize = 13 }, forwardedRef) => {
+    (
+        {
+            className,
+            style,
+            onData,
+            onResize,
+            onReady,
+            fontSize = 13,
+            screenReaderMode = false
+        },
+        forwardedRef
+    ) => {
         const mowsContext = useMows();
         const containerRef = React.useRef<HTMLDivElement>(null);
         const termRef = React.useRef<Xterm | null>(null);
@@ -49,8 +79,12 @@ const XtermTerminal = React.forwardRef<TerminalHandle, TerminalProps>(
         const codeThemeId = codeTheme?.id ?? `default`;
         const workbenchThemeId = mowsContext?.currentTheme.id ?? `default`;
         const themeSignal = `${codeThemeId}|${workbenchThemeId}`;
+        // Seed with a DOM-free theme so the state initializer stays pure
+        // (StrictMode double-invokes it and concurrent renders may discard it).
+        // The mount theme effect re-resolves the real CSS-var palette a frame
+        // later — see buildInitialXtermTheme.
         const [themeColors, setThemeColors] = React.useState<ITheme>(() =>
-            buildXtermTheme(codeTheme)
+            buildInitialXtermTheme(codeTheme)
         );
 
         // Imperative handle exposes write/clear/focus/fit so consumers can
@@ -78,15 +112,22 @@ const XtermTerminal = React.forwardRef<TerminalHandle, TerminalProps>(
                 cursorBlink: true,
                 convertEol: true,
                 theme: themeColors,
-                allowProposedApi: false
+                allowProposedApi: false,
+                // Mirrors terminal output into an ARIA live region for
+                // assistive technology. Initial value only — kept in sync
+                // live via the effect below so toggling never remounts xterm.
+                screenReaderMode
             });
             const fit = new FitAddon();
             term.loadAddon(fit);
             term.open(container);
             // Defer the first fit() until the layout has settled — calling it
             // synchronously before the container has a real size produces 0
-            // cols/rows and makes xterm refuse to render anything.
-            requestAnimationFrame(() => {
+            // cols/rows and makes xterm refuse to render anything. The id is
+            // captured so the cleanup can cancel it on a fast mount/unmount
+            // cycle (StrictMode, a ConsoleManager tab closed immediately)
+            // before it fires against a disposed terminal.
+            const initialFitRaf = requestAnimationFrame(() => {
                 try {
                     fit.fit();
                 } catch {
@@ -123,6 +164,7 @@ const XtermTerminal = React.forwardRef<TerminalHandle, TerminalProps>(
             ro.observe(container);
 
             return () => {
+                cancelAnimationFrame(initialFitRaf);
                 ro.disconnect();
                 dataDisposable.dispose();
                 resizeDisposable.dispose();
@@ -180,6 +222,14 @@ const XtermTerminal = React.forwardRef<TerminalHandle, TerminalProps>(
                 // ignore
             }
         }, [fontSize]);
+
+        // Toggle screen-reader mode live so consumers can bind it to the
+        // user's accessibility preference without tearing down the terminal.
+        React.useEffect(() => {
+            const term = termRef.current;
+            if (!term) return;
+            term.options.screenReaderMode = screenReaderMode;
+        }, [screenReaderMode]);
 
         return (
             <div

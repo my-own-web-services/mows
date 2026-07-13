@@ -1,0 +1,17 @@
+{
+ "title": "DateTime picker family hardcodes ~15 user-facing English strings outside the Translation contract",
+ "file": "lib/components/dateTime/dateTimeRangePicker/DateTimeRangePicker.tsx:394",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "The Translation interface (lib/lib/languages.ts:157-160) only defines `dateTimePicker.ariaLabel` and `timezoneLabel`, yet: DateTimeRangePicker renders visible `Start` (line 394), `End` (419), `Start time` (494), `End time` (508), aria-labels `Start date and time`/`End date and time` (407/432), and English-pluralized duration text `` `${days} day${...}, ${nights} night${...}` `` (376-378); TimePicker hardcodes visible+aria column labels `Hours`/`Minutes`/`Seconds` (173/179/185); TimezoneSelector hardcodes `Select timezone...`, `Search timezone...`, `No timezone found.` (67/74/76); DateTimeInput hardcodes aria-labels `Open calendar` (75) and `Confirm date input` (99); DateTimePicker carries English fallbacks `?? `Date and time`` / `?? `Timezone`` (83/127). German users get a half-English picker and German screen-reader users hear English labels.",
+ "recommendation": "Extend the `dateTimePicker` translation block (hours/minutes/seconds, start/end labels, timezone-selector strings, confirm/open-calendar aria-labels, duration format with {days}/{nights} placeholders), fill en-US and de, and remove the string fallbacks.",
+ "source": "a11y:datetime-settings-actions",
+ "mergedSources": [
+  "a11y:datetime-settings-actions",
+  "i18n",
+  "visual:datetime-settings-actions"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 35
+}

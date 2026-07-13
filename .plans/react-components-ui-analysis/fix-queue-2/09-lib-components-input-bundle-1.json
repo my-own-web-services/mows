@@ -1,0 +1,90 @@
+{
+ "component": "lib/components/input (bundle 1)",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 6
+ },
+ "findings": [
+  {
+   "title": "SliderField renders a raw <input type=\"text\"> instead of the ui/ Input primitive; edit swap changes the field's width",
+   "file": "lib/components/input/sliderField/SliderField.tsx:129",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "`<input ref={inputRef} type={\\`text\\`} ... className={\\`w-16 shrink-0 rounded border border-input bg-background px-1 py-0 text-right text-xs ...\\`}` hand-replicates Input styling outside lib/components/ui/ (rule 1). Additionally, the display span is content-sized (`min-w-10`, line 168) while the edit input is fixed `w-16`, so clicking to edit changes the field's width (the code comment only guards the vertical box: \"reserves the SAME box ... no layout shift\" refers to the 1px border). Values wider than 64px also get visually cut when entering edit mode.",
+   "recommendation": "Use the ui/ Input (with a size/density className) or extend the InputGroup primitives; give span and input the same width strategy (e.g. both `w-16` or both `ch`-based sized from the formatted value) so the click-to-edit swap is geometrically invisible.",
+   "source": "visual:input",
+   "mergedSources": [
+    "a11y:input",
+    "react:input",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 16
+  },
+  {
+   "title": "SliderField scrub: no onPointerCancel/onLostPointerCapture — stale scrub ref makes plain hovering change the value",
+   "file": "lib/components/input/sliderField/SliderField.tsx:86-105",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "Only onValuePointerUp clears `scrub.current` (:96-99). If the gesture ends with `pointercancel` (touch scroll takeover, pen leaves range) no pointerup follows, so `scrub.current` stays set; onValuePointerMove (:86-95) has no buttons/pointerId guard, so subsequent buttonless mouse pointermove events over the span keep calling `emit(s.startValue + dx * perPx)` — the value scrubs while merely hovering, until the next pointerdown resets the ref.",
+   "recommendation": "Add `onPointerCancel` (and ideally `onLostPointerCapture`) resetting `scrub.current = null`, and guard onValuePointerMove with `e.buttons !== 0` / matching pointerId.",
+   "source": "react:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 25
+  },
+  {
+   "title": "NumberInput steppers are pointer-only with no keyboard parity on the input (no ArrowUp/ArrowDown stepping)",
+   "file": "lib/components/input/numberInput/NumberInput.tsx:127",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "The − / + buttons live in an `aria-hidden` container with `tabIndex={-1}` (lines 126-161) — a defensible pattern only if keyboard users get an equivalent, but the `<Input type=\\`text\\`>` (lines 94-124) has no `onKeyDown`, so ArrowUp/ArrowDown do nothing (type=text has no native stepping) and there is no `role=\"spinbutton\"`/`aria-valuemin/max` conveying the bounds. Pointer users get one-keystroke clamped stepping; keyboard users must type and guess the min/max.",
+   "recommendation": "Add ArrowUp/ArrowDown (and Shift for larger steps) handling on the input that calls the existing `bump()`, matching SliderField's spinbutton behavior in the same group.",
+   "source": "a11y:input",
+   "mergedSources": [
+    "a11y:input",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 13
+  },
+  {
+   "title": "OptionPicker: hardcoded `Options` default trigger label and no empty state for zero options",
+   "file": "lib/components/input/optionPicker/OptionPicker.tsx:57",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`triggerComponent: trigger = \\`Options\\`` bakes an English default into the trigger (rule 4), and when `options` is an empty array the dropdown opens as a bare empty `DropdownMenuContent` (lines 90-112 map straight over `options` with no fallback row) — a blank popover with no guidance, violating rule 8 (empty states must guide the user). The count renders `(0/0)` which advertises the emptiness without explaining it.",
+   "recommendation": "Require the trigger label (or translate the default via the Translation system) and render a disabled `DropdownMenuItem`/muted text row (translated, overridable `emptyLabel` prop) when there are no options.",
+   "source": "visual:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 19
+  },
+  {
+   "title": "LocationPicker.syncMarker: await loadMapbox() race creates duplicate/orphaned markers and can add a marker after unmount",
+   "file": "lib/components/input/locationPicker/LocationPicker.tsx:202-230,128-134",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "The `if (this.marker) { setLngLat; return; }` guard (:214-217) runs BEFORE `await loadMapbox()` (:218) and is never re-checked afterwards. Two syncMarker calls during the chunk load (e.g. two quick clicks on first use) both see `this.marker === null`, both await, and both construct a Marker — the second overwrites `this.marker`, leaving the first pinned to the map forever with no handle to remove it. The unmount guard `if (this.mapRef.current !== map) return;` (:220) can never trip because componentWillUnmount (:128-134) removes the marker but does not null `this.mapRef.current`, so a marker can also be created and `.addTo()`-ed a destroyed map after unmount.",
+   "recommendation": "After the await, re-check `if (this.marker) { this.marker.setLngLat(lngLat); return; }`, add a `this.destroyed` flag (or null `mapRef.current`) in componentWillUnmount and bail after the await when set.",
+   "source": "react:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 23
+  },
+  {
+   "title": "InlineEdit async onCommit: floating promise (unhandled rejection) and visual revert to the old value while the commit is in flight",
+   "file": "lib/components/input/inlineEdit/InlineEdit.tsx:120-131,86-99,206-208",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`onCommit: (next) => void | Promise<void>` is awaited inside `commit` but the call sites discard the promise (`onBlur={() => { if (editing) commit(); }}` and the check button's onMouseDown :285-288), so a rejecting onCommit becomes an unhandled promise rejection with no user-facing error state. Additionally, `commit` runs `setEditing(false)` before the async work; the mirror effect (:86-99, `if (!editing && element.textContent !== value) element.textContent = value`) then resets the contentEditable to the OLD prop value until the server round-trip resolves and the parent updates `value` — the user's accepted edit visibly reverts, and if onCommit fails the typed text is silently lost.",
+   "recommendation": "Track a pending state (keep the typed text visible while awaiting), catch rejections (restore + surface an error via the aria/live path), and only fall back to mirroring `value` once the commit promise settles.",
+   "source": "react:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 26
+  }
+ ]
+}

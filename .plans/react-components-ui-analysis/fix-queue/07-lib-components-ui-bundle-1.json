@@ -1,0 +1,89 @@
+{
+ "component": "lib/components/ui (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "major": 6
+ },
+ "findings": [
+  {
+   "title": "Slider thumb loses its accessible name when only `aria-label` is passed — the role=\"slider\" element is unnamed",
+   "file": "lib/components/ui/slider.tsx:82",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "`aria-labelledby={thumbs.length === 1 ? ariaLabelledBy : undefined}` forwards only `aria-labelledby` to the Thumb; `aria-label` stays on the Root (line 62), which is a plain span with no role, so ARIA never exposes it. Verified in node_modules/@radix-ui/react-slider: the Thumb is the `role: \"slider\"` element and gets `aria-label: props[\"aria-label\"] || label` where `label` is undefined for single-thumb sliders (getLabel). SliderField's no-visible-label path does exactly this (`aria-label: ariaLabel ?? \\`value\\``, SliderField.tsx:73), producing an unnamed slider. For two-thumb sliders the wrapper offers no per-thumb label API at all, so thumbs fall back to Radix's hardcoded English \"Minimum\"/\"Maximum\".",
+   "recommendation": "Forward `aria-label` to the Thumb for single-thumb sliders (the code comment's `[aria-label=\"X\"]` test-selector concern should be solved in the tests, not by breaking the accessible name), and add a `thumbLabels?: string[]` prop for multi-thumb sliders so callers can pass translated per-thumb names.",
+   "source": "a11y:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 135
+  },
+  {
+   "title": "Disabled Slider is visually indistinguishable and can still be reset by double-click",
+   "file": "lib/components/ui/slider.tsx:83",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "The thumb classes `disabled:pointer-events-none disabled:opacity-50` (slider.tsx:83) are dead: SliderPrimitive.Thumb renders a `<span role=\"slider\">`, and the `:disabled` pseudo-class only matches form elements — Radix exposes disabled via `data-disabled`. So a disabled slider renders at full opacity with the root's unconditional `cursor-pointer` (slider.tsx:65) — indistinguishable from an enabled one. Worse, the local double-click reset (`handleDoubleClick`, slider.tsx:45-51) never checks `props.disabled`, so double-clicking a disabled controlled slider still calls `onValueChange` and changes the value.",
+   "recommendation": "Switch to `data-[disabled]:opacity-50 data-[disabled]:pointer-events-none` on the thumb (or `data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed` on the Root, matching current shadcn), and early-return in handleDoubleClick when disabled. Add a test asserting no onValueChange on double-click while disabled.",
+   "source": "visual:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 148
+  },
+  {
+   "title": "Sidebar resize handle: pointer-only, 4px hit target, no keyboard path despite separator ARIA",
+   "file": "lib/components/ui/sidebar.tsx:400",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "The locally-added resize handle is a `<div role=\"separator\" aria-valuemin/max/now ...>` with `onPointerDown`/`onDoubleClick` only, `w-1` (4px) hit area, and no tabIndex or keydown handler (sidebar.tsx:400-416). The ARIA window-splitter pattern it advertises requires focusability + arrow-key resizing; as shipped it is invisible to keyboard users and nearly impossible to grab on touch (rule 6: keyboard operability, visible focus, >=44px or documented exemption). The drag also never handles `pointercancel` (onUp only bound to `pointerup`, sidebar.tsx:341-348), so a cancelled touch/pen drag leaves `document.body.style.cursor='col-resize'` and `userSelect='none'` stuck.",
+   "recommendation": "Give the handle tabIndex={0}, arrow-key handling (±16px, Home/End to min/max), a focus-visible ring, and widen the effective target with an `after:` pseudo (like resizable.tsx does). Bind `pointercancel` (or use setPointerCapture + lostpointercapture) to run the same cleanup as pointerup.",
+   "source": "visual:ui-primitives",
+   "mergedSources": [
+    "a11y:ui-primitives",
+    "visual:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 144
+  },
+  {
+   "title": "Sidebar resize drag: window listeners have no unmount/pointercancel cleanup and can leave document.body.userSelect='none' stuck",
+   "file": "lib/components/ui/sidebar.tsx:337",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "`handleResizePointerDown` (323-349) does `document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none'` then `window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp)`. Cleanup happens only in `onUp` (pointerup). There is no `pointercancel` handler (common on touch when the browser takes over the gesture) and no useEffect/unmount cleanup — if the drag is cancelled or the component unmounts mid-drag, the move/up listeners leak across the app and text selection stays disabled page-wide until reload. No pointer capture is used either, so the drag also breaks when the pointer leaves the window and is released outside.",
+   "recommendation": "Use `event.currentTarget.setPointerCapture(event.pointerId)` with onPointerMove/onPointerUp/onPointerCancel on the handle element (capture guarantees delivery), or at minimum register `pointercancel` alongside `pointerup` and store the cleanup in a ref that a useEffect cleanup invokes on unmount.",
+   "source": "react:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 155
+  },
+  {
+   "title": "Dead Tailwind v4 classes: v3 `[--var]` shorthand no longer compiles — Select loses its viewport max-height",
+   "file": "lib/components/ui/select.tsx:76",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "Verified in the built dist/assets/main.css: `.max-h-\\[--radix-select-content-available-height\\]{max-height:--radix-select-content-available-height}` — the value lacks `var()`, is invalid CSS, and is dropped by the browser. So SelectContent has NO max-height: long option lists overflow the viewport and the scroll-up/down buttons never engage (keyboard users can't reach off-screen items). Same dead pattern: `origin-[--radix-*-transform-origin]` in select.tsx:76, dropdown-menu.tsx:48+67, context-menu.tsx:47+64, tooltip.tsx:21, popover.tsx:22, hover-card.tsx:19 (zoom animations scale from the wrong origin), and sidebar.tsx:862 `max-w-[--skeleton-width]` (skeleton width randomisation is a no-op). Note the codebase already uses the correct v4 syntax elsewhere (`w-(--sidebar-width)`).",
+   "recommendation": "Replace every `-[--foo]` with the Tailwind v4 parenthesis syntax `-(--foo)` (or explicit `[var(--foo)]`), then grep-gate it: add an ESLint no-restricted-syntax rule or CI grep for `-\\[--` in class strings.",
+   "source": "a11y:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 138
+  },
+  {
+   "title": "Steps `selection` mode's documented onClick pattern yields non-focusable, mouse-only steps",
+   "file": "lib/components/ui/steps.tsx:420",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "steps.md (lines 47-51) documents selection mode as `<Step title=\"Account\" onClick={() => setSelected(0)} />`. Step spreads `{...props}` onto a plain `<li>` (steps.tsx:372-378 horizontal, 420-425 vertical) with no role=\"button\", no tabIndex, no Enter/Space handling, no focus indicator, and not even cursor-pointer. The component's own canonical usage produces an interactive control that violates rules 1 and 6 (clickable element without role+tabIndex, no keyboard operability, no visible focus).",
+   "recommendation": "When mode=\"selection\" (or when onClick is passed), render the indicator+label inside a real `<button type=\"button\">` within the `<li>` with focus-visible ring and cursor-pointer — or document that consumers must wrap steps in their own button and enforce it. Add a test covering keyboard activation.",
+   "source": "visual:ui-primitives",
+   "mergedSources": [
+    "a11y:ui-primitives",
+    "visual:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 146
+  }
+ ]
+}

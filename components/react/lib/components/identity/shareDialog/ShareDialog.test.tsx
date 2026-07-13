@@ -2,6 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import baseDe from "../../../lib/languages/de/default";
+import {
+    MowsContext,
+    type MowsContextType
+} from "../../../lib/mowsContext/MowsContext";
 import { ShareDialog } from "./ShareDialog";
 import { SENTINEL_UUID } from "./types";
 import type {
@@ -448,6 +453,139 @@ describe(`ShareDialog`, () => {
         await waitFor(() =>
             expect(userTab).toHaveAttribute(`data-state`, `active`)
         );
+    });
+
+    // ---- Fix-queue additions ----
+
+    it(`preserves in-progress selection across a parent re-render with fresh array identities while open (finding 124)`, async () => {
+        const onShare = vi.fn().mockResolvedValue(undefined);
+        // Each render hands the dialog BRAND-NEW array literals — the
+        // normal case for a parent using inline props. The reset effect
+        // must not treat that identity churn as a re-open and wipe state.
+        const renderWith = () => (
+            <ShareDialog
+                open
+                onOpenChange={() => {}}
+                resourceLabel={`x`}
+                subjects={[{ ...BOB }]}
+                initialSubjectId={BOB.id}
+                actions={[READ, LIST, PUBLISH]}
+                onShare={onShare}
+            />
+        );
+        const { rerender } = render(renderWith());
+        // User checks Publish (mutates internal state).
+        const publish = screen.getByLabelText(/^Publish/, { selector: `button` });
+        fireEvent.click(publish);
+        await waitFor(() =>
+            expect(publish).toHaveAttribute(`aria-checked`, `true`)
+        );
+        // Parent re-renders while the dialog stays open — with new
+        // subjects / actions array identities.
+        rerender(renderWith());
+        // The user's checked action must survive. Pre-fix, the reset
+        // effect re-fired on the identity change and cleared it.
+        const publishAfter = screen.getByLabelText(/^Publish/, { selector: `button` });
+        expect(publishAfter).toHaveAttribute(`aria-checked`, `true`);
+    });
+
+    it(`reads its default copy from the MowsContext locale when no strings prop is supplied (finding 190)`, () => {
+        // German locale bundle → the dialog must render German copy
+        // without the caller hand-wiring a `strings` object.
+        const mowsContext = { t: baseDe } as unknown as MowsContextType;
+        render(
+            <MowsContext.Provider value={mowsContext}>
+                <ShareDialog
+                    open
+                    onOpenChange={() => {}}
+                    resourceLabel={`Kanal #team`}
+                    subjects={[BOB]}
+                    actions={ACTIONS}
+                    onShare={async () => {}}
+                />
+            </MowsContext.Provider>
+        );
+        // Title prefix "Teilen" (de) instead of the English "Share".
+        expect(screen.getByText(`Teilen Kanal #team`)).toBeInTheDocument();
+        // Footer submit button uses the German label too.
+        expect(
+            screen.getByRole(`button`, { name: `Teilen` })
+        ).toBeInTheDocument();
+    });
+
+    // ---- Fix-queue-2 additions ----
+
+    it(`has overflow-y-auto on the body div so long action lists scroll instead of overflowing the dialog (finding 116)`, () => {
+        renderDialog();
+        // Dialog portals to document.body, so use document.querySelector.
+        // The body div sits between DialogHeader and DialogFooter inside
+        // [data-slot="dialog-content"].  It must carry overflow-y-auto (and
+        // min-h-0 so flex shrink works) so the header + footer stay visible
+        // even when a long action list would exceed the 90vh max-height.
+        const dialogContent = document.querySelector(`[data-slot="dialog-content"]`);
+        expect(dialogContent).not.toBeNull();
+        // The first non-header, non-footer child div is the scrollable body.
+        const bodyDiv = dialogContent!.querySelector(`div.overflow-y-auto`);
+        expect(bodyDiv).not.toBeNull();
+        expect(bodyDiv!.className).toMatch(/min-h-0/);
+    });
+
+    it(`forwards className to DialogContent (finding 198)`, () => {
+        render(
+            <ShareDialog
+                open
+                onOpenChange={() => {}}
+                resourceLabel={`x`}
+                subjects={[]}
+                actions={ACTIONS}
+                onShare={async () => {}}
+                className={`my-custom-dialog`}
+            />
+        );
+        // Dialog portals to document.body, so the content carrying the custom
+        // className is queried from the document, not the render container.
+        const dialogContentOwn = document.querySelector(`[data-slot="dialog-content"].my-custom-dialog`);
+        expect(dialogContentOwn).not.toBeNull();
+    });
+
+    it(`forwards style to DialogContent (finding 198)`, () => {
+        render(
+            <ShareDialog
+                open
+                onOpenChange={() => {}}
+                resourceLabel={`x`}
+                subjects={[]}
+                actions={ACTIONS}
+                onShare={async () => {}}
+                style={{ opacity: 0.5 }}
+            />
+        );
+        const dialogContent = document.querySelector(`[data-slot="dialog-content"]`) as HTMLElement | null;
+        expect(dialogContent).not.toBeNull();
+        expect(dialogContent!.style.opacity).toBe(`0.5`);
+    });
+
+    it(`lets an explicit strings prop win over the MowsContext locale (finding 190)`, () => {
+        const mowsContext = { t: baseDe } as unknown as MowsContextType;
+        render(
+            <MowsContext.Provider value={mowsContext}>
+                <ShareDialog
+                    open
+                    onOpenChange={() => {}}
+                    resourceLabel={`x`}
+                    subjects={[BOB]}
+                    actions={ACTIONS}
+                    strings={{ titlePrefix: `Partager` }}
+                    onShare={async () => {}}
+                />
+            </MowsContext.Provider>
+        );
+        // Per-instance override beats the context bundle for the key it
+        // supplies; other keys still fall back to the German bundle.
+        expect(screen.getByText(`Partager x`)).toBeInTheDocument();
+        expect(
+            screen.getByRole(`button`, { name: `Teilen` })
+        ).toBeInTheDocument();
     });
 });
 

@@ -1,0 +1,7 @@
+{
+    "i": 274,
+    "lens": "CONTEXTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Confirmed in current code: ResourceList.tsx:775-776 calls e.preventDefault() unconditionally, and the handler sits on the tabbable wrapper (ResourceList.tsx:967-968, tabIndex={0}). Tab traversal is the default action of the Tab keydown, so once focus enters the list it cannot leave via keyboard — a WCAG 2.1.2 trap. It also suppresses Space on the Radix Checkboxes rendered inside rows (rowHandlers/Column.tsx:126, 489), whose keydowns bubble into this handler. No context neutralises it: ResourceList.md's Keyboard section documents only arrow keys, and the targeted preventDefault inside handleCommonHotkeys (line 769) shows per-key prevention was the intended design. The axe e2e gate does not detect dynamic keyboard traps. Core list component, primary flow unusable by keyboard: critical stands."
+}

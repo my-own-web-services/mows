@@ -1,0 +1,12 @@
+{
+ "title": "Voice recording is not stopped on Composer unmount — microphone stream stays live",
+ "file": "lib/components/chat/Chat/Composer.tsx:152",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "`toggleRecording` (Composer.tsx:152-187) stores the MediaRecorder in `recorderRef` and stops tracks only inside `recorder.onstop`. The sole unmount cleanup is `useEffect(() => () => stagedRef.current.forEach((s) => URL.revokeObjectURL(s.url)), [])` (Composer.tsx:101). If Chat unmounts mid-recording (route change, panel closed), `recorder.stop()` is never called: the recorder keeps recording and `stream.getTracks()` are never stopped — the browser's mic-in-use indicator stays on indefinitely. Privacy-relevant leak.",
+ "recommendation": "Add an unmount cleanup that calls `recorderRef.current?.stop()` and stops all tracks of the captured stream (keep the stream in a ref); guard `onstop`'s `setRecording`/`stageFile` against post-unmount execution.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 292
+}

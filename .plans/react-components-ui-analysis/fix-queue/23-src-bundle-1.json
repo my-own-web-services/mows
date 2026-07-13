@@ -1,0 +1,33 @@
+{
+ "component": "src (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "major": 2
+ },
+ "findings": [
+  {
+   "title": "DocPage two-column shell never stacks below lg — PageIndex rail crushes content on 320-1023px viewports",
+   "file": "src/examples/harness/docPage/DocPage.tsx:23",
+   "severity": "major",
+   "category": "DOC",
+   "evidence": "`<div className={`flex gap-16 lg:items-start`}>` with `<aside className={`lg:sticky lg:top-4 lg:w-56 lg:flex-none`}>` — there is no `flex-col`, no `hidden lg:block`, and no base width on the aside. Below the lg breakpoint the 'On this page' rail (PageIndex renders its <nav> unconditionally) still sits in the same horizontal flex row with a fixed 4rem gap, so on phones/tablets the content column is squeezed to a sliver next to the rail. The older harness `ExamplePage.tsx:32` does it correctly (`flex flex-col gap-6 lg:flex-row lg:items-start`), proving this shell regressed the responsive behavior. Violates rule 10 (usable 320-2560px) on every one of the 91 doc pages.",
+   "recommendation": "Mirror ExamplePage: `flex flex-col gap-10 lg:flex-row lg:gap-16 lg:items-start` (or hide the aside below lg with `hidden lg:block`, since the sidebar + headings already provide navigation on small screens). Add an e2e overflow check at 320/768px on a doc page.",
+   "source": "docs-site",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 227
+  },
+  {
+   "title": "Docs site has no mobile sidebar pattern — permanently-visible resizable panel instead of a drawer",
+   "file": "src/App.tsx:431",
+   "severity": "major",
+   "category": "DOC",
+   "evidence": "`<Sidebar collapsible={`none`} ...>` inside `<ResizablePanel minSize={12} defaultSize={20} maxSize={40}>`. The `collapsible=\"none\"` branch of lib/components/ui/sidebar.tsx:284 renders a static div — the mobile Sheet/off-canvas behavior of the sidebar primitive is only wired for the collapsible variants, and App renders no SidebarTrigger. At a 320-768px viewport the sidebar permanently consumes 12-40% of the width (at 320px, defaultSize 20% = 64px of unusable menu) with no way to dismiss it, while the content panel (minSize 40) fights for the rest. Combined with the DocPage rail issue, doc pages are effectively unusable on phones (rule 10).",
+   "recommendation": "On small viewports, drop the ResizablePanelGroup and use the sidebar primitive's built-in mobile Sheet (collapsible=\"offcanvas\" + SidebarTrigger), keeping the resizable two-panel layout md/lg-and-up only.",
+   "source": "docs-site",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 228
+  }
+ ]
+}

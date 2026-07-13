@@ -1,0 +1,12 @@
+{
+ "title": "Badge status variants (success/warning/info) fail text contrast in light mode",
+ "file": "lib/components/ui/badge.tsx:21",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "Local additions `success: bg-emerald-500/20 text-emerald-500`, `warning: bg-amber-500/20 text-amber-500`, `info: bg-sky-500/20 text-sky-500` (badge.tsx:21-23) put -500 text on a near-white 20% tint in light mode: computed contrast ≈ 2.5:1 (emerald-500 #10b981), ≈ 2.1:1 (amber-500 #f59e0b), ≈ 2.6:1 (sky-500) — far below the 4.5:1 required for the `text-xs` badge text; the mandated axe-core e2e gate will flag every page using them. The comment \"theme tokens take care of dark mode\" is wrong — `-500` literals do not flip with the theme.",
+ "recommendation": "Use theme-aware pairs, e.g. `text-emerald-700 dark:text-emerald-400` (and equivalents for amber/sky) over the /20 tints, or define semantic --success/--warning/--info tokens in main.css. Fix the misleading comment.",
+ "source": "visual:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 147
+}

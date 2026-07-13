@@ -1,0 +1,12 @@
+{
+ "title": "Ten different event-prop names for the single concept \"the value changed\"",
+ "file": "lib/main.ts:1",
+ "severity": "major",
+ "category": "API",
+ "evidence": "Across the exported input surface: `onChange` (NumberInput.tsx:9, SliderField.tsx:11, ColorCurves.tsx:55, DateTimePicker.tsx:19, LocationPicker.tsx:44, TimePicker.tsx:11, TimezoneSelector.tsx:21, PlaybackRateControl.tsx:61), `onValueChange` (SearchInput.tsx:13, StaggeredCheckboxes.tsx:42, LanguagePicker.tsx:9, ThemePicker.tsx:10, MapStylePicker.tsx:10, CodeThemePicker.tsx:10), `onSelectionChange` (ButtonSelect.tsx:17), `onOptionChange` (OptionPicker.tsx:23), `onSelect` (SearchSelectPicker.tsx:32, emojiPicker/types.ts:40), `onCommit` (InlineEdit.tsx:20), `onCombo` (KeyComboRecorder.tsx:17), `onCodeChange` (CodeViewer.tsx:36), `onEditsChange` (ImageEditor.tsx:262), `onViewRangeChange` (Timeline.tsx:85). Consumers cannot guess the handler name of a new component; wrapping them generically (e.g. a form-field adapter) is impossible without a per-component map.",
+ "recommendation": "Standardise on the Radix/shadcn convention the ui/ layer already uses: `value` + `onValueChange` for the primary value of every input-family component (domain verbs like Chat's onSend/onReact stay). CLAUDE.md says break-and-fix is allowed — rename `onChange`/`onSelectionChange`/`onOptionChange`/`onCombo`/`onCodeChange` in one sweep and update all 7 consumers.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 188
+}

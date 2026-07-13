@@ -1,0 +1,12 @@
+{
+ "title": "Column-resize onLayout calls forceUpdate once per column per pointer-move; scroll offset in state re-renders the whole tree per scroll event",
+ "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:146",
+ "severity": "minor",
+ "category": "PERF",
+ "evidence": "`onLayout={(l) => { l.forEach((widthPercent, index) => { ... col.widthPercent = widthPercent; this.resourceList?.forceUpdate(); }); }}` — react-resizable-panels fires onLayout continuously while dragging a handle, and this calls forceUpdate N times (N = column count) per event, each re-rendering the entire virtualized list (all visible + 20 overscan rows). Separately, onScroll (ResourceList.tsx:428-436) does setState({ scrollOffset }) on every scroll tick, re-rendering the full ResourceList subtree (header, AutoSizer, InfiniteLoader) on top of react-window's own internal row updates.",
+ "recommendation": "Hoist the forceUpdate out of the forEach (one call per layout event) and consider debouncing to animation frames. For scroll, keep scrollOffset in an instance field and only setState when something rendered actually depends on it (it is only read for the drop indicator and load-window math).",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 285
+}

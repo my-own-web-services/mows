@@ -111,6 +111,30 @@ const getNodeState = (
     return `indeterminate`;
 };
 
+/**
+ * Computes the tri-state for every node in a single bottom-up pass.
+ * Each node is visited exactly once — O(n) — so renderNode can look up
+ * states in O(1) instead of recursively re-walking the whole subtree.
+ */
+const buildStateMap = (
+    nodes: readonly StaggeredCheckboxNode[],
+    value: ReadonlySet<string>,
+    out: Map<string, StaggeredCheckboxState> = new Map()
+): Map<string, StaggeredCheckboxState> => {
+    for (const node of nodes) {
+        if (node.children && node.children.length > 0) {
+            buildStateMap(node.children, value, out);
+            const childStates = node.children.map((c) => out.get(c.id)!);
+            const allChecked = childStates.every((s) => s === `checked`);
+            const noneChecked = childStates.every((s) => s === `unchecked`);
+            out.set(node.id, allChecked ? `checked` : noneChecked ? `unchecked` : `indeterminate`);
+        } else {
+            out.set(node.id, value.has(node.id) ? `checked` : `unchecked`);
+        }
+    }
+    return out;
+};
+
 const matchesQuery = (node: StaggeredCheckboxNode, query: string): boolean => {
     const haystack = node.searchLabel
         ? node.searchLabel
@@ -234,6 +258,10 @@ const StaggeredCheckboxes = ({
         [nodes, normalizedQuery]
     );
 
+    // One bottom-up pass over the full (unfiltered) tree so renderNode can
+    // do O(1) state lookups instead of recursively re-walking every ancestor.
+    const stateMap = useMemo(() => buildStateMap(nodes, value), [nodes, value]);
+
     const handleToggle = useCallback(
         (node: StaggeredCheckboxNode, nextChecked: boolean) => {
             const next = new Set(value);
@@ -284,7 +312,7 @@ const StaggeredCheckboxes = ({
         const { node } = filteredNode;
         const hasChildren =
             node.children !== undefined && node.children.length > 0;
-        const state = getNodeState(node, value);
+        const state = stateMap.get(node.id) ?? `unchecked`;
         const isExpanded = autoExpandedSet.has(node.id);
         const checkboxId = `${treeId}-cb-${node.id}`;
         const isDisabled = disabled || !!node.disabled;
@@ -294,12 +322,14 @@ const StaggeredCheckboxes = ({
         return (
             <li
                 key={node.id}
-                role={`treeitem`}
-                aria-expanded={hasChildren ? isExpanded : undefined}
-                aria-checked={
-                    state === `indeterminate` ? `mixed` : state === `checked`
-                }
-                aria-level={depth + 1}
+                // Deliberately NOT a role="treeitem": we do not implement the
+                // ARIA tree keyboard model (roving tabindex, arrow/Home/End,
+                // typeahead), and the treeitem's own aria-checked/aria-expanded
+                // duplicated — and could conflict with — the nested Radix
+                // <Checkbox>'s state and the expand <Button>'s aria-expanded,
+                // announcing everything twice. Focus already lands on those
+                // real controls, so a plain nested list of labelled checkboxes
+                // with disclosure buttons is both simpler and correct.
                 className={`StaggeredCheckboxes-node`}
             >
                 <div
@@ -353,7 +383,6 @@ const StaggeredCheckboxes = ({
                 {hasChildren && isExpanded && filteredNode.children.length > 0 && (
                     <ul
                         id={`${treeId}-group-${node.id}`}
-                        role={`group`}
                         className={`flex flex-col`}
                     >
                         {filteredNode.children.map((child) =>
@@ -389,11 +418,7 @@ const StaggeredCheckboxes = ({
                     {emptyLabel ?? `No matches`}
                 </p>
             ) : (
-                <ul
-                    role={`tree`}
-                    aria-multiselectable
-                    className={`flex flex-col`}
-                >
+                <ul className={`flex flex-col`}>
                     {filtered.map((node) => renderNode(node, 0))}
                 </ul>
             )}
@@ -402,4 +427,4 @@ const StaggeredCheckboxes = ({
 };
 
 export default StaggeredCheckboxes;
-export { StaggeredCheckboxes, getNodeState, collectLeafIds, collectAllIds };
+export { StaggeredCheckboxes, getNodeState, buildStateMap, collectLeafIds, collectAllIds };

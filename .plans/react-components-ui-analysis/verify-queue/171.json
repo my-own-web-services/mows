@@ -1,0 +1,12 @@
+{
+ "title": "German locale mixes formal Sie and informal du, and undoDropped loses its meaning in translation",
+ "file": "lib/lib/languages/de/default.ts:143",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "Line 143 uses formal register: `Drücken Sie die Tastenkombination, die Sie … möchten.` while the rest of the file is informal — line 284 `Klicke auf „Aufzeichnung starten“ … deiner Tastatur`, line 70 `Deinen Standort anzeigen`. Same product, two registers. Separately, line 195 `undoDropped: 'Nach {n} Versuchen entfernt'` drops the en-US meaning (`Could not undo after {n} attempts; entry removed`) — the German toast never says the undo FAILED, just \"Removed after {n} attempts\", which is cryptic in a failure toast.",
+ "recommendation": "Standardize on one register (the file is overwhelmingly du — change line 143 to `Drücke die Tastenkombination, die du … möchtest.`) and restore the failure semantics: `Rückgängig machen nach {n} Versuchen fehlgeschlagen — Eintrag entfernt`.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 171
+}

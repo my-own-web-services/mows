@@ -252,46 +252,52 @@ const buildBehaviourEntries = (
         testLine: 69
     },
     {
+        statement: statements.srOnlyMetricLabels,
+        testFile: TEST_FILE,
+        testName: `carries a screen-reader dimension label on each metric so numbers are not ambiguous`,
+        testLine: 83
+    },
+    {
         statement: statements.loadingIndicator,
         testFile: TEST_FILE,
         testName: `shows a loading indicator with the localised aria-label when loading={true}`,
-        testLine: 83
+        testLine: 101
     },
     {
         statement: statements.errorAlert,
         testFile: TEST_FILE,
         testName: `surfaces the error string with role="alert" when error is set`,
-        testLine: 90
+        testLine: 108
     },
     {
         statement: statements.attribution,
         testFile: TEST_FILE,
         testName: `renders the supplied attribution node beneath the chip`,
-        testLine: 97
+        testLine: 115
     },
     {
         statement: statements.formatTimeOverride,
         testFile: TEST_FILE,
         testName: `uses the consumer's formatTimeLabel override`,
-        testLine: 102
+        testLine: 120
     },
     {
         statement: statements.formatTemperatureOverride,
         testFile: TEST_FILE,
         testName: `uses the consumer's formatTemperature override`,
-        testLine: 117
+        testLine: 135
     },
     {
         statement: statements.timestampInputs,
         testFile: TEST_FILE,
         testName: `accepts a timestamp passed as a number (ms epoch) or string`,
-        testLine: 131
+        testLine: 149
     },
     {
         statement: statements.dataModeAttribute,
         testFile: TEST_FILE,
         testName: `exposes data-mode on the root for downstream styling`,
-        testLine: 151
+        testLine: 169
     }
 ];
 

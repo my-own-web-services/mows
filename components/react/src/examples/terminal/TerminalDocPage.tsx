@@ -82,6 +82,12 @@ const TERMINAL_PROPS: PropRow[] = [
         description: `Default font size in px.`
     },
     {
+        name: `screenReaderMode`,
+        type: `boolean`,
+        default: `false`,
+        description: `Enable xterm's ARIA live region so screen readers can read terminal output. Off by default (throughput cost); applied live without remounting.`
+    },
+    {
         name: `className`,
         type: `string`,
         default: `—`,
@@ -139,19 +145,25 @@ const buildBehaviourEntries = (
         statement: statements.suspendsAndMounts,
         testFile: TEST_FILE,
         testName: `shows the suspense fallback before the xterm chunk resolves, then mounts it`,
-        testLine: 39
+        testLine: 43
     },
     {
         statement: statements.forwardsHandle,
         testFile: TEST_FILE,
         testName: `forwards the imperative handle (write/clear/focus/fit) through the lazy boundary`,
-        testLine: 49
+        testLine: 53
     },
     {
         statement: statements.firesOnData,
         testFile: TEST_FILE,
         testName: `invokes onData when xterm reports user input`,
-        testLine: 67
+        testLine: 71
+    },
+    {
+        statement: statements.forwardsScreenReaderMode,
+        testFile: TEST_FILE,
+        testName: `forwards screenReaderMode through the lazy boundary to xterm`,
+        testLine: 79
     }
 ];
 

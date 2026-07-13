@@ -1,0 +1,16 @@
+{
+ "title": "DataTable clickable rows are mouse-only — no tabIndex, role, or keyboard handler",
+ "file": "lib/components/ui/data-table.tsx:106-119",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "When `onRowClick` is set, TableRow gets `className={cn(onRowClick && \\`cursor-pointer\\`, ...)}` and `onClick={...}` on a plain `<tr>` — no `tabIndex={0}`, no `role`, no Enter/Space handling, no focus style. This local component (not stock shadcn) violates project rule 1/6: an interactive affordance that keyboard and screen-reader users cannot reach or activate. `onRowContextMenu` likewise has no keyboard route (no ContextMenu key support).",
+ "recommendation": "When `onRowClick` is provided render rows with `tabIndex={0}`, `onKeyDown` (Enter/Space → onRowClick) and a `focus-visible` ring; alternatively document that the first cell must contain a real button/link and enforce it. Add tests for keyboard activation.",
+ "source": "a11y:ui-primitives",
+ "mergedSources": [
+  "a11y:ui-primitives",
+  "visual:ui-primitives"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 136
+}

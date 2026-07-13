@@ -119,9 +119,25 @@ const useActiveSection = (
     React.useEffect(() => {
         if (ids.length === 0) return;
 
-        const container = scrollContainerFor(ids) ?? window;
+        // `container` is a mutable binding so `updateActive` can migrate the
+        // scroll listener if the actual scroll root changes after mount (e.g.
+        // content loads in and makes an inner element overflow for the first
+        // time). The cleanup closure captures the binding by reference so it
+        // always removes the listener from wherever it currently lives.
+        let container: Element | Window = scrollContainerFor(ids) ?? window;
 
         const updateActive = () => {
+            // Re-resolve on every call. If the page layout changed (lazy data,
+            // images without reserved height) the real scroll container may
+            // differ from the one captured at effect setup. When it does,
+            // migrate the scroll listener so the spy tracks the right element.
+            const nextContainer = scrollContainerFor(ids) ?? window;
+            if (nextContainer !== container) {
+                container.removeEventListener(`scroll`, updateActive);
+                nextContainer.addEventListener(`scroll`, updateActive, { passive: true });
+                container = nextContainer;
+            }
+
             const containerTop =
                 container === window
                     ? 0
@@ -155,6 +171,9 @@ const useActiveSection = (
         container.addEventListener(`scroll`, updateActive, { passive: true });
         window.addEventListener(`resize`, updateActive);
         return () => {
+            // `container` may have been reassigned by `updateActive` during
+            // the effect's lifetime — use the current value so the listener
+            // is removed from the right target.
             container.removeEventListener(`scroll`, updateActive);
             window.removeEventListener(`resize`, updateActive);
         };
@@ -178,7 +197,10 @@ const useActiveSection = (
  * @param behavior `"smooth"` (default) for animated scroll, `"auto"` for
  *        an instant jump. Use `"auto"` on initial page load so the
  *        deep-linked section lands instantly without the URL-hash visibly
- *        animating in.
+ *        animating in. When `"smooth"` is requested the OS/browser motion
+ *        preference is checked — if the user has opted for reduced motion the
+ *        scroll is downgraded to `"auto"` so we don't trigger a vestibular
+ *        response. Callers that explicitly pass `"auto"` are never affected.
  */
 export const scrollToSection = (
     id: string,
@@ -187,16 +209,26 @@ export const scrollToSection = (
 ): boolean => {
     const el = document.getElementById(id);
     if (!el) return false;
+
+    // Honour the user's motion preference (WCAG 2.3.3 / Rule 9). Only
+    // downgrade when the caller asked for smooth — an explicit "auto" stays
+    // as-is. `matchMedia` may be absent in restricted environments (jsdom,
+    // iframes with no window object), so we guard with optional chaining.
+    const prefersReduced =
+        behavior === `smooth` &&
+        window.matchMedia?.(`(prefers-reduced-motion: reduce)`)?.matches;
+    const effectiveBehavior: ScrollBehavior = prefersReduced ? `auto` : behavior;
+
     const container = getScrollContainer(el);
     if (container === window) {
         const top = el.getBoundingClientRect().top + window.scrollY - offset;
-        window.scrollTo({ top, behavior });
+        window.scrollTo({ top, behavior: effectiveBehavior });
     } else {
         const c = container as HTMLElement;
         const elTop = el.getBoundingClientRect().top;
         const cTop = c.getBoundingClientRect().top;
         const top = elTop - cTop + c.scrollTop - offset;
-        c.scrollTo({ top, behavior });
+        c.scrollTo({ top, behavior: effectiveBehavior });
     }
     return true;
 };
@@ -259,7 +291,7 @@ export const PageIndex = ({
         <ul
             className={cn(
                 `flex flex-col gap-1`,
-                depth === 0 && `border-l border-border`
+                depth === 0 && `border-s border-border`
             )}
         >
             {entries.map((item) => {
@@ -272,11 +304,12 @@ export const PageIndex = ({
                             aria-current={isActive ? `location` : undefined}
                             style={{
                                 // Each level indents by 12px so nesting is visually
-                                // obvious without crowding the link text.
-                                paddingLeft: `${12 + depth * 12}px`
+                                // obvious without crowding the link text. Logical
+                                // inline-start so it mirrors under dir="rtl".
+                                paddingInlineStart: `${12 + depth * 12}px`
                             }}
                             className={cn(
-                                `block -ml-px border-l-2 py-1 pr-3 transition-colors`,
+                                `block -ms-px border-s-2 py-1 pe-3 transition-colors`,
                                 isActive
                                     ? `border-primary text-foreground`
                                     : `border-transparent text-muted-foreground hover:border-border hover:text-foreground`

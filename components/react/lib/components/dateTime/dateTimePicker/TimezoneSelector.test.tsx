@@ -3,6 +3,11 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import baseDe from "@/lib/languages/de/default";
+import {
+    MowsContext,
+    type MowsContextType
+} from "@/lib/mowsContext/MowsContext";
 import TimezoneSelector from "./TimezoneSelector";
 
 describe(`TimezoneSelector`, () => {
@@ -66,5 +71,31 @@ describe(`TimezoneSelector`, () => {
         expect(trigger).toBeDisabled();
         await user.click(trigger);
         expect(screen.queryByRole(`listbox`)).toBeNull();
+    });
+
+    it(`localizes placeholder, search and empty-state strings from the MowsContext translation`, async () => {
+        const user = userEvent.setup();
+        const ctx = { t: baseDe } as unknown as MowsContextType;
+        render(
+            <MowsContext.Provider value={ctx}>
+                <TimezoneSelector value={undefined} onChange={() => undefined} />
+            </MowsContext.Provider>
+        );
+        // No selection → localized trigger placeholder.
+        expect(screen.getByRole(`combobox`)).toHaveTextContent(
+            baseDe.dateTimePicker.selectTimezone
+        );
+        await user.click(screen.getByRole(`combobox`));
+        expect(
+            screen.getByPlaceholderText(baseDe.dateTimePicker.searchTimezone)
+        ).toBeInTheDocument();
+        // Filter with a string that matches no timezone → localized empty state.
+        await user.type(
+            screen.getByPlaceholderText(baseDe.dateTimePicker.searchTimezone),
+            `zzzznotatimezone`
+        );
+        expect(
+            await screen.findByText(baseDe.dateTimePicker.noTimezoneFound)
+        ).toBeInTheDocument();
     });
 });

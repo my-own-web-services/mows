@@ -1,0 +1,12 @@
+{
+ "title": "Dead API surface: onSearch/onRefresh/onListTypeChange never fire and commitSearch never sends the search term",
+ "file": "lib/components/list/ResourceList/ResourceListTypes.tsx:133",
+ "severity": "major",
+ "category": "API",
+ "evidence": "ResourceListHandlers declares onSearch, onRefresh, onListTypeChange (Types 133-135) but grep shows no call site in the component: refreshList (ResourceList.tsx:296) never calls handlers.onRefresh, updateRowHandler (458) never calls onListTypeChange, and nothing calls onSearch. commitSearch (288-294) stores state.committedSearch and reloads, but ListResourceRequestBody (Types 15-20) has no search field and getResourcesList is called without it (229-234) — the committed search is silently ignored. onCreateClick is only reachable via the internal onAddResourceClick method that nothing renders a button for. ResourceList.md's prop table (line 112) advertises these callbacks.",
+ "recommendation": "Either wire them (add `search` to ListResourceRequestBody and pass state.committedSearch; call onRefresh/onListTypeChange at the obvious sites) or delete the dead handler types, committedSearch state and onAddResourceClick, and fix the .md prop table.",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 279
+}

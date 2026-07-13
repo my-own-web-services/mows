@@ -1,0 +1,12 @@
+{
+ "title": "\"Live\" now-indicator and today-highlight are frozen at render time — no timer ever advances them",
+ "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:76",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "`const today = new Date();` (:76) feeds both the day-header today ring and `nowMins` for the indicator (:406-411); grep shows no setInterval/rAF anywhere in the scheduler. SchedulerProps documents `nowIndicator` as \"Show the live 'now' line\" (Scheduler.tsx:67) and the file docstring calls it \"a live now-indicator\" (:2), but a calendar left open shows a line that is minutes-to-hours stale and a today-highlight that survives midnight until some unrelated re-render.",
+ "recommendation": "Add a minute-aligned interval (cleaned up on unmount, only while week/day view is mounted and nowIndicator is true) that bumps a `now` state; reuse it for the isToday checks in TimeGridView and MonthView.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 322
+}

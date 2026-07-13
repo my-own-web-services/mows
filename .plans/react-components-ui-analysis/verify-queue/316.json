@@ -1,0 +1,12 @@
+{
+ "title": "All time-grid geometry and drag/nudge/slot math uses fixed-millisecond arithmetic — wrong positions and wrong created/moved times on DST-transition days",
+ "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:34",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "TimeGridView.tsx:34 `const minutesOfDay = (d) => (d.getTime() - startOfDay(d).getTime()) / 60_000` and :124 `new Date(startOfDay(day).getTime() + (minHour * 60 + mins) * 60_000)`; same pattern in eventLayout.ts:85-86 (`base.getTime() + minHour * 3_600_000`), dragMath.ts:35, nudgeItem (TimeGridView.tsx:166-179, incl. `startMs -= 86_400_000` for a day shift) and MonthView.tsx:70 (`start.getTime() + 86_400_000` for the all-day slot end). On a spring-forward day (23h) a 10:00 event has minutesOfDay=540 and renders on the 09:00 row; clicking the 10:00 row creates an 11:00 event; ArrowLeft/Right across a DST boundary shifts the wall-clock time by an hour; the month all-day slot ends at 23:00/01:00 instead of next midnight. The hour ruler always draws wall-clock labels, so render position and label disagree twice a year — and drag/click actually persists wrong data via onItemMove/onSelectSlot.",
+ "recommendation": "Derive vertical offsets from wall-clock components (d.getHours()*60 + d.getMinutes()) instead of ms-since-startOfDay, and construct target Dates via date-fns set/add functions (setHours/addDays/addMinutes on the wall clock), which are DST-aware. Use addDays for the ±1-day nudge and MonthView slot end. Add a vitest with TZ=Europe/Berlin around 2026-03-29 covering layout, computeMove, and nudge.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 316
+}

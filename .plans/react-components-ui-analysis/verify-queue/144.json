@@ -1,0 +1,16 @@
+{
+ "title": "Sidebar resize handle: pointer-only, 4px hit target, no keyboard path despite separator ARIA",
+ "file": "lib/components/ui/sidebar.tsx:400",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "The locally-added resize handle is a `<div role=\"separator\" aria-valuemin/max/now ...>` with `onPointerDown`/`onDoubleClick` only, `w-1` (4px) hit area, and no tabIndex or keydown handler (sidebar.tsx:400-416). The ARIA window-splitter pattern it advertises requires focusability + arrow-key resizing; as shipped it is invisible to keyboard users and nearly impossible to grab on touch (rule 6: keyboard operability, visible focus, >=44px or documented exemption). The drag also never handles `pointercancel` (onUp only bound to `pointerup`, sidebar.tsx:341-348), so a cancelled touch/pen drag leaves `document.body.style.cursor='col-resize'` and `userSelect='none'` stuck.",
+ "recommendation": "Give the handle tabIndex={0}, arrow-key handling (±16px, Home/End to min/max), a focus-visible ring, and widen the effective target with an `after:` pseudo (like resizable.tsx does). Bind `pointercancel` (or use setPointerCapture + lostpointercapture) to run the same cleanup as pointerup.",
+ "source": "visual:ui-primitives",
+ "mergedSources": [
+  "a11y:ui-primitives",
+  "visual:ui-primitives"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 144
+}

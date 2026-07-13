@@ -1,0 +1,12 @@
+{
+ "title": "Unconditional preventDefault on every keydown creates a keyboard trap",
+ "file": "lib/components/list/ResourceList/ResourceList.tsx:775",
+ "severity": "critical",
+ "category": "A11Y",
+ "evidence": "onListKeyDown = async (e) => { e.preventDefault(); this.handleCommonHotkeys(e); ... } attached to the tabbable wrapper (line 967: onKeyDown={this.onListKeyDown} tabIndex={0}). EVERY keydown that bubbles from inside the list is defaultPrevented — including Tab (so keyboard users cannot leave the list: WCAG 2.1.2 keyboard trap), Space activation of the Radix row checkboxes, Ctrl+C copy, F5, etc. The dedicated preventDefault inside handleCommonHotkeys (line 769) shows the intent was to only prevent handled keys.",
+ "recommendation": "Remove the top-level e.preventDefault(). Only call preventDefault for keys the list actually handles (arrows after getSelectedItemsAfterKeypress returns a result, Ctrl/Cmd+A inside handleCommonHotkeys). Add a test asserting Tab keydown on the list is not defaultPrevented.",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "critical",
+ "i": 274
+}

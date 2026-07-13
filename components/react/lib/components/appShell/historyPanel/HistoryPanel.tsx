@@ -28,9 +28,20 @@ interface HistoryPanelState {
     readonly search: string;
     readonly categoryFilter: string;
     readonly confirmingClear: boolean;
+    /**
+     * Id of the entry a currently-running "undo to here" loop is targeting,
+     * or `null` when idle. While non-null, all per-row undo buttons are
+     * disabled so two interleaved `while(await undo())` loops can never race
+     * the same stack.
+     */
+    readonly undoingToEntryId: string | null;
     /** Bumped on every ActionManager change so render uses the latest state. */
     readonly version: number;
 }
+
+/** How long the armed "Clear history" confirmation stays live before it
+ * auto-resets, so a stale armed button can't wipe history on a later click. */
+const CLEAR_CONFIRMATION_TIMEOUT_MS = 3000;
 
 /**
  * Modal-mounted panel listing every dispatched action, with affordances
@@ -49,6 +60,10 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
     declare context: React.ContextType<typeof MowsContext>;
 
     private unsubscribe: (() => void) | null = null;
+    private clearConfirmationTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Memoized formatter, rebuilt only when the language code changes. */
+    private timeFormatter: Intl.DateTimeFormat | null = null;
+    private timeFormatterLocale: string | undefined = undefined;
 
     constructor(props: HistoryPanelProps) {
         super(props);
@@ -56,6 +71,7 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
             search: ``,
             categoryFilter: `all`,
             confirmingClear: false,
+            undoingToEntryId: null,
             version: 0
         };
     }
@@ -78,6 +94,22 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
     componentWillUnmount = () => {
         this.unsubscribe?.();
         this.unsubscribe = null;
+        if (this.clearConfirmationTimer !== null) {
+            clearTimeout(this.clearConfirmationTimer);
+            this.clearConfirmationTimer = null;
+        }
+    };
+
+    /** Formats an entry timestamp in the app's current language, not the
+     * browser locale, matching `DateTimeDisplay`. Falls back to the browser
+     * default when no language is selected. */
+    private formatTimestamp = (timestamp: number): string => {
+        const locale = this.context?.currentLanguage?.code;
+        if (this.timeFormatter === null || this.timeFormatterLocale !== locale) {
+            this.timeFormatter = new Intl.DateTimeFormat(locale, { timeStyle: `medium` });
+            this.timeFormatterLocale = locale;
+        }
+        return this.timeFormatter.format(new Date(timestamp));
     };
 
     private getManager = (): ActionManager | undefined => this.context?.actionManager;
@@ -118,6 +150,12 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
     private undoToHere = (entry: AuditEntry) => {
         const manager = this.getManager();
         if (!manager) return;
+        // Single-flight guard: while one loop is running, every per-row undo
+        // button is disabled, so a second click can't start an interleaved
+        // `while(await undo())` loop that races the same stack and pops past
+        // the user's intended target.
+        if (this.state.undoingToEntryId !== null) return;
+        this.setState({ undoingToEntryId: entry.id });
         // Pop entries off the undo stack until the target entry is gone.
         // Each `manager.undo()` pops either one entry or a whole
         // transaction group, so target presence — not stack length — is
@@ -133,7 +171,9 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
                 if (after.length === before.length) return;
             }
         };
-        void performAll();
+        void performAll().finally(() => {
+            this.setState({ undoingToEntryId: null });
+        });
     };
 
     /**
@@ -177,22 +217,26 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
                 className={cn(`HistoryPanel flex flex-col gap-4 p-4`, this.props.className)}
                 aria-label={t.historyPanel.title}
             >
-                <div className={`flex items-center gap-2`}>
+                <div className={`flex flex-wrap items-center gap-2`}>
                     <Input
                         type={`search`}
                         value={this.state.search}
                         placeholder={t.historyPanel.searchPlaceholder}
-                        onChange={(e) => this.setState({ search: e.target.value })}
+                        onChange={(e) =>
+                            this.setState({ search: e.target.value, confirmingClear: false })
+                        }
                         aria-label={t.historyPanel.searchPlaceholder}
-                        className={`flex-1`}
+                        className={`min-w-0 flex-1`}
                     />
                     <Select
                         value={this.state.categoryFilter}
-                        onValueChange={(value) => this.setState({ categoryFilter: value })}
+                        onValueChange={(value) =>
+                            this.setState({ categoryFilter: value, confirmingClear: false })
+                        }
                     >
                         <SelectTrigger
                             aria-label={t.historyPanel.categoryFilter}
-                            className={`w-48`}
+                            className={`w-full sm:w-48`}
                         >
                             <SelectValue placeholder={t.historyPanel.categoryFilter} />
                         </SelectTrigger>
@@ -208,15 +252,35 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
                         </SelectContent>
                     </Select>
                     <Button
-                        variant={`outline`}
+                        variant={this.state.confirmingClear ? `destructive` : `outline`}
                         size={`sm`}
                         onClick={this.handleClearClick}
-                        aria-label={t.historyPanel.clearButton}
                     >
                         <Trash2 className={`size-4`} />
-                        {this.state.confirmingClear
-                            ? t.historyPanel.clearConfirmation
-                            : t.historyPanel.clearButton}
+                        {/* Stack both labels in a single grid cell so the button
+                            always reserves the width of the longer (confirmation)
+                            label. Arming only recolours + reveals — it never
+                            resizes the button or reflows the toolbar. */}
+                        <span className={`grid`} aria-live={`polite`}>
+                            <span
+                                className={cn(
+                                    `col-start-1 row-start-1`,
+                                    !this.state.confirmingClear && `invisible`
+                                )}
+                                aria-hidden={!this.state.confirmingClear}
+                            >
+                                {t.historyPanel.clearConfirmation}
+                            </span>
+                            <span
+                                className={cn(
+                                    `col-start-1 row-start-1`,
+                                    this.state.confirmingClear && `invisible`
+                                )}
+                                aria-hidden={this.state.confirmingClear}
+                            >
+                                {t.historyPanel.clearButton}
+                            </span>
+                        </span>
                     </Button>
                 </div>
 
@@ -261,7 +325,7 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
                                                 className={`text-muted-foreground text-xs`}
                                                 title={new Date(entry.timestamp).toISOString()}
                                             >
-                                                {new Date(entry.timestamp).toLocaleTimeString()}
+                                                {this.formatTimestamp(entry.timestamp)}
                                                 {fromOtherTab && (
                                                     <>
                                                         {` · `}
@@ -275,6 +339,10 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
                                                 variant={`ghost`}
                                                 size={`sm`}
                                                 onClick={() => this.undoToHere(entry)}
+                                                disabled={this.state.undoingToEntryId !== null}
+                                                aria-busy={
+                                                    this.state.undoingToEntryId === entry.id
+                                                }
                                                 aria-label={
                                                     this.context!.t.historyPanel.undoToHere
                                                 }
@@ -299,13 +367,24 @@ export default class HistoryPanel extends PureComponent<HistoryPanelProps, Histo
     };
 
     /** Two-stage clear: first click arms the confirmation label, second
-     * click executes. Resets if the user changes any other filter. */
+     * click executes. Arming auto-resets after
+     * `CLEAR_CONFIRMATION_TIMEOUT_MS`, and the search/category `onChange`
+     * handlers reset it too — so a stale armed button can never wipe the
+     * whole history on a click the user believes is only the first. */
     private handleClearClick = () => {
+        if (this.clearConfirmationTimer !== null) {
+            clearTimeout(this.clearConfirmationTimer);
+            this.clearConfirmationTimer = null;
+        }
         if (this.state.confirmingClear) {
             this.getManager()?.clearHistory();
             this.setState({ confirmingClear: false });
             return;
         }
         this.setState({ confirmingClear: true });
+        this.clearConfirmationTimer = setTimeout(() => {
+            this.clearConfirmationTimer = null;
+            this.setState({ confirmingClear: false });
+        }, CLEAR_CONFIRMATION_TIMEOUT_MS);
     };
 }

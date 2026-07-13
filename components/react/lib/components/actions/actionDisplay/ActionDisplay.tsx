@@ -1,5 +1,11 @@
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { Action, type ResolvedAction } from "@/lib/mowsContext/ActionManager";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { PureComponent, type CSSProperties } from "react";
 import KeyComboDisplay from "../keyComboDisplay/KeyComboDisplay";
@@ -46,6 +52,24 @@ export default class ActionDisplay extends PureComponent<ActionDisplayProps, Act
         const displayComponent = resolved?.component ?? baseState.component;
         const reasonText = resolved?.disabledReasonText ?? baseState.disabledReasonText;
 
+        const labelInner = (
+            <span className={`flex items-center gap-2`}>
+                {displayComponent?.() ?? (
+                    <>
+                        {displayIcon && (
+                            <span
+                                className={`text-current [&>svg]:size-4 [&>svg]:shrink-0`}
+                                aria-hidden
+                            >
+                                {displayIcon()}
+                            </span>
+                        )}
+                        <span>{displayLabel}</span>
+                    </>
+                )}
+            </span>
+        );
+
         return (
             <span
                 style={{ ...this.props.style }}
@@ -55,28 +79,26 @@ export default class ActionDisplay extends PureComponent<ActionDisplayProps, Act
                     this.props.className
                 )}
             >
-                <span title={reasonText || undefined} className={`flex items-center gap-2`}>
-                    {displayComponent?.() ?? (
-                        <>
-                            {displayIcon && (
-                                <span
-                                    className={`text-current [&>svg]:size-4 [&>svg]:shrink-0`}
-                                    aria-hidden
-                                >
-                                    {displayIcon()}
-                                </span>
-                            )}
-                            <span>{displayLabel}</span>
-                        </>
-                    )}
-                </span>
+                {reasonText ? (
+                    <TooltipProvider delayDuration={400}>
+                        <Tooltip>
+                            <TooltipTrigger asChild>{labelInner}</TooltipTrigger>
+                            <TooltipContent>{reasonText}</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                ) : (
+                    labelInner
+                )}
                 {hotkeys.length > 0 && (
                     <div className={`ml-auto flex items-center gap-2`}>
                         {hotkeys.map((keyCombo, index) => (
-                            <span key={index} className={`flex items-center gap-2`}>
+                            <span key={keyCombo} className={`flex items-center gap-2`}>
                                 <KeyComboDisplay keyCombo={keyCombo} />
                                 {index < hotkeys.length - 1 && (
-                                    <span className={`text-muted-foreground text-xs`}>|</span>
+                                    <span
+                                        className={`bg-border h-3 w-px`}
+                                        aria-hidden
+                                    />
                                 )}
                             </span>
                         ))}

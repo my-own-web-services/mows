@@ -1,0 +1,12 @@
+{
+ "title": "Dead API surface: openEditor/closeEditor strings are required by the interface but never used",
+ "file": "lib/components/input/imageEditor/strings.ts:9",
+ "severity": "info",
+ "category": "API",
+ "evidence": "`readonly openEditor: string; readonly closeEditor: string;` (strings.ts:9-10, defaults at 78-79) exist in the exported `ImageEditorStrings`, but grep across the imageEditor directory shows no usage — the FAB/open-close chrome they belonged to was removed (comment at ImageEditor.tsx:319-322: \"there is no floating-action-button\"). Consumers localizing the full bundle translate two strings that do nothing, and the test at ImageEditor.test.tsx:36 asserts `open-editor` is absent.",
+ "recommendation": "Remove openEditor/closeEditor from ImageEditorStrings and DEFAULT_IMAGE_EDITOR_STRINGS (the package explicitly allows breaking changes: 'No backwards-compatibility shims').",
+ "source": "deep:imageEditor-ux",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 258
+}

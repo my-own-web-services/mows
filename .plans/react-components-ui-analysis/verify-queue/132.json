@@ -1,0 +1,12 @@
+{
+ "title": "ExpandableCode tears down and recreates its ResizeObserver on every parent render",
+ "file": "lib/components/code/expandableCode/ExpandableCode.tsx:61",
+ "severity": "info",
+ "category": "PERF",
+ "evidence": "The measure effect depends on `[collapsedHeight, children]`. `children` is a ReactNode whose element identity changes on every parent re-render, so the effect disconnects the observer, constructs a new `ResizeObserver`, re-observes and re-measures each time any ancestor re-renders — pure churn on doc pages that stack dozens of ExpandableCode instances and re-render on theme/language switches.",
+ "recommendation": "Depend on `[collapsedHeight]` only — the ResizeObserver already fires when the observed element's size changes because of new children, which is the signal actually needed; keep a manual `measure()` call in the effect body for the initial value.",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 132
+}

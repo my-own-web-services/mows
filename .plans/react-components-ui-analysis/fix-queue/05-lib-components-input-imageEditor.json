@@ -1,0 +1,141 @@
+{
+ "component": "lib/components/input/imageEditor",
+ "sharedRisk": true,
+ "counts": {
+  "major": 10
+ },
+ "findings": [
+  {
+   "title": "10+ components ship English-only DEFAULT_*_STRINGS and never bridge to the MowsContext translation system — German apps render English UI",
+   "file": "lib/components/input/imageEditor/strings.ts:1",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "strings.ts header states the design: \"the component ships English defaults ... The component never touches a global i18n provider\". Chat (types.ts:219 DEFAULT_CHAT_STRINGS, ~45 strings), ImageEditor (strings.ts:77, ~60 strings), EmojiPicker (types.ts:19), AudioPlayer, Lyrics, PlaybackRateControl, ShareDialog (ShareDialog.tsx:130), ColorCurves (ColorCurves.tsx:48), WeatherChip, OpeningHours all have zero `MowsContext`/`ctx?.t` references (verified by grep). By contrast Scheduler.tsx:97 (`ctx?.t.scheduler ?? DEFAULT_SCHEDULER_STRINGS`) and VideoViewer.tsx:733 correctly merge context translations because their sections exist in BaseTranslation. None of the other components have keys in lib/lib/languages.ts, so no `de` translation exists anywhere in the library — every consumer app must hand-translate each component via its `strings` prop or German users see English. This violates project rule 4 (keys present in BOTH en-US and de).",
+   "recommendation": "Adopt the Scheduler/VideoViewer pattern for every strings-based component: add a BaseTranslation section per component, fill en-US + de locale files, and resolve strings as `props.strings > ctx?.t.<component> > DEFAULT`. The prop override stays for portability, but the library-level de translation must exist.",
+   "source": "i18n",
+   "mergedSources": [
+    "deep:imageEditor-core",
+    "i18n"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 163
+  },
+  {
+   "title": "Singleton edit-engine worker: a second ImageEditor instance silently corrupts the first one's preview and export",
+   "file": "lib/components/input/imageEditor/editEngineClient.ts:47",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "The client is module-global state: `let worker: Worker | null = null; ... const pending = new Map(...)`, and the worker holds exactly one image (`editEngine.worker.ts:78 let sourceBytes: Uint8Array | null`). Each editor instance only tracks its own upload via a per-instance ref: `workerSourceRef.current = source; // the worker holds this source` (ImageEditor.tsx:615) and gates on `workerSourceRef.current === source` (ImageEditor.tsx:686, 927). If two editors are mounted (a plausible use of a shared library component), the last `setSourceFromElement` wins; instance A's gate still passes (its ref === its own source), so A renders — and worse, EXPORTS via `renderEditedBlobFromWorkerSource` (ImageEditor.tsx:928) — using instance B's cached pixels. Since censor regions are a privacy feature, an export baked over the wrong image is dangerous, not just wrong.",
+   "recommendation": "Make the worker source keyed: give `setSourceFromElement` a returned source token and require `renderPreview`/`renderFull` to pass it, rejecting when the worker's current source token differs (each instance then falls back to its JS path instead of using foreign pixels). Alternatively scope one worker per component instance.",
+   "source": "deep:imageEditor-core",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 237
+  },
+  {
+   "title": "Global document Space/Enter keydown handlers preventDefault and break keyboard activation for every button on the page",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:1963",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "The space-to-pan effect runs unconditionally from mount (deps `[]`, even in readOnly): `const onDown = (e) => { if (e.code !== 'Space' ...) return; if (isTextEntry()) return; e.preventDefault(); setSpaceHeld(true); }` on `document` (ImageEditor.tsx:1963-1975). Only INPUT/TEXTAREA/SELECT/contentEditable are exempt — a focused `<button>`, checkbox, switch, or tab anywhere on the page (including the editor's own sidebar buttons like 'Visualize spots') can no longer be activated with Space, and Space page-scroll dies too. Similarly the crop-accept handler (ImageEditor.tsx:1752-1758) preventDefaults every Enter outside text fields while the rotate tab is active, so Enter on a focused 'Auto' button switches tabs instead of activating it. This violates rule 6 (keyboard operability) for all interactive elements while the editor is mounted.",
+   "recommendation": "Scope both handlers: only preventDefault when the event target is within the editor's canvas area (or when `document.activeElement` is body/the editor surface), and never when the active element is any interactive control (button, [role], a[href], summary). Also don't register them at all in readOnly mode.",
+   "source": "deep:imageEditor-core",
+   "mergedSources": [
+    "deep:imageEditor-core",
+    "deep:imageEditor-ux"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 238
+  },
+  {
+   "title": "'Visualize spots' runs a multi-pass full-frame filter on the MAIN thread for every rendered preview frame",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:716",
+   "severity": "major",
+   "category": "PERF",
+   "evidence": "In the worker render callback: `if (revealDust) revealSpotsHighPass(rendered, visualizeAmount);` (ImageEditor.tsx:715-721). `revealSpotsHighPass` (imageEditHelpers.ts:743-789) allocates several `Float32Array(W*H)` planes and runs box-blur + gradient + percentile passes over the whole preview. At zoom tier 2 the preview is 4096px long-edge (~11 MP for 3:2), up to the full 42 MP at tier 8 — this puts hundreds of ms of pixel work back on the main thread per frame, defeating the whole worker architecture ('the main thread never runs the pixel pass'). The e2e perf gate (e2e/imageEditorPerformance.spec.ts, FREEZE_MS=150) never toggles Visualize, so this path is unguarded. Additionally, every `visualizeAmount` slider tick triggers a full worker render round-trip although the engine output does not depend on it (it is a redraw-effect dependency, ImageEditor.tsx:852).",
+   "recommendation": "Move the dust-reveal pass into the worker (it is already pure buffer math), or cache the last rendered frame and re-apply only the overlay when `visualizeAmount` changes; cap the reveal to a fixed working resolution independent of zoom tier. Extend the perf e2e to drag the Visualize slider.",
+   "source": "deep:imageEditor-core",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 239
+  },
+  {
+   "title": "readNum treats a missing localStorage key as 0 — brush/spot feather defaults are silently 0 on first use",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:150",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "`const v = Number(localStorage.getItem(key)); return Number.isFinite(v) && v >= min && v <= max ? v : fallback;` (ImageEditor.tsx:150-157). `localStorage.getItem` returns null when absent and `Number(null) === 0`, which passes the range check for every setting whose min is 0: `brushFeather` (min 0, fallback DEFAULT_BRUSH_FEATHER=0.4, line 352) and `spotFeather` (min 0, fallback 0.5, line 420) initialise to 0 instead of their documented defaults — every fresh profile gets a hard-edged censor brush and hard-edged heals, and the persist effects immediately write the wrong 0 back (353-366, 430-436), making it permanent. This contradicts the '#168 only the very first use falls back' design comment.",
+   "recommendation": "Read the raw string first and return `fallback` when it is null/empty: `const raw = localStorage.getItem(key); if (raw == null || raw === \"\") return fallback; const v = Number(raw); ...`. Add a unit test for the first-use path.",
+   "source": "deep:imageEditor-core",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 242
+  },
+  {
+   "title": "Worker and its full-resolution pixel cache are never released — ~170 MB retained after the editor unmounts",
+   "file": "lib/components/input/imageEditor/editEngineClient.ts:296",
+   "severity": "major",
+   "category": "PERF",
+   "evidence": "`disposeEditEngine` exists (editEngineClient.ts:296-308) but a repo-wide grep finds zero callers; ImageEditor has no unmount cleanup for the engine. After the editor closes, the module-global worker stays alive holding the full-res RGBA (`sourceBytes`, ~170 MB for 42 MP) plus the scaled copy (editEngine.worker.ts:78-84) for the rest of the page's lifetime — e.g. after closing the demo's editor dialog. There is also no `clearSource` message to drop just the pixels while keeping the warmed wasm.",
+   "recommendation": "On ImageEditor unmount (with a refcount if multiple instances may share the worker), either call `disposeEditEngine()` or send a new `clearSource` message so the worker frees `sourceBytes`/`scaledBytes` while keeping the wasm module warm.",
+   "source": "deep:imageEditor-core",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 244
+  },
+  {
+   "title": "Spot/heal tool conflicts with left-drag pan when zoomed in — pan steals pointer capture mid-placement",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:1944",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "`const canPanLeft = !cropMode && !censorArmed && zoom > 1;` excludes cropMode and censorArmed but NOT `spotArmed`. On the spot tab with zoom > 1, a left pointerdown on the spot overlay runs `handleSpotPointerDown` (sets `pendingSpot`, captures pointer on the overlay), then bubbles (no stopPropagation) to the viewer area's `handleViewerPointerDown` (line 1988: `const isPan = e.button === 1 || (e.button === 0 && (spaceHeld || canPanLeft))`), which calls `e.currentTarget.setPointerCapture(e.pointerId)` — re-capturing to the viewer div. Subsequent pointermove/up retarget to the viewer, so the image PANS instead of the source-drag, `handleSpotPointerUp` never fires, `spotDraggingRef` stays true and the pending spot is never committed (ghost ring left on screen). Zooming in is exactly how users target dust spots, so the primary spot workflow is broken. Neither e2e spot spec exercises zoom (grep for zoom/wheel in e2e/imageEditorSpotTools.spec.ts and e2e/imageEditorHeal.spec.ts finds nothing).",
+   "recommendation": "Add `&& !spotArmed` to `canPanLeft` (matching censor/crop), or have handleSpotPointerDown call `e.stopPropagation()` once it claims the gesture. Add an e2e test that places a spot at zoom > 1.",
+   "source": "deep:imageEditor-ux",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 247
+  },
+  {
+   "title": "Moving the Rotation slider silently replaces or wipes the user's crop",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:874",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "`setRotation` unconditionally recomputes crop: `let crop: CropRect | null = null; if (deg && imgDimensions) { ... crop = { x: off, y: off, w: inv, h: inv }; } updateEdits({ rotation_deg: deg || undefined, crop });`. If the user has drawn a custom crop (stored in `edits.crop`) and then nudges the Rotation slider, their crop is replaced with the centred auto cover-crop; dragging the slider back to 0 sets `crop: null`, deleting the crop entirely. Silent data loss of user work with no way back except redrawing (the component has no internal undo — the parent may not either).",
+   "recommendation": "Preserve an existing user crop when rotation changes: intersect/clamp it with the rotation cover rect (Lightroom behaviour) instead of replacing it, and never null it out when deg returns to 0 unless it was auto-generated (track a flag or compare against the computed auto-crop).",
+   "source": "deep:imageEditor-ux",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 248
+  },
+  {
+   "title": "Canvas editing (censor, crop, spot) is pointer-only: interactive overlay divs with no role, tabIndex, or keyboard path",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:2282",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "The censor overlay (line 2283 `<div ref={overlayRef} ... onPointerDown={handleCensorPointerDown} ...>`), spot overlay (line 2324), and crop overlays (lines 2523/2533) are plain divs with pointer handlers and no `role`, no `tabIndex`, and no keyboard handlers. There is no keyboard way to create, move, resize, or rotate a censor region, adjust the crop rectangle position, or place/move a heal spot (regions/strokes can only be selected+deleted from the sidebar list; crop only via aspect presets). Violates project rules 1 (clickable div without role+tabIndex outside ui/) and 6 (keyboard operability).",
+   "recommendation": "Give the selected region/crop a keyboard path: focusable overlay (tabIndex=0, role=\"application\" or per-handle buttons), arrow keys to nudge position, Shift+arrows to resize, brackets or +/- for rotation, and document the pattern. At minimum, arrow-key nudging of the selected region/crop plus a keyboard-placeable spot at the canvas centre would close the biggest gap.",
+   "source": "deep:imageEditor-ux",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 249
+  },
+  {
+   "title": "No touch path for core interactions: zoom is wheel-only, brush resize is Alt/right-drag-only, pan needs middle button or Space",
+   "file": "lib/components/input/imageEditor/ImageEditor.tsx:1917",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "Zoom exists only via `node.addEventListener(\"wheel\", onWheel, { passive: false })` (lines 1921-1925) — there are no zoom in/out buttons and no pinch-gesture handling (all overlays are `touch-none`, and the viewer pointer handlers only pan). On a touch device (tablet photo editing is a primary use case for this component) the user cannot zoom at all; brush/spot resize gestures require `e.altKey` (lines 1065, 1489) or a right button, both unavailable on touch; pan requires `e.button === 1` or Space or zoom>1 (line 1990). Rule 6/10: components must be usable across devices from 320px up.",
+   "recommendation": "Add pinch-to-zoom (two-pointer tracking on the viewer area) plus visible zoom +/- controls in the sidebar footer next to Reset zoom. The sliders already cover tool sizing on touch, so pinch-zoom and on-screen zoom buttons close most of the gap.",
+   "source": "deep:imageEditor-ux",
+   "mergedSources": [
+    "deep:imageEditor-core",
+    "deep:imageEditor-ux"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 250
+  }
+ ]
+}

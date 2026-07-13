@@ -1,0 +1,12 @@
+{
+ "title": "sidebar_state cookie is write-only — collapsed/expanded state silently never persists across reloads",
+ "file": "lib/components/ui/sidebar.tsx:158",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`setOpen` writes `document.cookie = \\`${SIDEBAR_COOKIE_NAME}=${openState}; ...\\`` (158), but nothing ever reads it: `const [_open, _setOpen] = React.useState(defaultOpen)` (146) initializes purely from the prop, and a repo-wide grep finds no other reader of `sidebar_state`. Stock shadcn assumes a Next.js server component reads the cookie; this library is a Vite SPA, so the persistence is dead code — the user collapses the sidebar, reloads, and it springs back open. Notably the locally-added width persistence DOES restore itself via readWidthCookie (76-82, 122-128), making the open-state gap look like an oversight rather than a decision.",
+ "recommendation": "Initialize `_open` lazily from the cookie the same way widthPx does (`useState(() => readStateCookie() ?? defaultOpen)`), or delete the cookie write so it doesn't pretend to persist.",
+ "source": "react:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 157
+}

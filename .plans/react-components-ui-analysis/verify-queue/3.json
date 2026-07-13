@@ -1,0 +1,12 @@
+{
+ "title": "ColorCurves: no keyboard way to add a curve point — surface interaction is pointerdown-only",
+ "file": "lib/components/input/colorCurves/ColorCurves.tsx:349",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "New points are created exclusively in `handleSurfacePointerDown` (lines 349-383) on the SVG. Existing points support arrow-key move and Delete (lines 404-437), but a keyboard user can never create one. The `addPoint` string exists in `ColorCurvesStrings` (line 36, default \"Add point\" line 48) and ImageEditor even passes a translation for it (`addPoint: te.curvesAddPoint`, ImageEditor.tsx:3518), yet ColorCurves never renders any add-point affordance — the string is dead code. Rule 6: keyboard alternative to pointer interactions.",
+ "recommendation": "Render an \"Add point\" ui/ Button (using the existing `addPoint` string) that inserts a point at the largest x-gap and focuses it, and/or support Enter/Insert on a focused point to split the adjacent segment.",
+ "source": "a11y:input",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 3
+}

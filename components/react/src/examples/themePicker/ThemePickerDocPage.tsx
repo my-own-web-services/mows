@@ -46,7 +46,8 @@ const COMPOSITION_SNIPPET = `// ThemePicker reads the available themes and the c
 
 const PROPS: PropRow[] = [
     { name: `defaultOpen`, type: `boolean`, default: `false`, description: `Open the popover on first mount (popover mode only).` },
-    { name: `onValueChange`, type: `(value?: MowsTheme) => void`, default: `—`, description: `Called with the selected theme; also called with undefined when the popover closes without a selection.` },
+    { name: `onValueChange`, type: `(value: MowsTheme) => void`, default: `—`, description: `Called only when a theme is picked. Never fired on a bare dismiss.` },
+    { name: `onOpenChange`, type: `(open: boolean) => void`, default: `—`, description: `Fired whenever the popover opens (true) or closes (false).` },
     { name: `standalone`, type: `boolean`, default: `false`, description: `Skip the popover trigger and render the searchable list inline.` },
     { name: `className`, type: `string`, default: `—`, description: `Extra classes on the wrapper.` }
 ];

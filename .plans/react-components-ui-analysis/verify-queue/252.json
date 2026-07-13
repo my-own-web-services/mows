@@ -1,0 +1,16 @@
+{
+ "title": "Raw data-model kind values ('black'/'blur') rendered untranslated in brush-stroke and region rows",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:3110",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "Stroke row: `{stroke.kind} · {stroke.points.length}pt · ...` (line 3110) and region row: `{region.kind} {(region.x * 100).toFixed(0)}%...` (line 3168) print the raw stored kind string. The adjacent toggle buttons and the spot rows (lines 2787-2789) correctly use `t.censorBlur`/`t.censorBlack`/`t.spotHeal`, so a German consumer overriding `strings` still sees English 'black'/'blur' in these two lists — inconsistent within the same panel.",
+ "recommendation": "Map kind through the strings: `stroke.kind === \"blur\" ? t.censorBlur : t.censorBlack` in both row labels (mirroring the spot rows).",
+ "source": "deep:imageEditor-ux",
+ "mergedSources": [
+  "deep:imageEditor-core",
+  "deep:imageEditor-ux"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 252
+}

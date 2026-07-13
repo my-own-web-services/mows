@@ -1,0 +1,12 @@
+{
+ "title": "Emoji grid has no keyboard navigation: 1914 raw tab stops and broken role=\"grid\" semantics",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:219",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "Every cell is a raw `<button ... onClick={() => handleSelect(entry)}>` (lines 222-243) with no `tabIndex` management and no arrow-key handler anywhere in the component (the only `onKeyDown` is on the search input, line 319). The category grids are marked `role=\"grid\"` (lines 445, 465, 489) but their children are plain buttons — no `role=\"row\"`/`role=\"gridcell\"` structure, violating the ARIA grid pattern which also mandates arrow-key navigation with a single roving tab stop. A keyboard user tabbing out of the search field faces ~1914 sequential tab stops with no way to move by row; screen readers announce a grid with zero rows.",
+ "recommendation": "Implement the ARIA grid pattern: roving tabindex (one cell with tabIndex=0, rest -1), ArrowUp/Down/Left/Right/Home/End/PageUp/PageDown handling on the grid container, and proper row/gridcell roles (or drop role=\"grid\" entirely and use listbox/option semantics). Add keyboard tests per the per-component test convention.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 301
+}

@@ -1,0 +1,21 @@
+{
+ "component": "lib/components/map/Map.tsx",
+ "sharedRisk": false,
+ "counts": {
+  "major": 1
+ },
+ "findings": [
+  {
+   "title": "Map: stopping geolocation tracking is only reachable via right-click on the tracking button",
+   "file": "lib/components/map/Map.tsx:462",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "`handleToggleTracking`: when `tracking && userLocation`, a normal click/Enter/Space only re-centers (`flyTo` then `return`); `stopTracking()` is reached only when there is no fix yet. The sole stop affordance once a fix exists is `onContextMenu={(e) => { if (tracking) { ... this.stopTracking(); } }}` (lines 609-615). Keyboard and most touch users have no discoverable way to end an active `navigator.geolocation.watchPosition` — a privacy-relevant, battery-draining state. The title `t.recenterHint` hints at right-click, which is mouse-only vocabulary.",
+   "recommendation": "Give stop a first-class path: e.g. click toggles recenter/stop via a small two-state cycle, or render a separate visible \"stop tracking\" button while tracking is active. Keep the right-click shortcut if desired, but never as the only route to disable geolocation.",
+   "source": "a11y:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 101
+  }
+ ]
+}

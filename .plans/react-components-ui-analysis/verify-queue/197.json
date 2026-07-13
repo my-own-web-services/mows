@@ -1,0 +1,12 @@
+{
+ "title": "No data-testid support; class components swallow all unknown props, blocking test hooks and aria overrides",
+ "file": "lib/components/input/buttonSelect/ButtonSelect.tsx:12",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "grep for `data-testid|dataTestId|testId` across lib/components (excluding ui/ and tests) returns 0 matches. Function components that extend HTMLAttributes (SearchSelectPicker.tsx:28-29, LanguagePicker.tsx:7) forward `...rest`, so `data-testid` works there — but the ~24 class components declare closed prop interfaces with no rest passthrough: ButtonSelectProps (:12-20) is exactly className/style/options/selectedId/onSelectionChange/disabled/size, so a consumer can attach neither `data-testid` nor `id` nor extra aria attributes. Same for ActionDisplay, Avatar, OptionPicker, FileIcon, DateTimeDisplay, LogView, FileViewer, Map, ResourceList. Which components support test selectors is effectively random.",
+ "recommendation": "Decide on one escape hatch — either spread `...rest` (typed as HTMLAttributes of the root element) onto every component root, or add an explicit `data-testid`/`id` prop convention — and apply it uniformly.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 197
+}

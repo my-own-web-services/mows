@@ -1,0 +1,17 @@
+{
+ "title": "CopyValueButton is a clickable <div> — no role, no tabIndex, no keyboard handler, no accessible name",
+ "file": "lib/components/input/copyValueButton/CopyValueButton.tsx:60",
+ "severity": "critical",
+ "category": "A11Y",
+ "evidence": "The entire component is `<div {...props} ... onClick={copyClick} title={copied ? \\`Copied!\\` : (title ?? \\`\\`)}>` (lines 60-76) with `cursor-pointer` styling. There is no `role`, no `tabIndex`, no `onKeyDown`, and both icons are `aria-hidden` — when `label` is omitted (the documented IconOnly example) the element has no accessible name and is invisible to screen readers and completely unreachable/unactivatable by keyboard. The copied state is conveyed only via the hardcoded English `title` attribute and an icon color swap (no live region). Despite the component's name, it is not a button. It ships inside `PrimaryMenu.tsx` and the docs `CommandBlock.tsx` to all 7 consumer apps. Violates project rules 1, 4, 5(color-only feedback adjacent) and 6.",
+ "recommendation": "Rebuild on the ui/ `<Button variant=\"ghost\">` primitive with a required accessible name (`aria-label` fallback to a translated \"Copy\"), keep the icon swap, and announce the copied state via `role=\"status\"` visually-hidden text or rely on the (translated) toast. Route \"Copied\"/\"Copied!\" through the Translation system.",
+ "source": "a11y:input",
+ "mergedSources": [
+  "a11y:input",
+  "react:input",
+  "visual:input"
+ ],
+ "status": "unverified",
+ "finalSeverity": "critical",
+ "i": 0
+}

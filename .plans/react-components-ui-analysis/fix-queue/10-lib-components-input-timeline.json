@@ -1,0 +1,67 @@
+{
+ "component": "lib/components/input/timeline",
+ "sharedRisk": false,
+ "counts": {
+  "major": 4
+ },
+ "findings": [
+  {
+   "title": "Timeline pan/zoom/scrub is 100% pointer-only — sliders/handles are not focusable and the declared pan/zoom labels are dead code",
+   "file": "lib/components/input/timeline/Timeline.tsx:964",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "The scrubber is `<div role=\\`slider\\` aria-label={mergedLabels.scrubber} onPointerDown=...>` (lines 963-972) with no `tabIndex` and no `onKeyDown`; the thumb (998), resize handles (1004-1029), track scrub (536-552) and playhead grip (`role={isInteractive ? \\`slider\\` : undefined}` line 910, pointer handlers only) are equally pointer-only. `TimelineLabels` declares `panLeft`/`panRight`/`zoomIn`/`zoomOut` (lines 42-45, defaults 53-56) but no button or key binding ever renders them — there is no keyboard alternative whatsoever to any pan, zoom, or scrub gesture. Only `resetZoom` (line 809) is a real button. Rule 6: keyboard operability incl. keyboard alternatives to drag.",
+   "recommendation": "Give the scrubber and playhead `tabIndex={0}` plus Arrow/PageUp/PageDown/Home/End key handling (pan; +Shift or separate focusable handles for zoom), or render actual pan/zoom buttons using the already-declared labels. Add tests for the keyboard paths (the current Timeline.test.tsx has zero keyboard coverage).",
+   "source": "a11y:input",
+   "mergedSources": [
+    "a11y:datetime-settings-actions",
+    "a11y:input",
+    "visual:datetime-settings-actions",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 1
+  },
+  {
+   "title": "Timeline ARIA is structurally invalid: interactive roles nested inside role=\"slider\" (presentational children), epoch-ms aria-valuenow, nameless icon-only event buttons, dead `description` prop",
+   "file": "lib/components/input/timeline/Timeline.tsx:964",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "(a) The `role=\\`slider\\`` scrubber (line 964) wraps `role=\\`separator\\`` handles with aria-labels (lines 1004-1006, 1019-1021) — `slider` has presentational children per ARIA, so AT prunes the handles' roles/names entirely. (b) `aria-valuemin/max/now` are raw epoch milliseconds (lines 966-970, 912-921) with no `aria-valuetext` — screen readers announce e.g. \"1767225600000\". (c) The playhead grip sets `aria-orientation={\\`vertical\\`}` (line 911) although its value changes along the horizontal axis. (d) Point-event `<button>`s whose `title`/`event.title` is unset contain only aria-hidden marker spans → no accessible name (lines 682-694). (e) `TimelineEvent.description` is documented as \"shown in the marker's tooltip\" (line 33) but is never rendered anywhere (`grep .description` → 0 render hits).",
+   "recommendation": "Move the resize handles outside the slider element (or model the scrubber as a group of three sliders: start/position/end), add `aria-valuetext` with the formatted date, fix `aria-orientation`, require/derive an accessible name for every event button, and either render `description` (e.g. ui/ Tooltip) or delete the prop.",
+   "source": "a11y:input",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 2
+  },
+  {
+   "title": "Timeline header row mounts when zooming with no title set — whole track shifts down mid-drag",
+   "file": "lib/components/input/timeline/Timeline.tsx:796",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "`{title || isZoomed ? (<div className=\\`flex items-center justify-between gap-2\\`>...` — when no `title` is passed, the header row (containing the Reset-zoom button) does not exist until `isZoomed` flips true, which happens on the first `commitRange` of a resize-handle drag. The tick row, track, and scrubber all jump ~30px down under the user's pointer mid-gesture. Rule 3: interaction states must never resize/shift layout.",
+   "recommendation": "Always render the header row (fixed height) and toggle the Reset-zoom button with opacity/visibility + pointer-events (the same stable-slot technique InlineEdit documents), or overlay the button absolutely over the track corner so zoom state never changes flow layout.",
+   "source": "visual:input",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 15
+  },
+  {
+   "title": "Timeline startPointerDrag: no pointercancel handling, no pointerId filtering, body-style restore race, and no unmount cleanup; track also lacks touch-action",
+   "file": "lib/components/input/timeline/Timeline.tsx:299-323,874-877",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "startPointerDrag attaches `window.addEventListener('pointermove'/'pointerup')` and sets `document.body.style.cursor/userSelect='none'` (:307-322) but (a) never listens for `pointercancel`, so a canceled touch/pen gesture leaves the listeners attached and body userSelect stuck at 'none' until an unrelated pointerup; (b) onMove doesn't check `ev.pointerId`, so with two pointers down both gestures react to both pointers and the save/restore of body styles interleaves (drag A restores '', drag B restores 'none' captured while A was active => body permanently userSelect:none); (c) nothing is cleaned up if the component unmounts mid-drag — commitRange/commitTime keep firing setState/callbacks on the unmounted tree until pointerup. Compounding this, the track div (:874 `relative h-20 select-none overflow-hidden ...`) has no `touch-none`, so on touch devices a playhead scrub is taken over by browser scrolling and ends in exactly the unhandled pointercancel.",
+   "recommendation": "Use `setPointerCapture` on the originating element with element-scoped move/up/cancel handlers (as ColorCurves does), filter by pointerId, always register `pointercancel` alongside `pointerup`, add `touch-none` to the track, and return a cleanup that a `useEffect` can invoke on unmount.",
+   "source": "react:input",
+   "mergedSources": [
+    "react:datetime-settings-actions",
+    "react:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 22
+  }
+ ]
+}

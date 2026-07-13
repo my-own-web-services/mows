@@ -17,10 +17,13 @@ const badgeVariants = cva(
         outline: `text-foreground`,
         // Semantic status variants — used by `mows vms`, `filez jobs`, etc. to
         // render resource state badges without each app reinventing colours.
-        // Tailwind-arbitrary classes so theme tokens take care of dark mode.
-        success: `border-transparent bg-emerald-500/20 text-emerald-500`,
-        warning: `border-transparent bg-amber-500/20 text-amber-500`,
-        info: `border-transparent bg-sky-500/20 text-sky-500`,
+        // Text shades are theme-split for WCAG AA on the /20 tint: a dark
+        // -800 shade for light mode, a bright -400/-300 shade for dark mode.
+        // A single -500 literal does NOT flip with the theme and fails the
+        // contrast gate on the near-white light-mode tint (~2.5:1).
+        success: `border-transparent bg-emerald-500/20 text-emerald-800 dark:text-emerald-400`,
+        warning: `border-transparent bg-amber-500/20 text-amber-800 dark:text-amber-400`,
+        info: `border-transparent bg-sky-500/20 text-sky-800 dark:text-sky-300`,
         muted: `border-transparent bg-muted text-muted-foreground`,
       },
     },

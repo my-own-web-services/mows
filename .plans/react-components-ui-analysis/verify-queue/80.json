@@ -1,0 +1,12 @@
+{
+ "title": "MachineMonitor loading fallback is a blank box by default and there is no disconnected/error state",
+ "file": "lib/components/console/machineMonitor/MachineMonitor.tsx:63",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "The Suspense `Fallback` renders `{label}` where `label={props.loadingLabel}` (lines 71-92) — `loadingLabel` has no default, so consumers that don't pass it get an empty bordered card with zero loading affordance (the sibling Terminal fallback at Terminal.tsx:51 at least pulses via `animate-pulse`). After mount, VncMonitor.tsx renders only the canvas: when the socket drops or `onSecurityFailure` fires, the component paints nothing itself — the user sees a silent blank/frozen rectangle (rule 8: loading = skeleton, error = text).",
+ "recommendation": "Give the fallback a skeleton treatment consistent with Terminal (motion-safe pulse) plus a translated default label, and track connect/disconnect/security-failure in VncMonitor state to overlay a text-based 'Disconnected — retrying…' / error message with the retryDuration countdown.",
+ "source": "visual:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 80
+}

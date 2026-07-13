@@ -1,0 +1,12 @@
+{
+ "title": "Dead harness component ExamplePage + stale CLAUDE.md claim that docs render through it",
+ "file": "src/examples/harness/ExamplePage.tsx:19",
+ "severity": "info",
+ "category": "DOC",
+ "evidence": "All 91 DocPages render `<ExampleCard hideHeader>` inside the DocPage shell; ExamplePage's only reference is its re-export in harness/index.ts:2 — no page uses it. Yet CLAUDE.md:113-115 still states 'The docs harness reads those files at build time via Vite's ?raw import and renders them through <ExamplePage>'. The dead component also carries a second, divergent copy of the right-rail layout (`lg:w-48` vs DocPage's `lg:w-56`, and — ironically — the correct mobile `flex-col` handling DocPage lacks), inviting future drift.",
+ "recommendation": "Delete ExamplePage.tsx (and its harness/index.ts export + serialize/anchor references if any) after porting its responsive flex-col pattern into DocPage, and update the CLAUDE.md paragraph to name the DocPage/ExampleCard pipeline.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 236
+}

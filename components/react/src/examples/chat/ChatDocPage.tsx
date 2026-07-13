@@ -121,6 +121,7 @@ const CHAT_PROPS: PropRow[] = [
     { name: `showAvatars`, type: `boolean`, default: `true`, description: `Hide avatars + author headers for a compact list view.` },
     { name: `showDateDividers`, type: `boolean`, default: `true`, description: `Insert a date divider between messages whose calendar dates differ.` },
     { name: `groupConsecutiveMessages`, type: `boolean`, default: `true`, description: `Collapse consecutive messages from the same author (within a 5-minute window) so they share an avatar and header.` },
+    { name: `layout`, type: `'rows' | 'bubbles'`, default: `'rows'`, description: `Message layout. 'bubbles' switches to the Signal/Messenger style: own messages right, others left, each in a rounded speech bubble. Bubbles read best in one-to-one conversations.` },
     { name: `availableReactions`, type: `ReadonlyArray<string>`, default: `["👍","❤️","😂","🎉","🤔","😢","🔥","👀"]`, description: `Quick-pick emoji set rendered in the reaction popover.` },
     { name: `maxBodyLength`, type: `number`, default: `—`, description: `Hard cap on the composer textarea length. When set, a character counter renders below the input.` },
     { name: `inputPlaceholder`, type: `string`, default: `—`, description: `Composer placeholder. Falls back to the localized default.` },
@@ -164,18 +165,18 @@ const TEST_FILE = `lib/components/chat/Chat/Chat.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.rendersMessages, testFile: TEST_FILE, testName: `renders each message with author, body, and timestamp`, testLine: 40 },
-    { statement: statements.emptyState, testFile: TEST_FILE, testName: `renders the empty state when there are no messages`, testLine: 35 },
-    { statement: statements.sendOnEnter, testFile: TEST_FILE, testName: `sends the typed body and clears the composer on Enter`, testLine: 150 },
-    { statement: statements.noSendOnShiftEnter, testFile: TEST_FILE, testName: `does not send on Shift+Enter (line break instead)`, testLine: 170 },
-    { statement: statements.groupsConsecutive, testFile: TEST_FILE, testName: `groups consecutive messages from the same author within the window`, testLine: 118 },
-    { statement: statements.insertsDateDividers, testFile: TEST_FILE, testName: `inserts date dividers between messages from different days`, testLine: 76 },
-    { statement: statements.toggleReactions, testFile: TEST_FILE, testName: `renders reaction chips and toggles via onReact / onUnreact`, testLine: 233 },
-    { statement: statements.replyPreview, testFile: TEST_FILE, testName: `shows a reply preview in the composer when reply is invoked`, testLine: 273 },
-    { statement: statements.typingIndicator, testFile: TEST_FILE, testName: `shows the typing indicator with the typing user's name`, testLine: 314 },
-    { statement: statements.retryOnFailure, testFile: TEST_FILE, testName: `renders the failed-send retry affordance and calls onRetry`, testLine: 341 },
-    { statement: statements.loadsOlder, testFile: TEST_FILE, testName: `calls loadOlder when the list mounts near the top with hasMore`, testLine: 359 },
-    { statement: statements.readOnlyHidesComposer, testFile: TEST_FILE, testName: `hides the composer when readOnly is true`, testLine: 204 }
+    { statement: statements.rendersMessages, testFile: TEST_FILE, testName: `renders each message with author, body, and timestamp`, testLine: 41 },
+    { statement: statements.emptyState, testFile: TEST_FILE, testName: `renders the empty state when there are no messages`, testLine: 36 },
+    { statement: statements.sendOnEnter, testFile: TEST_FILE, testName: `sends the typed body and clears the composer on Enter`, testLine: 151 },
+    { statement: statements.noSendOnShiftEnter, testFile: TEST_FILE, testName: `does not send on Shift+Enter (line break instead)`, testLine: 171 },
+    { statement: statements.groupsConsecutive, testFile: TEST_FILE, testName: `groups consecutive messages from the same author within the window`, testLine: 119 },
+    { statement: statements.insertsDateDividers, testFile: TEST_FILE, testName: `inserts date dividers between messages from different days`, testLine: 77 },
+    { statement: statements.toggleReactions, testFile: TEST_FILE, testName: `renders reaction chips and toggles via onReact / onUnreact`, testLine: 234 },
+    { statement: statements.replyPreview, testFile: TEST_FILE, testName: `shows a reply preview in the composer when reply is invoked`, testLine: 274 },
+    { statement: statements.typingIndicator, testFile: TEST_FILE, testName: `shows the typing indicator with the typing user's name`, testLine: 315 },
+    { statement: statements.retryOnFailure, testFile: TEST_FILE, testName: `renders the failed-send retry affordance and calls onRetry`, testLine: 342 },
+    { statement: statements.loadsOlder, testFile: TEST_FILE, testName: `calls loadOlder when the list mounts near the top with hasMore`, testLine: 360 },
+    { statement: statements.readOnlyHidesComposer, testFile: TEST_FILE, testName: `hides the composer when readOnly is true`, testLine: 205 }
 ];
 
 export const ChatDocPage = () => {

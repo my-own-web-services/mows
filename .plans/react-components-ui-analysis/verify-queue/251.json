@@ -1,0 +1,16 @@
+{
+ "title": "Sidebar controls are 20-28px tall — far below the 44px touch-target rule, with no documented exemption",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:2810",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "Delete buttons are `className={\"size-5 ...\"}` (20px — lines 2810, 3129, 3179), kind-toggle buttons `h-5` (lines 2797, 3118), tool/kind selectors `h-6` (24px — lines 2949, 2959, 2973, 2981, 3314), action buttons `h-7` (28px — lines 2705, 2740, 3434). The 20px destructive delete sits directly beside the 20px toggle in each row, making accidental deletion on touch likely. Project rule 6 requires >=44px or a documented exemption; none is documented anywhere in the file or a co-located .md.",
+ "recommendation": "Either enlarge hit areas (e.g. size-5 visual with a min-h-11 pseudo-element/padding hit target, or move row actions into a context menu), or add the explicit documented density exemption the rule requires — deliberately, not by omission.",
+ "source": "deep:imageEditor-ux",
+ "mergedSources": [
+  "deep:imageEditor-core",
+  "deep:imageEditor-ux"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 251
+}

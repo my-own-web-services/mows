@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import ControlBar from "./ControlBar";
-import type { PlayerStatus, VariantOption } from "./types";
+import { chapterAt } from "./types";
+import type { PlayerStatus, ThumbnailFrame, VariantOption } from "./types";
 
 // Radix's DropdownMenu reads from `hasPointerCapture` / `releasePointerCapture`
 // on the trigger element when the user clicks. jsdom doesn't implement those.
@@ -341,5 +342,157 @@ describe(`ControlBar seek bar`, () => {
         // Once the pinned override clears, the slider tracks live currentTime.
         const expected = (target / 200) * 1000;
         expect(Math.abs(value - expected)).toBeLessThan(2);
+    });
+});
+
+describe(`chapterAt`, () => {
+    const chapters = [
+        { id: `a`, title: `Intro`, startTime: 10 },
+        { id: `b`, title: `Middle`, startTime: 50 },
+        { id: `c`, title: `Finale`, startTime: 80 }
+    ];
+    it(`returns null for times before the first chapter's start`, () => {
+        // Finding 264: hovering the seek bar before the first chapter must not
+        // surface the LAST chapter's title (the previous fall-through bug).
+        expect(chapterAt(chapters, 0, 100)).toBeNull();
+        expect(chapterAt(chapters, 9.999, 100)).toBeNull();
+    });
+    it(`returns the covering chapter within range`, () => {
+        expect(chapterAt(chapters, 10, 100)?.title).toBe(`Intro`);
+        expect(chapterAt(chapters, 55, 100)?.title).toBe(`Middle`);
+    });
+    it(`clamps to the last chapter past the end so the tooltip never blanks`, () => {
+        expect(chapterAt(chapters, 999, 100)?.title).toBe(`Finale`);
+    });
+});
+
+describe(`ControlBar accessibility`, () => {
+    it(`labels the toolbar as the player controls, not "Seek"`, () => {
+        renderBar([]);
+        // Finding 271: the whole control surface must not be announced as a
+        // "Seek toolbar" — only the seek slider is "Seek".
+        const toolbar = screen.getByRole(`toolbar`);
+        expect(toolbar).toHaveAccessibleName(`Player controls`);
+        expect(screen.getByRole(`slider`, { name: `Seek` })).toBeInTheDocument();
+    });
+    it(`announces the seek position as a timestamp via aria-valuetext`, () => {
+        render(
+            <ControlBar
+                status={{ ...baseStatus, duration: 200, currentTime: 75 }}
+                variants={[]}
+                textTracks={[]}
+                autoVariantActive
+                visible
+                onTogglePlay={noop}
+                onSeek={noop}
+                onVolume={noop}
+                onToggleMute={noop}
+                onSelectVariant={noop}
+                onSelectTextTrack={noop}
+                onSetPlaybackRate={noop}
+                onTogglePictureInPicture={noop}
+                onToggleFullscreen={noop}
+            />
+        );
+        const seekSlider = screen.getAllByRole(`slider`)[0];
+        expect(seekSlider).toHaveAttribute(`aria-valuetext`, `1:15`);
+    });
+});
+
+describe(`ControlBar live-capture blob URL lifecycle`, () => {
+    const frameWithUri = (uri: string): ThumbnailFrame => ({
+        uri,
+        width: 160,
+        height: 90,
+        sprite: false,
+        positionX: 0,
+        positionY: 0,
+        imageWidth: 160,
+        imageHeight: 90,
+        startTime: 0,
+        duration: 0
+    });
+
+    const renderCapture = (
+        capture: () => Promise<ThumbnailFrame | null>,
+        status: PlayerStatus
+    ) =>
+        render(
+            <ControlBar
+                status={status}
+                variants={[]}
+                textTracks={[]}
+                autoVariantActive
+                visible
+                hasThumbnails
+                captureCurrentFrame={capture}
+                onTogglePlay={noop}
+                onSeek={noop}
+                onVolume={noop}
+                onToggleMute={noop}
+                onSelectVariant={noop}
+                onSelectTextTrack={noop}
+                onSetPlaybackRate={noop}
+                onTogglePictureInPicture={noop}
+                onToggleFullscreen={noop}
+            />
+        );
+
+    it(`revokes the previous captured blob URL when a newer frame replaces it and on unmount`, async () => {
+        // Finding 259: each drag tick captures a fresh 160×90 JPEG blob URL.
+        // Without revocation these accumulate until document unload.
+        // jsdom implements neither create/revokeObjectURL — install a stub.
+        const original = URL.revokeObjectURL;
+        const revoke = vi.fn();
+        URL.revokeObjectURL = revoke;
+        try {
+            let n = 0;
+            const capture = vi.fn(async () => frameWithUri(`blob:capture-${++n}`));
+            const status = { ...baseStatus, duration: 200, currentTime: 5 };
+            const { container, rerender, unmount } = renderCapture(capture, status);
+
+            // Begin a drag so isSeekDragging becomes true and the drag-preview
+            // effect fires captureCurrentFrame. Radix updates the value on
+            // pointer-down on the slider Root (the `.grow` element), holding
+            // the drag open until pointer-up (no commit yet).
+            const seekRoot = container.querySelector(`.grow`) as HTMLElement;
+            await act(async () => {
+                fireEvent.pointerDown(seekRoot, { button: 0, pointerId: 1, clientX: 10 });
+            });
+            await waitFor(() => expect(capture).toHaveBeenCalled());
+
+            // A new decoded frame lands (status.currentTime advances) → the
+            // effect re-captures and must revoke the previously held URL.
+            const advanced = { ...status, currentTime: 6 };
+            await act(async () => {
+                rerender(
+                    <ControlBar
+                        status={advanced}
+                        variants={[]}
+                        textTracks={[]}
+                        autoVariantActive
+                        visible
+                        hasThumbnails
+                        captureCurrentFrame={capture}
+                        onTogglePlay={noop}
+                        onSeek={noop}
+                        onVolume={noop}
+                        onToggleMute={noop}
+                        onSelectVariant={noop}
+                        onSelectTextTrack={noop}
+                        onSetPlaybackRate={noop}
+                        onTogglePictureInPicture={noop}
+                        onToggleFullscreen={noop}
+                    />
+                );
+            });
+            await waitFor(() => expect(revoke).toHaveBeenCalledWith(`blob:capture-1`));
+
+            // Unmount must release whatever capture is still held.
+            unmount();
+            expect(revoke).toHaveBeenCalledWith(`blob:capture-2`);
+        } finally {
+            URL.revokeObjectURL = original;
+        }
     });
 });

@@ -24,6 +24,16 @@ interface KeyComboDisplayProps {
     readonly keyCombo: string;
     readonly className?: string;
     readonly style?: CSSProperties;
+    /**
+     * Visual style of the keycaps.
+     * - `"default"` (the default): filled muted background with a border.
+     * - `"transparent"`: no background; the text AND the keycap outline inherit
+     *   the parent's colour (a full-opacity `currentColor` border, kept solid so it
+     *   clears non-text contrast on every theme) — for placing a shortcut hint
+     *   inline inside a coloured or outline button (e.g. a filled "Freigeben"
+     *   button) while still reading clearly as a KEY, not plain text.
+     */
+    readonly variant?: `default` | `transparent`;
 }
 
 // Universal keycap icons — every keyboard prints these symbols on the
@@ -67,25 +77,67 @@ const MAC_MODIFIER_ICONS: Record<string, LucideIcon> = {
     option: Option
 };
 
+// Accessible names for the icon-only keycaps, keyed into the translated
+// `keys.*` table. An icon glyph carries no text alternative, so every token
+// that renders as an icon gets a visually-hidden label announcing the key
+// name to assistive tech. Keys of these maps mirror the icon maps above.
+type KeyLabel = keyof Translation[`keys`];
+const UNIVERSAL_ICON_LABELS: Record<string, KeyLabel> = {
+    shift: `shift`,
+    enter: `enter`,
+    return: `enter`,
+    tab: `tab`,
+    backspace: `backspace`,
+    capslock: `capsLock`,
+    arrowup: `arrowUp`,
+    up: `arrowUp`,
+    arrowdown: `arrowDown`,
+    down: `arrowDown`,
+    arrowleft: `arrowLeft`,
+    left: `arrowLeft`,
+    arrowright: `arrowRight`,
+    right: `arrowRight`,
+    menu: `menu`,
+    contextmenu: `menu`,
+    application: `menu`,
+    apps: `menu`
+};
+const MAC_MODIFIER_LABELS: Record<string, KeyLabel> = {
+    mod: `command`,
+    meta: `command`,
+    cmd: `command`,
+    command: `command`,
+    ctrl: `ctrl`,
+    control: `ctrl`,
+    alt: `alt`,
+    option: `alt`
+};
+
 interface RenderedToken {
     readonly icon: LucideIcon | null;
     readonly text: string | null;
     /** Optional trailing icon — e.g. PageUp renders text + ↑ arrow. */
     readonly iconAfter?: LucideIcon;
+    /**
+     * Accessible name for an icon-only keycap (`icon` set, `text` null).
+     * Rendered as a visually-hidden `<span>` so screen readers announce the
+     * key name that the icon glyph alone cannot convey.
+     */
+    readonly label?: string;
 }
 
 const renderToken = (raw: string, translation: Translation, mac: boolean): RenderedToken => {
     const lower = raw.trim().toLowerCase();
+    const keys = translation.keys;
 
     const universal = UNIVERSAL_ICONS[lower];
-    if (universal) return { icon: universal, text: null };
+    if (universal) return { icon: universal, text: null, label: keys[UNIVERSAL_ICON_LABELS[lower]] };
 
     if (mac) {
         const macIcon = MAC_MODIFIER_ICONS[lower];
-        if (macIcon) return { icon: macIcon, text: null };
+        if (macIcon) return { icon: macIcon, text: null, label: keys[MAC_MODIFIER_LABELS[lower]] };
     }
 
-    const keys = translation.keys;
     switch (lower) {
         case `mod`:
         case `ctrl`:
@@ -149,7 +201,7 @@ const renderToken = (raw: string, translation: Translation, mac: boolean): Rende
     }
 };
 
-export const KeyComboDisplay = ({ keyCombo, className, style }: KeyComboDisplayProps) => {
+export const KeyComboDisplay = ({ keyCombo, className, style, variant = `default` }: KeyComboDisplayProps) => {
     const mowsContext = useContext(MowsContext);
     if (!mowsContext) return null;
 
@@ -169,9 +221,12 @@ export const KeyComboDisplay = ({ keyCombo, className, style }: KeyComboDisplayP
 
     return (
         <div className={cn(`flex items-center gap-1`, className)} style={style}>
-            {rendered.map(({ icon: Icon, text, iconAfter: IconAfter }, i) => {
+            {rendered.map(({ icon: Icon, text, iconAfter: IconAfter, label }, i) => {
                 const inner: ReactNode = Icon ? (
-                    <Icon className={`h-3! w-3!`} aria-hidden />
+                    <>
+                        <Icon className={`h-3! w-3!`} aria-hidden />
+                        {label && <span className={`sr-only`}>{label}</span>}
+                    </>
                 ) : (
                     <span className={`inline-flex items-center gap-0.5 leading-none`}>
                         <span>{text}</span>
@@ -182,14 +237,31 @@ export const KeyComboDisplay = ({ keyCombo, className, style }: KeyComboDisplayP
                     <span key={i} className={`flex items-center gap-1`}>
                         <kbd
                             className={cn(
-                                `bg-muted text-muted-foreground pointer-events-none inline-flex h-5 min-w-5 items-center justify-center gap-1 rounded border px-1.5 leading-none font-medium opacity-100 select-none`,
+                                `pointer-events-none inline-flex h-5 min-w-5 items-center justify-center gap-1 rounded border leading-none font-medium opacity-100 select-none`,
+                                variant === `transparent`
+                                    ? // Full-opacity currentColor border (not an alpha) so the keycap
+                                      // outline reliably clears WCAG 1.4.11 non-text contrast (≥3:1) on
+                                      // EVERY theme surface — the border is the only thing that makes an
+                                      // inline transparent cap read as a KEY rather than plain text.
+                                      `border-current bg-transparent px-1`
+                                    : `bg-muted text-muted-foreground border-border px-1.5`,
                                 Icon ? `` : `font-mono text-[10px]`
                             )}
                         >
                             {inner}
                         </kbd>
                         {i < rendered.length - 1 && (
-                            <span className={`text-muted-foreground text-xs`}>+</span>
+                            <span
+                                className={cn(
+                                    `text-xs`,
+                                    // A currentColor-alpha joiner: DELIBERATELY de-emphasised to
+                                    // /70 so the "+" recedes behind the (full-opacity) keycaps —
+                                    // KEY + KEY hierarchy, not a whole-element opacity.
+                                    variant === `transparent` ? `text-current/70` : `text-muted-foreground`
+                                )}
+                            >
+                                +
+                            </span>
                         )}
                     </span>
                 );

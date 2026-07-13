@@ -1,0 +1,12 @@
+{
+ "title": "ESM-only exports ohne \"default\"/\"require\"-Condition: require()-Consumer bekommen ERR_PACKAGE_PATH_NOT_EXPORTED",
+ "file": "package.json:36-39",
+ "severity": "info",
+ "category": "DEP",
+ "evidence": "Jeder exports-Eintrag hat nur `types` + `import` (z.B. \".\": { \"types\": \"./dist/main.d.ts\", \"import\": \"./dist/main.js\" }). Sobald `exports` existiert, ist das `main`-Feld für Node irrelevant — `require(\"@my-own-web-services/react-components\")` (Jest-CJS-Setups, ältere SSR-Toolchains, Node-Skripte) schlägt mit ERR_PACKAGE_PATH_NOT_EXPORTED fehl, obwohl Node ≥22 ESM-require könnte, wenn eine `default`-Condition vorhanden wäre.",
+ "recommendation": "In jedem Export-Eintrag `\"default\": \"./dist/main.js\"` (bzw. das jeweilige Ziel) nach `import` ergänzen — für die Vite-Monorepo-Consumer neutral, öffnet aber require(esm) auf Node 22+.",
+ "source": "deps-bundle",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 224
+}

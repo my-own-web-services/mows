@@ -1,0 +1,75 @@
+{
+ "component": "src (bundle 1)",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 4,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "11 DocPages render the RTL section as prose-only — no dir=\"rtl\" ExampleCard and no skip-justification comment",
+   "file": "src/examples/imageEditor/ImageEditorDocPage.tsx:263",
+   "severity": "minor",
+   "category": "DOC",
+   "evidence": "CLAUDE.md:155-158: RTL is 'one <DocSection> with an <ExampleCard hideHeader> showing the component wrapped in dir=\"rtl\"; skip ONLY when provably direction-agnostic and write the reason in the doc page comment.' These pages keep the section but render only a translated paragraph (e.g. ImageEditorDocPage.tsx:263 `<DocSection id={ANCHOR.rtl} title={doc.rtl.title} description={doc.rtl.body} />`) with no example and no code comment: avatar, badge, checkbox, compass, dateTimeDisplay, fileViewer, image360Viewer, machineMonitor, nodeEditor, skeleton, imageEditor. For imageEditor the prose itself asserts direction-SENSITIVE behavior ('the tool sidebar's text and controls flip under dir=\"rtl\"' — translations.ts:99), and Checkbox label/box order visibly flips in RTL, so at least those two need real examples.",
+   "recommendation": "Add Rtl.tsx examples for the direction-sensitive pages (imageEditor, checkbox, badge at minimum); for genuinely direction-agnostic canvas components (compass, image360Viewer, machineMonitor) either keep the prose but add the contract-required justification comment, or update the CLAUDE.md contract to bless the prose-only form.",
+   "source": "docs-site",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 232
+  },
+  {
+   "title": "Docs example ships ground-truth console.log instrumentation firing on every edit",
+   "file": "src/examples/imageEditor/Default.tsx:37",
+   "severity": "info",
+   "category": "DOC",
+   "evidence": "The public DocPage example logs on every heal-spot change: `console.log(\"📍 ImageEditor — ${spots.length} marked spot(s). Copy the next line as ground truth:\"); console.log(\"SPOTS_GROUND_TRUTH ...\")` (Default.tsx:28-46). This was dev tooling for tuning the dust detector; since example source is rendered verbatim in the docs (?raw import), every reader sees — and every demo interaction spams — debug output.",
+   "recommendation": "Remove the ground-truth logging block from the example (keep it in a non-doc dev harness or behind an env flag if still needed for detector tuning).",
+   "source": "deep:imageEditor-core",
+   "mergedSources": [
+    "deep:imageEditor-core",
+    "deep:imageEditor-ux",
+    "docs-site"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 246
+  },
+  {
+   "title": "ButtonSelect docs teach Unicode box-drawing glyphs as icons (▦ ≣ ▤) in live examples and snippets",
+   "file": "src/examples/buttonSelect/Default.tsx:15",
+   "severity": "major",
+   "category": "RULES",
+   "evidence": "`options={[ { id: \\`grid\\`, icon: \\`▦\\`, label: \\`Grid\\` }, { id: \\`list\\`, icon: \\`≣\\`, label: \\`List\\` }, { id: \\`table\\`, icon: \\`▤\\`, label: \\`Table\\` } ]}` — repeated in Disabled.tsx:16-18, DisabledOption.tsx:15-17 and in the ButtonSelectDocPage.tsx snippet strings (lines 45-65). These render live on the docs site AND are the canonical copy-paste source for 7 consumer apps, directly propagating the rule-5 violation (ASCII/Unicode symbols as icons forbidden; lucide-react only). ButtonSelect's `icon` prop is `ReactNode` (ButtonSelect.tsx:7), so lucide icons are fully supported.",
+   "recommendation": "Swap the glyphs for lucide-react icons (LayoutGrid, List, Table) in all three example files and both doc-page snippet strings, keeping the .md/DocPage snippets in sync per the docs contract.",
+   "source": "rules-grep",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 181
+  },
+  {
+   "title": "Live alert() executed by the docs-site example action",
+   "file": "src/exampleActions.ts:177",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "`executeAction: () => { const t = exampleTranslationRef.current; alert(t?.example.greetAlert ?? \\`Hello\\`); }` — this is not snippet text; it runs when a user triggers the Greet action (command palette / context menu) on the published docs site. Rule 5 forbids alert()/confirm()/prompt() outright, and the library itself ships an imperative modal API (demonstrated in src/examples/modalHandler/Imperative.tsx) that this bypasses. The `?? \\`Hello\\`` hardcoded-English fallback also sidesteps i18n.",
+   "recommendation": "Replace the alert() with the ModalHandler imperative modal (or a toast) using the existing greetAlert translation key; drop the hardcoded fallback.",
+   "source": "rules-grep",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 182
+  },
+  {
+   "title": "TranslationsGuide teaches a raw-<button> + emoji-as-icon snippet that the library's own rules forbid",
+   "file": "src/guides/TranslationsGuide.tsx:334",
+   "severity": "minor",
+   "category": "DOC",
+   "evidence": "SWITCH_RUNTIME_SNIPPET (TranslationsGuide.tsx:334-354) is copy-paste guidance for consumers and models `{languages.map((lang) => (<button key={lang.code} onClick={() => setLanguage(lang)} ...>{lang.emoji} {lang.originalName}</button>))}` — a raw HTML button (banned for app code by CLAUDE.md:244-259 and rule 1) using an emoji as the icon (rule 5). The trailing comment even concedes '<LanguagePicker> component does the same thing with built-in keyboard navigation', i.e. the snippet demonstrates the anti-pattern first.",
+   "recommendation": "Rewrite the snippet on the exported `<Button variant=\"ghost\">` primitive (dropping the emoji or rendering it as content next to a proper label), or lead with the `<LanguagePicker>` usage and frame the manual version purely as the underlying setLanguage() API call.",
+   "source": "docs-site",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 235
+  }
+ ]
+}

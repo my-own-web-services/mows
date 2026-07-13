@@ -1,0 +1,12 @@
+{
+ "title": "Lyrics lines have no overflow handling for long unbreakable words",
+ "file": "lib/components/files/lyrics/Lyrics.tsx:209",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "`lineClasses` (lines 209-215) is `rounded-sm px-2 py-1 text-sm ...` with no `break-words`/`overflow-hidden`, and the outer `.Lyrics` card (lines 144-149) has no overflow clipping either. In the `compact` variant the scroll container div isn't `overflow-y-auto` (line 156-159), so a long unbreakable token in an LRC file (URL, ASCII art, corrupted line) escapes the rounded border horizontally; in `scrolling` it forces a horizontal scrollbar inside the panel. Rule 7 requires overflow handling on all dynamic text — LRC content is fully user-generated.",
+ "recommendation": "Add `break-words` (or `[overflow-wrap:anywhere]`) to the line `<li>` classes and `overflow-hidden` to the outer `.Lyrics` container.",
+ "source": "visual:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 82
+}

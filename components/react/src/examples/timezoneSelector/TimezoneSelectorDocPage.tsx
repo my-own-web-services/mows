@@ -82,12 +82,12 @@ const TEST_FILE = `lib/components/dateTime/dateTimePicker/TimezoneSelector.test.
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.rendersTrigger, testFile: TEST_FILE, testName: `renders the trigger button`, testLine: 9 },
-    { statement: statements.showsSelected, testFile: TEST_FILE, testName: `shows the selected timezone on the trigger`, testLine: 14 },
-    { statement: statements.opensSearch, testFile: TEST_FILE, testName: `opens a search list when the trigger is clicked`, testLine: 19 },
-    { statement: statements.firesOnChange, testFile: TEST_FILE, testName: `fires onChange when the user picks a timezone`, testLine: 28 },
-    { statement: statements.fullyControllable, testFile: TEST_FILE, testName: `is fully controllable via value + onChange`, testLine: 42 },
-    { statement: statements.disabledNoOpen, testFile: TEST_FILE, testName: `disabled prevents opening the popover`, testLine: 62 }
+    { statement: statements.rendersTrigger, testFile: TEST_FILE, testName: `renders the trigger button`, testLine: 14 },
+    { statement: statements.showsSelected, testFile: TEST_FILE, testName: `shows the selected timezone on the trigger`, testLine: 19 },
+    { statement: statements.opensSearch, testFile: TEST_FILE, testName: `opens a search list when the trigger is clicked`, testLine: 24 },
+    { statement: statements.firesOnChange, testFile: TEST_FILE, testName: `fires onChange when the user picks a timezone`, testLine: 33 },
+    { statement: statements.fullyControllable, testFile: TEST_FILE, testName: `is fully controllable via value + onChange`, testLine: 47 },
+    { statement: statements.disabledNoOpen, testFile: TEST_FILE, testName: `disabled prevents opening the popover`, testLine: 67 }
 ];
 
 export const TimezoneSelectorDocPage = () => {

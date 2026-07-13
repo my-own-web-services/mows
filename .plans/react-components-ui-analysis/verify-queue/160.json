@@ -1,0 +1,12 @@
+{
+ "title": "ResizablePanelGroup collectDefaults matches children by element type — wrapped panels break double-click reset, partially-found panels produce a wrong-length setLayout call",
+ "file": "lib/components/ui/resizable.tsx:22",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`React.Children.forEach(children, (child) => { ... if (child.type === ResizablePanel) sizes.push(...) })` (24-29) only sees direct `<ResizablePanel>` elements. A panel wrapped in a Fragment or an intermediate component (e.g. a `<SidebarPanel>` that renders ResizablePanel) is invisible; if SOME panels are direct and others wrapped, `resetLayout` calls `groupRef.current?.setLayout(defaults)` (56) with an array shorter than the actual panel count, which react-resizable-panels rejects/misapplies — the double-click reset silently misbehaves instead of no-oping.",
+ "recommendation": "Validate at reset time against `groupRef.current.getLayout().length` and bail (or warn in dev) on mismatch; longer term, collect defaults via Panel registration (context callback from ResizablePanel) instead of children introspection.",
+ "source": "react:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 160
+}

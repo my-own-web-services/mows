@@ -207,6 +207,9 @@ export const Image360ViewerDocPage = () => {
                 </ExpandableCode>
             </DocSection>
 
+            {/* RTL prose-only (contract-blessed skip): the WebGL 3D scene is
+                rendered in a fixed image space and the wrapper does not flip,
+                so a dir="rtl" ExampleCard would render identically to LTR. */}
             <DocSection id={ANCHOR.rtl} title={doc.rtl.title} description={doc.rtl.body} />
 
             <DocSection

@@ -1,0 +1,12 @@
+{
+ "title": "Monolithic MowsContext value is rebuilt as a fresh object literal on every render — no memoization, no slicing",
+ "file": "lib/lib/mowsContext/MowsContext.tsx:658",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "`const contextValue: MowsContextType = { auth: auth!, ... }` (lines 658-688) creates a new object every render, and ONE context carries theme, language/translation, auth, settings, actions, hotkeys, modal state, map style, toast position and temperature unit. Any state change — e.g. `changeActiveModal` opening the settings dialog (line 487-490), or a temperature-unit flip — invalidates the value identity and re-renders every consumer in the tree (Monaco editors, maps, terminals). The class-first convention makes this worse: `static contextType` allows exactly one context per class, so consumers cannot subscribe to a slice, and there is no selector mechanism.",
+ "recommendation": "Cache the context value as an instance field and rebuild only when contributing state/props actually changed, and/or split rarely-vs-frequently changing concerns into separate contexts (e.g. modal state and translation out of the main object). At minimum, document that changeActiveModal re-renders the whole app today.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 204
+}

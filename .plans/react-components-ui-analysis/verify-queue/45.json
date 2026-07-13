@@ -1,0 +1,12 @@
+{
+ "title": "DateTimeRangePicker popover (2 months + two TimePickers) exceeds small-screen height with overflow-clip and no max-height",
+ "file": "lib/components/dateTime/dateTimeRangePicker/DateTimeRangePicker.tsx:443",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`<PopoverContent className={`w-auto overflow-clip p-0`}` (lines 443-447) hosts `numberOfMonths={2}` (line 470) plus two 200px-tall TimePickers and an optional timezone row. ui/calendar.tsx:134 stacks the months vertically below `md` (`flex flex-col gap-4 md:flex-row`), so on a phone the popover content is roughly 2×330px (months) + ~230px (time) + 60px (timezone) ≈ 950px tall — taller than any phone viewport — while `overflow-clip` prevents internal scrolling. The bottom half (both time pickers, timezone) becomes unreachable. Rule 10 requires usability at 320px.",
+ "recommendation": "Cap the content at Radix's available height (`max-h-[var(--radix-popover-content-available-height)] overflow-y-auto` instead of `overflow-clip`) and/or drop to `numberOfMonths={1}` below `md`.",
+ "source": "visual:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 45
+}

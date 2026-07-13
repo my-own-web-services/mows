@@ -166,6 +166,10 @@ export const FileViewerDocPage = () => {
                 </ExpandableCode>
             </DocSection>
 
+            {/* RTL prose-only (contract-blessed skip): FileViewer is a
+                layout-neutral wrapper that delegates to per-mimetype inner
+                viewers; it has no directional chrome of its own to flip, so a
+                dir="rtl" ExampleCard would only exercise an inner viewer. */}
             <DocSection id={ANCHOR.rtl} title={doc.rtl.title} description={doc.rtl.body} />
 
             <DocSection

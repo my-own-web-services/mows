@@ -54,11 +54,16 @@ export const ExpandableCode = ({
             // the maxHeight currently applied to the wrapper.
             setNeedsExpand(el.scrollHeight > collapsedHeight + 1);
         };
+        // Take an initial measurement synchronously; the ResizeObserver
+        // fires whenever the observed element's size changes (including when
+        // child content changes), so `children` does not need to be in the
+        // dependency array — listing it caused the observer to be torn down
+        // and recreated on every parent re-render, producing pure churn.
         measure();
         const ro = new ResizeObserver(measure);
         ro.observe(el);
         return () => ro.disconnect();
-    }, [collapsedHeight, children]);
+    }, [collapsedHeight]);
 
     const showOverlay = needsExpand && !expanded;
 

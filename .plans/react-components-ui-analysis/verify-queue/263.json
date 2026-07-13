@@ -1,0 +1,12 @@
+{
+ "title": "Auto-hidden control bar stays keyboard-focusable while invisible and keyboard input never re-reveals it",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/ControlBar.tsx:396",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "When hidden, the toolbar only gets `pointer-events-none opacity-0` — all buttons, sliders and menu triggers remain in the tab order, so a keyboard user tabs through invisible controls with an invisible focus ring (violates rule 6: visible focus indicator). Controls are re-shown exclusively via pointer events (VideoViewer.tsx:683-685 onPointerMove/onPointerLeave); handleKeyDown never calls showControls and there is no onFocus handler, so during playback a keyboard-only user permanently loses the control bar 2.5 s after playback starts.",
+ "recommendation": "Add `inert` (or visibility:hidden via a delayed class) to the hidden toolbar so it leaves the tab order, and call showControls() from handleKeyDown and from a focus-within handler so keyboard interaction reveals the controls like pointer movement does.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 263
+}

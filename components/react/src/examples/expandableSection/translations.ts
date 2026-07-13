@@ -31,9 +31,9 @@ export interface ExpandableSectionTranslation {
                 firesOnOpenChange: string;
                 controllableOpen: string;
                 defaultOpen: string;
-                ariaLabelPerState: string;
+                accessibleNameKeepsHeader: string;
                 disabledDoesNotExpand: string;
-                disabledHasNoAriaLabel: string;
+                disabledHasNoSupplementaryLabel: string;
                 customChevron: string;
                 hidesChevronWhenNull: string;
                 omitsBodyWhenChildrenUndefined: string;
@@ -108,9 +108,9 @@ export const expandableSectionEn: ExpandableSectionTranslation = {
                 firesOnOpenChange: `Fires onOpenChange when the disclosure toggles.`,
                 controllableOpen: `Is fully controllable via open + onOpenChange.`,
                 defaultOpen: `defaultOpen renders the body on first paint.`,
-                ariaLabelPerState: `Disclosure button advertises the right aria-label per state.`,
+                accessibleNameKeepsHeader: `Keeps the visible header in the trigger's accessible name and appends the state label as sr-only text.`,
                 disabledDoesNotExpand: `Disabled sections do not expand on click and have no chevron.`,
-                disabledHasNoAriaLabel: `Disabled sections have no aria-label so screen readers don't promise a disclosure.`,
+                disabledHasNoSupplementaryLabel: `Disabled sections append no supplementary label so screen readers don't promise a disclosure.`,
                 customChevron: `Renders a custom chevron when provided.`,
                 hidesChevronWhenNull: `Hides the chevron when chevron={null}.`,
                 omitsBodyWhenChildrenUndefined: `Omits the body wrapper entirely when children is undefined.`,
@@ -191,9 +191,9 @@ export const expandableSectionDe: ExpandableSectionTranslation = {
                 firesOnOpenChange: `Feuert onOpenChange beim Toggle der Disclosure.`,
                 controllableOpen: `Voll kontrollierbar via open + onOpenChange.`,
                 defaultOpen: `defaultOpen rendert den Body sofort beim ersten Paint.`,
-                ariaLabelPerState: `Disclosure-Button setzt das richtige aria-label pro Zustand.`,
+                accessibleNameKeepsHeader: `Behält den sichtbaren Header im zugänglichen Namen des Triggers und hängt das Zustands-Label als sr-only-Text an.`,
                 disabledDoesNotExpand: `Deaktivierte Sektionen klappen beim Klick nicht auf und haben kein Chevron.`,
-                disabledHasNoAriaLabel: `Deaktivierte Sektionen tragen kein aria-label, damit Screenreader keine Disclosure versprechen.`,
+                disabledHasNoSupplementaryLabel: `Deaktivierte Sektionen hängen kein Zusatz-Label an, damit Screenreader keine Disclosure versprechen.`,
                 customChevron: `Rendert ein eigenes Chevron, wenn übergeben.`,
                 hidesChevronWhenNull: `Blendet das Chevron aus, wenn chevron={null}.`,
                 omitsBodyWhenChildrenUndefined: `Lässt den Body-Wrapper komplett weg, wenn children undefined ist.`,

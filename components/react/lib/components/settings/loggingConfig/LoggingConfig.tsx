@@ -86,10 +86,13 @@ export default class LoggingConfig extends PureComponent<LoggingConfigProps, Log
                     <CardContent className={`space-y-6`}>
                         {/* Default Log Level */}
                         <div className={`space-y-3`}>
-                            <Label>{t.loggingConfig.defaultLevel}</Label>
+                            <Label id={`logging-default-level-label`}>
+                                {t.loggingConfig.defaultLevel}
+                            </Label>
                             <LogLevelSlider
                                 value={defaultLevel}
                                 onChange={this.handleDefaultLevelChange}
+                                ariaLabelledBy={`logging-default-level-label`}
                             />
                         </div>
 
@@ -102,13 +105,16 @@ export default class LoggingConfig extends PureComponent<LoggingConfigProps, Log
                                         {t.loggingConfig.noFileFilters}
                                     </p>
                                 ) : (
-                                    Object.entries(fileFilters).map(([filePattern, level]) => (
+                                    Object.entries(fileFilters).map(([filePattern, level], index) => (
                                         <div
                                             key={filePattern}
                                             className={`bg-card space-y-3 rounded-md border p-3`}
                                         >
                                             <div className={`flex items-center justify-between`}>
-                                                <span className={`font-mono text-sm font-semibold`}>
+                                                <span
+                                                    id={`logging-file-filter-${index}`}
+                                                    className={`font-mono text-sm font-semibold`}
+                                                >
                                                     {filePattern}
                                                 </span>
                                                 <Button
@@ -126,6 +132,7 @@ export default class LoggingConfig extends PureComponent<LoggingConfigProps, Log
                                                 onChange={(newLevel) =>
                                                     this.handleFileFilterLevelChange(filePattern, newLevel)
                                                 }
+                                                ariaLabelledBy={`logging-file-filter-${index}`}
                                             />
                                         </div>
                                     ))
@@ -134,9 +141,14 @@ export default class LoggingConfig extends PureComponent<LoggingConfigProps, Log
 
                             {/* Add New File Filter */}
                             <div className={`space-y-2 pt-2`}>
-                                <Label>{t.loggingConfig.addFileFilter}</Label>
-                                <div className={`flex items-center gap-2`}>
+                                <Label htmlFor={`logging-new-file-pattern`}>
+                                    {t.loggingConfig.addFileFilter}
+                                </Label>
+                                <div
+                                    className={`flex flex-col gap-2 sm:flex-row sm:items-center`}
+                                >
                                     <Input
+                                        id={`logging-new-file-pattern`}
                                         placeholder={t.loggingConfig.filePatternPlaceholder}
                                         value={newFilePattern}
                                         onChange={this.handleNewFilePatternChange}
@@ -150,7 +162,8 @@ export default class LoggingConfig extends PureComponent<LoggingConfigProps, Log
                                     <LogLevelSlider
                                         value={newFileLevel}
                                         onChange={this.handleNewFileLevelChange}
-                                        className={`w-52`}
+                                        className={`w-full sm:w-52`}
+                                        ariaLabel={t.loggingConfig.logLevel}
                                     />
                                     <Button
                                         onClick={this.handleAddFileFilter}

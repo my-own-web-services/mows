@@ -1,0 +1,12 @@
+{
+ "title": "All-day band grows without bound — many all-day events push the time grid out of the viewport",
+ "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:357",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "The all-day band is `grid min-h-7 flex-1` with a plain `flex flex-col gap-0.5` per day (:357-384): every all-day event adds a ~22px chip with no cap, no scroll, and no \"+N more\" like MonthView has (MonthView caps at maxPerCell). Ten all-day events (holidays + multi-day bookings overlapping one day) consume ~220px of the fixed-height component, squeezing the scrollable hour grid to a sliver; the band itself sits outside the scroll container so it can never scroll.",
+ "recommendation": "Cap the band at N rows (2-3) with the same `strings.moreEvents` overflow button drilling into day view, or make the band max-h + internal ScrollArea.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 324
+}

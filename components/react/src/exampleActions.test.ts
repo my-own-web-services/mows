@@ -6,11 +6,18 @@ import {
     NO_MODIFIERS
 } from "../lib/lib/mowsContext/ActionManager";
 import {
+    __resetImperativeRequestsForTests,
+    subscribeImperativeRequests,
+    type ImperativeRequest
+} from "../lib/components/appShell/modalHandler/imperativeRequests";
+import {
     EXAMPLE_REPO_LIST_ITEM_SCOPE,
     ExampleActionIds,
     exampleActions,
+    exampleTranslationRef,
     registerRepoList
 } from "./exampleActions";
+import type { Translation } from "./languages";
 
 // Spin up the same ActionManager / Action layout the example would, then
 // drive `REPO_DELETE` directly to assert the targeting rules. The
@@ -37,6 +44,39 @@ const buildScopedTarget = (listId: string, itemId: string): HTMLElement => {
     document.body.appendChild(list);
     return inner;
 };
+
+describe(`GREET action`, () => {
+    it(`opens an imperative alert modal instead of window.alert()`, () => {
+        __resetImperativeRequestsForTests();
+        const alertSpy = vi.spyOn(window, `alert`).mockImplementation(() => {});
+        // Minimal translation stub — only the two greet keys the handler reads.
+        exampleTranslationRef.current = {
+            example: { greetTitle: `Greeting`, greetAlert: `Hello there` }
+        } as unknown as Translation;
+
+        const captured: (ImperativeRequest | null)[] = [];
+        const unsubscribe = subscribeImperativeRequests((req) => captured.push(req));
+
+        const manager = buildManager();
+        manager.dispatchAction(ExampleActionIds.GREET, undefined, document.body);
+
+        // Never routes through the forbidden native dialog.
+        expect(alertSpy).not.toHaveBeenCalled();
+        // The imperative alert request was enqueued with the translated copy.
+        const request = captured.find((r) => r?.kind === `alert`);
+        expect(request).toBeDefined();
+        expect(request).toMatchObject({
+            kind: `alert`,
+            title: `Greeting`,
+            description: `Hello there`
+        });
+
+        unsubscribe();
+        alertSpy.mockRestore();
+        exampleTranslationRef.current = null;
+        __resetImperativeRequestsForTests();
+    });
+});
 
 describe(`REPO_DELETE action`, () => {
     it(`deletes only the right-clicked row when no selection`, () => {

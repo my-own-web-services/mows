@@ -1,0 +1,12 @@
+{
+ "title": "Recent-actions MRU is write-only: loadRecentActions() exists but is never called anywhere",
+ "file": "lib/lib/mowsContext/ActionManager.tsx:1150",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "The constructor (lines 536-547) calls loadHistoryConfig() and loadAuditLog() but not loadRecentActions(); grep over lib/ and src/ finds zero callers of loadRecentActions outside its definition. So `recentActions` starts as [] on every page load, the command palette's recents are empty after every reload, and the first trackCommandUsage() call OVERWRITES the persisted device.recentActions with a 1-element list (line 1146-1147). The legacyMigration.ts work that carefully carries `${prefix}_recent_actions` into device.recentActions (legacyMigration.ts:124-125) migrates data that is then never read.",
+ "recommendation": "Call this.loadRecentActions() in the ActionManager constructor after loadAuditLog(), and add a test that a persisted recentActions slot is visible via getRecentCommands() on a freshly constructed manager.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 207
+}

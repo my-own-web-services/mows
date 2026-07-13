@@ -1,0 +1,118 @@
+{
+ "component": "lib/components/dateTime/scheduler",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 8,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "Slot-button aria-labels interpolate day.toDateString() — hardcoded English date announced to every non-English screen-reader user",
+   "file": "lib/components/dateTime/scheduler/MonthView.tsx:107",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "MonthView.tsx:107 `aria-label={`${strings.addEvent} – ${day.toDateString()}`}` and TimeGridView.tsx:425 same pattern. `toDateString()` always yields \"Tue Jun 16 2026\" regardless of the resolved `locale`, so a German user's screen reader announces a half-German half-English label on all ~42 month cells and all 7 week columns. Rule 4 explicitly counts aria-labels; the component otherwise carefully localises every visible date via getDateTimeFormat.",
+   "recommendation": "Use the existing cached formatter: `getDateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(day)` (add year where ambiguous), and assert the localized label in the existing Localized example test.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 321
+  },
+  {
+   "title": "\"Live\" now-indicator and today-highlight are frozen at render time — no timer ever advances them",
+   "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:76",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`const today = new Date();` (:76) feeds both the day-header today ring and `nowMins` for the indicator (:406-411); grep shows no setInterval/rAF anywhere in the scheduler. SchedulerProps documents `nowIndicator` as \"Show the live 'now' line\" (Scheduler.tsx:67) and the file docstring calls it \"a live now-indicator\" (:2), but a calendar left open shows a line that is minutes-to-hours stale and a today-highlight that survives midnight until some unrelated re-render.",
+   "recommendation": "Add a minute-aligned interval (cleaned up on unmount, only while week/day view is mounted and nowIndicator is true) that bumps a `now` state; reuse it for the isToday checks in TimeGridView and MonthView.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 322
+  },
+  {
+   "title": "Agenda week numbers use getISOWeek unconditionally — wrong week numbering for Sunday-start locales like en-US",
+   "file": "lib/components/dateTime/scheduler/AgendaView.tsx:81",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "`{strings.weekAbbrev} {getISOWeek(day)}` (:81). ISO weeks are Monday-based with a Jan-4 rule; the rest of the calendar honours `weekStartsOn`/`Intl.Locale.weekInfo`. For a US user the agenda shows ISO week numbers that disagree with the Sunday-based weeks the month/week views draw (e.g. a Sunday is labelled with the previous week's number), and AgendaView does not even receive weekStartsOn to correct it.",
+   "recommendation": "Pass weekStartsOn into AgendaView and use date-fns `getWeek(day, { weekStartsOn, firstWeekContainsDate: weekStartsOn === 1 ? 4 : 1 })`, or hide the week label for non-ISO week starts.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 323
+  },
+  {
+   "title": "All-day band grows without bound — many all-day events push the time grid out of the viewport",
+   "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:357",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "The all-day band is `grid min-h-7 flex-1` with a plain `flex flex-col gap-0.5` per day (:357-384): every all-day event adds a ~22px chip with no cap, no scroll, and no \"+N more\" like MonthView has (MonthView caps at maxPerCell). Ten all-day events (holidays + multi-day bookings overlapping one day) consume ~220px of the fixed-height component, squeezing the scrollable hour grid to a sliver; the band itself sits outside the scroll container so it can never scroll.",
+   "recommendation": "Cap the band at N rows (2-3) with the same `strings.moreEvents` overflow button drilling into day view, or make the band max-h + internal ScrollArea.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 324
+  },
+  {
+   "title": "clippedStart/clippedEnd are computed, documented and tested but never rendered — events cut off by minHour/maxHour look identical to events that start/end at the boundary",
+   "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:428",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "eventLayout.ts:118-119 produces `clippedStart: rawStart < windowStart, clippedEnd: rawEnd > windowEnd` (with doc comment \"True when the event is clipped…\" and dedicated tests at eventLayout.test.ts:64-70), but the only consumer destructures `({ event, topPct, heightPct, leftPct, widthPct })` (:428) and drops both flags. In the BusinessHours mode (minHour 7) an event running 06:00–09:00 renders exactly like a 07:00–09:00 event — the displayed start time text is the only hint, and it is truncated first on narrow columns.",
+   "recommendation": "Render an affordance when clipped (e.g. remove the top/bottom rounding and add a jagged/gradient edge or a lucide ChevronUp/ChevronDown glyph), or delete the flags from PositionedEvent if the product decision is to not show clipping.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 325
+  },
+  {
+   "title": "MoveChange.allDay is dead API — every producer hardcodes false, and all-day items are immovable even with editable: true",
+   "file": "lib/components/dateTime/scheduler/types.ts:45",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "types.ts:45-50 exposes `allDay: boolean` on MoveChange, but all three producers hardcode it: dragMath.ts:36 `return { start, end: ..., allDay: false }`, TimeGridView.tsx:182 (keyboard nudge) and :222 (drag preview seed). All-day chips (:367-381) get neither onPointerDown nor onKeyDown, so `editable: true` on an all-day item does nothing, timed items cannot be dropped onto the all-day band, and there is no resize interaction at all — `editable` only ever means \"move, duration locked\". Consumers reading the type will branch on a field that can never be true.",
+   "recommendation": "Either implement all-day moves (drag between all-day cells / keyboard left-right on chips, and let timed↔allDay conversion set the flag) or remove `allDay` from MoveChange and document on `editable` that it currently covers timed moves only (duration preserved, no resize).",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 326
+  },
+  {
+   "title": "startDrag's preventDefault on pointerdown suppresses click-focus in Chromium — mouse users can't click an event and then nudge it with arrow keys",
+   "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:215",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "startDrag calls `e.preventDefault()` on pointerdown (:215) for every editable event (to stop text selection), but cancelling pointerdown also cancels the default focus behaviour in Chromium/Safari. The keyboard reschedule added for A11Y-5 is wired to onKeyDown on the same Button (:447-449), which only receives keys while focused — so the natural flow \"click the event, then ArrowDown to move it\" silently does nothing; only Tab-navigation reaches the nudge path.",
+   "recommendation": "After preventDefault, restore focus explicitly (`e.currentTarget.focus()`) in startDrag, or move the preventDefault into the pointermove threshold (only once a real drag begins) so plain clicks keep native focus.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 327
+  },
+  {
+   "title": "Event chips are 18-20px tall with no documented touch-target exemption",
+   "file": "lib/components/dateTime/scheduler/MonthView.tsx:135",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "Month chips: `h-5 w-full` (:135, 20px); all-day chips `h-5` (TimeGridView.tsx:375); time-grid blocks `minHeight: 18` (TimeGridView.tsx:470). Rule 6 requires a >=44px touch target *or a documented exemption*; grep over SchedulerDocPage.tsx finds no mention of touch targets or a density exemption. Dense calendar chips are a defensible trade-off, but per the project rules the exemption must be written down, and short blocks are also the drag handles (touchAction none), making touch-drag of a 18px block genuinely fiddly.",
+   "recommendation": "Document the density exemption in the Scheduler doc page / a co-located .md (chips are duplicated by the >=44px day drill-down and agenda rows), and consider extending the hit area of draggable blocks (e.g. invisible before/after padding or a min drag-handle height on touch pointers).",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 328
+  },
+  {
+   "title": "dragRef is written during render instead of in an effect",
+   "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:145",
+   "severity": "info",
+   "category": "REACT",
+   "evidence": "`const dragRef = useRef<typeof drag>(null); dragRef.current = drag;` (:144-145) mutates a ref in the render body. React 19 docs forbid ref writes during render (a discarded/concurrent render can leave the ref pointing at state that never committed, and StrictMode double-render makes the write happen twice). Here the consumers are window listeners, so the practical risk is low, but it is the exact pattern `useEffect(() => { dragRef.current = drag; })` (or React's upcoming useEffectEvent) exists for.",
+   "recommendation": "Move the mirror into `useEffect(() => { dragRef.current = drag; }, [drag])`, or replace the ref+state pair with a useEffectEvent-style stable callback once available.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 329
+  }
+ ]
+}

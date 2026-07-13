@@ -1,0 +1,12 @@
+{
+ "title": "Controlled-value resync in useDateTimePicker/useDateTimeRangePicker keys on Date reference identity — parent re-renders wipe in-progress input text",
+ "file": "lib/components/dateTime/dateTimePicker/useDateTimePicker.ts:97",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "`if (isControlled && controlledValue !== prevControlledRef.current) { syncInputFromDate(controlledValue); ... }` compares Date OBJECTS by reference. A parent that derives the value in render (the common `value={new Date(timestampMs)}` pattern) produces a new instance every render, so any unrelated parent re-render (context update, polling, sibling state) re-enters the branch, calls `setInputValue(formatted)` + `setIsDirty(false)` and discards whatever the user was typing into the text field mid-edit. Conversely a parent that mutates and re-passes the SAME instance is never detected. useDateTimeRangePicker.ts:104 has the identical pattern for both range inputs.",
+ "recommendation": "Compare by value (`controlledValue?.getTime() !== prevControlledRef.current?.getTime()`), and additionally skip the resync while the input is dirty/focused (as SettingsPanel's JSON tab already does with its activeElement guard).",
+ "source": "react:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 55
+}

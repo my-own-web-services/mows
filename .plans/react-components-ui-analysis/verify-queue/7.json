@@ -1,0 +1,12 @@
+{
+ "title": "LocationPicker value can only be set by clicking the map — no keyboard alternative, no change announcement",
+ "file": "lib/components/input/locationPicker/LocationPicker.tsx:255",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "The sole input path is `<Map ... onClick={this.handleMapClick} />` (lines 255-259) — a canvas click. There are no latitude/longitude entry fields, no Enter-to-pick-at-center on the (MapLibre-focusable) canvas, and the coordinate readout (lines 267-269) is plain text with no live region, so AT users get no feedback even if a value changes. For a component explicitly described as a \"Form-style location input\", keyboard-only and screen-reader users cannot produce a value at all. Rule 6.",
+ "recommendation": "Add a keyboard path: NumberInput lat/lng fields synced with the marker (also useful for precision), and/or Enter on the focused map picks the current center; announce the picked coordinates via a polite live region on the readout strip.",
+ "source": "a11y:input",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 7
+}

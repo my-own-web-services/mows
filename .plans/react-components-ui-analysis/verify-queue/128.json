@@ -1,0 +1,12 @@
+{
+ "title": "Map: `projection`, `interactive` and `hash` prop changes after mount are silently ignored; unmount path calls setState",
+ "file": "lib/components/map/Map.tsx:235",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`const { initialView, interactive = true, hash = false, projection = \"globe\" } = this.props;` is read once inside `initialise()`; `componentDidUpdate` (157-170) only reacts to style-id changes, and `applyProjection` (284-291) closes over the mount-time `projection`. A consumer toggling `projection` or `interactive` at runtime gets a no-op with no warning (only `initialView` is documented as init-only). Additionally `componentWillUnmount` (172-183) calls `this.stopTracking()`, which ends with `this.setState({ tracking: false })` (line 459) on a component that is being unmounted.",
+ "recommendation": "Handle `projection`/`interactive` changes in componentDidUpdate (`map.setProjection`, `map.dragPan.enable()/disable()` etc.) or document those props as init-only in their TSDoc. Split the unmount path so it clears the watch/marker without calling setState (e.g. a `disposeTracking()` that skips the state write).",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 128
+}

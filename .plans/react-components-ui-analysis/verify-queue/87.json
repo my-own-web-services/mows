@@ -1,0 +1,12 @@
+{
+ "title": "ConsoleType.render is documented 'called once per terminal' but is invoked on every ConsoleManager render pass",
+ "file": "lib/components/console/consoleManager/ConsoleManager.tsx:766",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "Doc comments promise a factory contract: lines 61-66 'The render callback is invoked once per terminal' and line 83 'Render the terminal's body. Called once per terminal instance.' In reality `{type.render({ tabId: node.tabId })}` (line 766) executes inside renderGroupContent on every render — including every dropIndicator setState during drag-over (handleRowDragOver, 621-640), every setActiveTab, and every rename keystroke re-render. A consumer that trusts the contract and allocates resources in render (e.g. `render: ({tabId}) => { const ws = new WebSocket(...); return <Terminal .../> }`) will open one socket per re-render. It also silently remounts everything if the consumer returns a locally-defined component type.",
+ "recommendation": "Either fix the contract to match reality ('called on every render; must be pure — allocate resources inside the returned component') or actually memoize: cache the ReactNode per tabId (e.g. `renderedBodies: Map<string, ReactNode>` populated once per tab lifetime) so the callback truly runs once. Prefer fixing the docs + adding a memo cache, and add a test counting render-callback invocations across a drag interaction.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 87
+}

@@ -11,7 +11,7 @@ import {
     buildOpeningHoursWeek,
     DEFAULT_OPENING_HOURS_STRINGS,
     parseOsmOpeningHours
-} from "./types";
+} from "./parse";
 
 const LOCALE = `en-US`;
 
@@ -194,9 +194,13 @@ describe(`OpeningHours`, () => {
         // The status line is the trigger; the week table is not in the
         // DOM until the disclosure opens.
         expect(screen.queryByRole(`table`)).not.toBeInTheDocument();
-        const trigger = screen.getByRole(`button`, {
-            name: DEFAULT_OPENING_HOURS_STRINGS.scheduleLabel
-        });
+        // The scheduleLabel is now appended as sr-only context alongside the
+        // status header (it no longer replaces the name via aria-label), so
+        // match on the trigger's data-testid rather than an exact name.
+        const trigger = screen.getByTestId(`oh-trigger`);
+        expect(trigger).toHaveAccessibleName(
+            new RegExp(DEFAULT_OPENING_HOURS_STRINGS.scheduleLabel)
+        );
         expect(trigger).toHaveAttribute(`aria-expanded`, `false`);
         await user.click(trigger);
         expect(trigger).toHaveAttribute(`aria-expanded`, `true`);
@@ -214,9 +218,7 @@ describe(`OpeningHours`, () => {
                 data-testid={`oh`}
             />
         );
-        const trigger = screen.getByRole(`button`, {
-            name: DEFAULT_OPENING_HOURS_STRINGS.scheduleLabel
-        });
+        const trigger = screen.getByTestId(`oh-trigger`);
         expect(trigger).toHaveAttribute(`aria-expanded`, `true`);
         expect(screen.getByRole(`table`).querySelectorAll(`tbody tr`)).toHaveLength(7);
     });

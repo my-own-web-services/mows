@@ -43,6 +43,10 @@ export interface ConsoleManagerTranslation {
         keepsInactiveMounted: string;
         dragReorder: string;
         dragCrossPane: string;
+        keyboardNav: string;
+        keyboardReorder: string;
+        bodyIdentity: string;
+        hydrationSafe: string;
       };
     };
     rtl: { title: string; body: string };
@@ -94,6 +98,10 @@ export const consoleManagerEn: ConsoleManagerTranslation = {
         keepsInactiveMounted: `Keeps inactive tab bodies mounted so they survive a tab switch.`,
         dragReorder: `Drag-reorder within a pane swaps the dropped tabs' order.`,
         dragCrossPane: `Dragging a tab from one pane onto a tab in another moves it across.`,
+        keyboardNav: `Arrow keys move focus between tabs, Delete closes the focused tab, and F2 starts a rename (roving-tabindex tabs pattern).`,
+        keyboardReorder: `Alt+ArrowUp / Alt+ArrowDown reorder the focused tab — the keyboard alternative to drag-and-drop.`,
+        bodyIdentity: `Splitting a terminal re-parents its body in the DOM rather than remounting it, so the exact same body node survives.`,
+        hydrationSafe: `Malformed persisted state is discarded instead of crashing the constructor on mount.`,
       },
     },
     rtl: {
@@ -151,6 +159,10 @@ export const consoleManagerDe: ConsoleManagerTranslation = {
         keepsInactiveMounted: `Hält inaktive Tab-Inhalte gemountet, damit sie einen Tab-Wechsel überleben.`,
         dragReorder: `Per Drag-and-drop innerhalb einer Pane wird die Reihenfolge der Tabs vertauscht.`,
         dragCrossPane: `Das Ziehen eines Tabs aus Pane 1 auf einen Tab in Pane 2 verschiebt ihn dorthin.`,
+        keyboardNav: `Pfeiltasten bewegen den Fokus zwischen Tabs, Entf schließt den fokussierten Tab und F2 startet das Umbenennen (Roving-Tabindex-Tabs-Muster).`,
+        keyboardReorder: `Alt+Pfeil-hoch / Alt+Pfeil-runter sortieren den fokussierten Tab um — die Tastatur-Alternative zu Drag-and-drop.`,
+        bodyIdentity: `Beim Teilen eines Terminals wird dessen Inhalt im DOM umgehängt statt neu gemountet, sodass exakt derselbe Inhalts-Knoten erhalten bleibt.`,
+        hydrationSafe: `Fehlerhaft gespeicherter Zustand wird verworfen, statt den Konstruktor beim Mounten abstürzen zu lassen.`,
       },
     },
     rtl: {

@@ -48,6 +48,9 @@ export interface EmojiPickerTranslation {
         hidesSearch: string;
         hidesSkinTone: string;
         configurableColumns: string;
+        rovingTabStop: string;
+        arrowKeyNavigation: string;
+        localizesNamesAndSearch: string;
       };
     };
     rtl: { title: string; body: string };
@@ -113,6 +116,9 @@ export const emojiPickerEn: EmojiPickerTranslation = {
         hidesSearch: `Hides the search bar when hideSearch is true.`,
         hidesSkinTone: `Hides the skin-tone trigger when hideSkinTone is true.`,
         configurableColumns: `Sets the grid template column count from the columns prop.`,
+        rovingTabStop: `Keeps a single roving tab stop across the grid so a keyboard user tabs in once rather than through every cell.`,
+        arrowKeyNavigation: `Arrow keys move focus two-dimensionally across the grid (Home/End jump to first/last).`,
+        localizesNamesAndSearch: `A German locale localizes the cell names and unions the German keywords into the search corpus.`,
       },
     },
     rtl: {
@@ -184,6 +190,9 @@ export const emojiPickerDe: EmojiPickerTranslation = {
         hidesSearch: `Versteckt die Suchleiste, wenn hideSearch gesetzt ist.`,
         hidesSkinTone: `Versteckt den Hauttyp-Trigger, wenn hideSkinTone gesetzt ist.`,
         configurableColumns: `Setzt die Anzahl der Grid-Spalten anhand des columns-Props.`,
+        rovingTabStop: `Hält einen einzigen wandernden Tab-Stopp über das Raster, sodass ein Tastaturnutzer einmal hineintabt statt durch jede Zelle.`,
+        arrowKeyNavigation: `Pfeiltasten bewegen den Fokus zweidimensional über das Raster (Pos1/Ende springen zur ersten/letzten Zelle).`,
+        localizesNamesAndSearch: `Ein deutsches Locale lokalisiert die Zellennamen und vereint die deutschen Schlagwörter mit dem Suchkorpus.`,
       },
     },
     rtl: {

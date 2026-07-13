@@ -18,6 +18,7 @@ import { codeThemePickerEn } from "../examples/codeThemePicker/translations";
 import { codeViewerEn } from "../examples/codeViewer/translations";
 import { collapsibleEn } from "../examples/collapsible/translations";
 import { colorCurvesEn } from "../examples/colorCurves/translations";
+import { imageEditorEn } from "../examples/imageEditor/translations";
 import { commandPaletteEn } from "../examples/commandPalette/translations";
 import { compassEn } from "../examples/compass/translations";
 import { consoleManagerEn } from "../examples/consoleManager/translations";
@@ -59,7 +60,10 @@ import { mapEn } from "../examples/map/translations";
 import { mapStylePickerEn } from "../examples/mapStylePicker/translations";
 import { modalHandlerEn } from "../examples/modalHandler/translations";
 import { nodeEditorEn } from "../examples/nodeEditor/translations";
+import { floorplanEditorEn } from "../examples/floorplanEditor/translations";
 import { numberInputEn } from "../examples/numberInput/translations";
+import { sliderFieldEn } from "../examples/sliderField/translations";
+import { errorBoundaryEn } from "../examples/errorBoundary/translations";
 import { optionPickerEn } from "../examples/optionPicker/translations";
 import { pageIndexEn } from "../examples/pageIndex/translations";
 import { popoverEn } from "../examples/popover/translations";
@@ -74,6 +78,7 @@ import { searchSelectPickerEn } from "../examples/searchSelectPicker/translation
 import { sectionHeadingEn } from "../examples/sectionHeading/translations";
 import { selectEn } from "../examples/select/translations";
 import { historyPanelEn } from "../examples/historyPanel/translations";
+import { devToolsPanelEn } from "../examples/devToolsPanel/translations";
 import { settingsPanelEn } from "../examples/settingsPanel/translations";
 import { sidebarEn } from "../examples/sidebar/translations";
 import { skeletonEn } from "../examples/skeleton/translations";
@@ -124,6 +129,7 @@ const translation: Translation = {
             themeModal: `Theme modal`,
             languageModal: `Language modal`
         },
+        greetTitle: `Greeting`,
         greetAlert: `Hello from the example card!`,
         sidebar: {
             groups: {
@@ -142,6 +148,7 @@ const translation: Translation = {
                 map: `Map`,
                 navigation: `Navigation`,
                 settings: `Settings`,
+                utils: `Utilities`,
                 uiPrimitives: `UI primitives`
             },
             searchPlaceholder: `Search components...`,
@@ -154,7 +161,8 @@ const translation: Translation = {
             guidesLabel: `Guides`,
             creatingAppsLabel: `Creating Apps`,
             translationsLabel: `Translations`,
-            settingsSystemLabel: `Settings System`
+            settingsSystemLabel: `Settings System`,
+            openSidebarAriaLabel: `Open navigation menu`
         },
         guides: {
             creatingApps: {
@@ -404,7 +412,12 @@ const translation: Translation = {
             _harness: {
                 codeTab: `Code`,
                 stateTab: `State`,
-                noStateReported: `This example does not report state.`
+                noStateReported: `This example does not report state.`,
+                enlarge: `Enlarge`,
+                enlargedNote: `Shown in the enlarged view.`,
+                showTestSourceAriaLabel: `Show test source: {testName}`,
+                loadingTestSource: `Loading test source…`,
+                openDocumentationAriaLabel: `Open {name} documentation`
             },
             steps: stepsEn,
             sectionHeading: sectionHeadingEn,
@@ -422,6 +435,7 @@ const translation: Translation = {
             buttonSelect: buttonSelectEn,
             settingsPanel: settingsPanelEn,
             historyPanel: historyPanelEn,
+            devToolsPanel: devToolsPanelEn,
             terminal: terminalEn,
             logView: logViewEn,
             machineMonitor: machineMonitorEn,
@@ -461,7 +475,10 @@ const translation: Translation = {
             shareDialog: shareDialogEn,
             searchInput: searchInputEn,
             numberInput: numberInputEn,
+            sliderField: sliderFieldEn,
+            errorBoundary: errorBoundaryEn,
             colorCurves: colorCurvesEn,
+            imageEditor: imageEditorEn,
             optionPicker: optionPickerEn,
             searchSelectPicker: searchSelectPickerEn,
             languagePicker: languagePickerEn,
@@ -487,6 +504,7 @@ const translation: Translation = {
             consoleManager: consoleManagerEn,
             timeline: timelineEn,
             nodeEditor: nodeEditorEn,
+            floorplanEditor: floorplanEditorEn,
             dateTimeDisplay: dateTimeDisplayEn,
             resourceList: resourceListEn,
             emojiPicker: emojiPickerEn,

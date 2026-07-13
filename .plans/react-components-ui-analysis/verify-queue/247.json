@@ -1,0 +1,12 @@
+{
+ "title": "Spot/heal tool conflicts with left-drag pan when zoomed in — pan steals pointer capture mid-placement",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:1944",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`const canPanLeft = !cropMode && !censorArmed && zoom > 1;` excludes cropMode and censorArmed but NOT `spotArmed`. On the spot tab with zoom > 1, a left pointerdown on the spot overlay runs `handleSpotPointerDown` (sets `pendingSpot`, captures pointer on the overlay), then bubbles (no stopPropagation) to the viewer area's `handleViewerPointerDown` (line 1988: `const isPan = e.button === 1 || (e.button === 0 && (spaceHeld || canPanLeft))`), which calls `e.currentTarget.setPointerCapture(e.pointerId)` — re-capturing to the viewer div. Subsequent pointermove/up retarget to the viewer, so the image PANS instead of the source-drag, `handleSpotPointerUp` never fires, `spotDraggingRef` stays true and the pending spot is never committed (ghost ring left on screen). Zooming in is exactly how users target dust spots, so the primary spot workflow is broken. Neither e2e spot spec exercises zoom (grep for zoom/wheel in e2e/imageEditorSpotTools.spec.ts and e2e/imageEditorHeal.spec.ts finds nothing).",
+ "recommendation": "Add `&& !spotArmed` to `canPanLeft` (matching censor/crop), or have handleSpotPointerDown call `e.stopPropagation()` once it claims the gesture. Add an e2e test that places a spot at zoom > 1.",
+ "source": "deep:imageEditor-ux",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 247
+}

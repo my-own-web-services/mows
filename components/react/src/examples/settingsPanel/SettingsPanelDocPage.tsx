@@ -129,67 +129,67 @@ const buildBehaviourEntries = (
         statement: statements.threeHeadings,
         testFile: TEST_FILE,
         testName: `renders the three section headings`,
-        testLine: 202
+        testLine: 204
     },
     {
         statement: statements.standalonePickersShowCurrent,
         testFile: TEST_FILE,
         testName: `uses the standalone-style theme/code-theme/language pickers and shows their current values`,
-        testLine: 209
+        testLine: 211
     },
     {
         statement: statements.jsonTabShowsSettings,
         testFile: TEST_FILE,
         testName: `switches to the JSON tab and shows the unified settings blob`,
-        testLine: 219
+        testLine: 242
     },
     {
         statement: statements.jsonSaveAppliesEdit,
         testFile: TEST_FILE,
         testName: `pastes a wholesale blob into the JSON tab and calls replaceBlob`,
-        testLine: 238
+        testLine: 261
     },
     {
         statement: statements.jsonRejectsBadVersion,
         testFile: TEST_FILE,
         testName: `rejects a JSON paste whose _v doesn't match the current version`,
-        testLine: 264
+        testLine: 287
     },
     {
         statement: statements.notificationsSection,
         testFile: TEST_FILE,
         testName: `renders the Notifications section with the toast position picker`,
-        testLine: 290
+        testLine: 313
     },
     {
         statement: statements.jsonIncludesToast,
         testFile: TEST_FILE,
         testName: `exposes the toast slot inside core in the JSON view`,
-        testLine: 322
+        testLine: 345
     },
     {
         statement: statements.toastPositionFromJson,
         testFile: TEST_FILE,
         testName: `a pasted blob with core.toast lands in the manager after save`,
-        testLine: 335
+        testLine: 358
     },
     {
         statement: statements.bracketPairToggle,
         testFile: TEST_FILE,
         testName: `exposes a bracket-pair colorization toggle that calls setCodeEditorSettings`,
-        testLine: 366
+        testLine: 389
     },
     {
         statement: statements.appSectionWhenRegistered,
         testFile: TEST_FILE,
         testName: `renders an app-settings section when a schema is registered`,
-        testLine: 461
+        testLine: 484
     },
     {
         statement: statements.jsonErrorOnInvalid,
         testFile: TEST_FILE,
         testName: `shows an error when JSON is invalid`,
-        testLine: 554
+        testLine: 577
     }
 ];
 

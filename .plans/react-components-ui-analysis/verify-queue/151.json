@@ -1,0 +1,12 @@
+{
+ "title": "Horizontal Step titles/descriptions have no overflow handling",
+ "file": "lib/components/ui/steps.tsx:321",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "titleNode/descriptionNode are plain spans (`text-sm font-medium`, steps.tsx:321-337) inside `flex flex-col` `<li>`s sized `flex-[0.5]`/`flex-1` (steps.tsx:352-356) with no `min-w-0`, `break-words`, `truncate` or `line-clamp`. Title/description are consumer-supplied dynamic ReactNodes (rule 7); a long unbreakable word inflates its flex item (min-width:auto), destroying the evenly-spaced indicator layout the endAlignment logic carefully computes, and can push the row past the container at narrow widths (rule 10, 320px).",
+ "recommendation": "Add `min-w-0` to the `<li>` and `break-words` (or `line-clamp-2`) to title/description spans; add a long-title case to steps.test.tsx or the overflow e2e.",
+ "source": "visual:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 151
+}

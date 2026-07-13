@@ -1,0 +1,17 @@
+{
+ "title": "Calendar keyboard activation is completely broken — onClick stripped and re-wired to onPointerDown on every button",
+ "file": "lib/components/ui/calendar.tsx:411-417",
+ "severity": "critical",
+ "category": "A11Y",
+ "evidence": "CalendarDayButton destructures `onClick` out and only attaches `onPointerDown={handlePointerDown}` (lines 394-441); CalendarNavButton does the same for prev/next month (lines 450-466); the caption year button (281-292), the year-grid buttons (374-379) and the decade prev/next/close buttons (314, 332, 347) all use `onPointerDown` with `e.button === 0` guards and never attach `onClick`. Verified in node_modules/react-day-picker@10: day selection happens exclusively via the DayButton's `onClick` (DayPicker.js:361) and its keydown handler only maps Arrow/Page/Home/End — Enter/Space rely on the native button `click` event, which now has no listener. Result: a keyboard user can arrow-focus days but can never select a date, change month, or open/use the year picker. Screen-reader and switch-access users are fully locked out of every date picker in all 7 consumer apps.",
+ "recommendation": "Keep the pointerdown workaround for the rdp focus-replacement bug but ALSO forward `onClick`, guarded against double-firing (e.g. set a ref in pointerdown and skip the click that follows within the same interaction, or call onClick from onClick when `event.detail === 0` — keyboard clicks have detail 0). Apply the same fix to CalendarNavButton, the caption year button and all year-picker buttons, and add a vitest regression test that selects a day and switches month via fireEvent.click/keyboard.",
+ "source": "a11y:ui-primitives",
+ "mergedSources": [
+  "a11y:ui-primitives",
+  "react:ui-primitives",
+  "visual:ui-primitives"
+ ],
+ "status": "unverified",
+ "finalSeverity": "critical",
+ "i": 133
+}

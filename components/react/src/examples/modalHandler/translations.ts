@@ -62,6 +62,10 @@ export const modalHandlerEn: ModalHandlerTranslation = {
     title: `Default`,
     description: `Click a button to open one of the core modals; ModalHandler reads MowsContext.currentlyOpenModal and renders the matching dialog.`,
   },
+  imperative: {
+    title: `Imperative API`,
+    description: `Call requestConfirm, requestAlert, or requestPrompt from any async function — they return a Promise that resolves when the user dismisses the dialog. Multiple calls are queued and shown one at a time.`,
+  },
   doc: {
     installation: {
       title: `Installation`,
@@ -85,6 +89,16 @@ export const modalHandlerEn: ModalHandlerTranslation = {
         title: `Default`,
         description: `Trigger the theme, language, and keyboard-shortcut modals through the action manager.`,
       },
+      imperative: {
+        title: `Imperative API`,
+        description: `Call requestConfirm, requestAlert, or requestPrompt from any async function. Concurrent calls are queued automatically.`,
+      },
+    },
+    imperativeApi: {
+      title: `Imperative API`,
+      intro: `requestConfirm, requestAlert, and requestPrompt replace browser native dialogs with accessible, themed modals.`,
+      whenToUse: `Use the imperative API in ActionManager handlers, async utilities, and any code that runs outside the React render cycle.`,
+      bannedNote: `Never use alert(), confirm(), or prompt() — these are banned in this codebase (see the web design rules). The imperative API is the intended replacement.`,
     },
     definedBehaviour: {
       title: `Defined behaviour`,
@@ -96,6 +110,10 @@ export const modalHandlerEn: ModalHandlerTranslation = {
         languageSelector: `Renders the language-selector dialog when modal=languageSelector.`,
         keyboardShortcutEditor: `Renders the keyboard-shortcut editor when modal=keyboardShortcutEditor.`,
         customModal: `Renders a custom modal supplied via extraModals.`,
+        imperativeConfirm: `requestConfirm resolves true when the user clicks the confirm button.`,
+        imperativeAlert: `requestAlert resolves when the user dismisses the alert dialog.`,
+        imperativePrompt: `requestPrompt resolves with the entered string, or null on cancel.`,
+        imperativeQueue: `Concurrent imperative requests are queued and shown one at a time.`,
       },
     },
     rtl: { title: `RTL`, body: `Dialog content mirrors under dir="rtl".` },
@@ -110,6 +128,10 @@ export const modalHandlerDe: ModalHandlerTranslation = {
   default: {
     title: `Standard`,
     description: `Klicke eine Schaltfläche, um einen der Kern-Dialoge zu öffnen; ModalHandler liest MowsContext.currentlyOpenModal und rendert den passenden Dialog.`,
+  },
+  imperative: {
+    title: `Imperative API`,
+    description: `Rufe requestConfirm, requestAlert oder requestPrompt aus einer beliebigen async-Funktion auf — sie geben ein Promise zurück, das sich auflöst, wenn der Nutzer den Dialog schließt. Mehrere Aufrufe werden in eine Warteschlange gestellt.`,
   },
   doc: {
     installation: {
@@ -134,6 +156,16 @@ export const modalHandlerDe: ModalHandlerTranslation = {
         title: `Standard`,
         description: `Löse die Theme-, Sprach- und Tastenkürzel-Dialoge über den Action Manager aus.`,
       },
+      imperative: {
+        title: `Imperative API`,
+        description: `Rufe requestConfirm, requestAlert oder requestPrompt aus einer beliebigen async-Funktion auf. Gleichzeitige Aufrufe werden automatisch in eine Warteschlange gestellt.`,
+      },
+    },
+    imperativeApi: {
+      title: `Imperative API`,
+      intro: `requestConfirm, requestAlert und requestPrompt ersetzen native Browser-Dialoge durch barrierefreie, themefähige Modals.`,
+      whenToUse: `Verwende die imperative API in ActionManager-Handlern, async-Hilfsfunktionen und jedem Code, der außerhalb des React-Render-Zyklus läuft.`,
+      bannedNote: `Verwende niemals alert(), confirm() oder prompt() — diese sind in diesem Codebase verboten (siehe die Webdesign-Regeln). Die imperative API ist der vorgesehene Ersatz.`,
     },
     definedBehaviour: {
       title: `Definiertes Verhalten`,
@@ -145,6 +177,10 @@ export const modalHandlerDe: ModalHandlerTranslation = {
         languageSelector: `Rendert den Sprach-Auswahl-Dialog bei modal=languageSelector.`,
         keyboardShortcutEditor: `Rendert den Tastenkürzel-Editor bei modal=keyboardShortcutEditor.`,
         customModal: `Rendert einen über extraModals bereitgestellten, benutzerdefinierten Modal.`,
+        imperativeConfirm: `requestConfirm löst mit true auf, wenn der Nutzer den Bestätigen-Button klickt.`,
+        imperativeAlert: `requestAlert löst auf, wenn der Nutzer den Alert-Dialog schließt.`,
+        imperativePrompt: `requestPrompt löst mit dem eingegebenen String auf, oder null bei Abbruch.`,
+        imperativeQueue: `Gleichzeitige imperative Anfragen werden in eine Warteschlange gestellt und nacheinander angezeigt.`,
       },
     },
     rtl: {

@@ -123,19 +123,19 @@ const TEST_FILE = `lib/components/identity/shareDialog/ShareDialog.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.rendersResourceLabel, testFile: TEST_FILE, testName: `renders the resource label in the title`, testLine: 74 },
-    { statement: statements.tabPerSubjectKind, testFile: TEST_FILE, testName: `surfaces every subject kind that has at least one option as its own tab`, testLine: 79 },
-    { statement: statements.hidesEmptyKindTabs, testFile: TEST_FILE, testName: `does NOT render a tab for a kind with zero subjects`, testLine: 94 },
-    { statement: statements.excludesSubjectIds, testFile: TEST_FILE, testName: `excludes ids supplied via excludeSubjectIds (the acting-user filter)`, testLine: 102 },
-    { statement: statements.impliedActionsAutoCheck, testFile: TEST_FILE, testName: `auto-checks implied actions when a parent action is checked`, testLine: 112 },
-    { statement: statements.uncheckDoesNotCascade, testFile: TEST_FILE, testName: `does NOT cascade an uncheck back through implications`, testLine: 128 },
-    { statement: statements.blocksWithoutSubject, testFile: TEST_FILE, testName: `blocks submit until a subject is picked`, testLine: 147 },
-    { statement: statements.blocksWithoutAction, testFile: TEST_FILE, testName: `blocks submit until at least one action is checked`, testLine: 175 },
-    { statement: statements.actionsOrderedByProp, testFile: TEST_FILE, testName: `returns actions in the prop-defined order, not click-order`, testLine: 189 },
-    { statement: statements.allowDenyToggleGated, testFile: TEST_FILE, testName: `renders the Allow/Deny toggle only when allowDeny is true`, testLine: 207 },
-    { statement: statements.publicSentinelAutoSelects, testFile: TEST_FILE, testName: `auto-selects the sentinel subject when the Public tab is picked`, testLine: 226 },
-    { statement: statements.surfaceErrorOnReject, testFile: TEST_FILE, testName: `keeps the dialog open and surfaces the error message when onShare rejects`, testLine: 239 },
-    { statement: statements.resetsOnReopen, testFile: TEST_FILE, testName: `resets the form state on each re-open`, testLine: 261 }
+    { statement: statements.rendersResourceLabel, testFile: TEST_FILE, testName: `renders the resource label in the title`, testLine: 79 },
+    { statement: statements.tabPerSubjectKind, testFile: TEST_FILE, testName: `surfaces every subject kind that has at least one option as its own tab`, testLine: 84 },
+    { statement: statements.hidesEmptyKindTabs, testFile: TEST_FILE, testName: `does NOT render a tab for a kind with zero subjects`, testLine: 99 },
+    { statement: statements.excludesSubjectIds, testFile: TEST_FILE, testName: `excludes ids supplied via excludeSubjectIds (the acting-user filter)`, testLine: 107 },
+    { statement: statements.impliedActionsAutoCheck, testFile: TEST_FILE, testName: `auto-checks implied actions when a parent action is checked`, testLine: 117 },
+    { statement: statements.uncheckDoesNotCascade, testFile: TEST_FILE, testName: `does NOT cascade an uncheck back through implications`, testLine: 133 },
+    { statement: statements.blocksWithoutSubject, testFile: TEST_FILE, testName: `blocks submit until a subject is picked`, testLine: 152 },
+    { statement: statements.blocksWithoutAction, testFile: TEST_FILE, testName: `blocks submit until at least one action is checked`, testLine: 180 },
+    { statement: statements.actionsOrderedByProp, testFile: TEST_FILE, testName: `returns actions in the prop-defined order, not click-order`, testLine: 194 },
+    { statement: statements.allowDenyToggleGated, testFile: TEST_FILE, testName: `renders the Allow/Deny toggle only when allowDeny is true`, testLine: 212 },
+    { statement: statements.publicSentinelAutoSelects, testFile: TEST_FILE, testName: `auto-selects the sentinel subject when the Public tab is picked`, testLine: 231 },
+    { statement: statements.surfaceErrorOnReject, testFile: TEST_FILE, testName: `keeps the dialog open and surfaces the error message when onShare rejects`, testLine: 244 },
+    { statement: statements.resetsOnReopen, testFile: TEST_FILE, testName: `resets the form state on each re-open`, testLine: 266 }
 ];
 
 export const ShareDialogDocPage = () => {

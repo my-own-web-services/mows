@@ -1,5 +1,17 @@
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import {
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type PointerEvent
+} from "react";
 import { cn } from "@/lib/utils";
+
+// Per keystroke nudge for the ArrowLeft/Right/Up/Down keys, expressed as a
+// fraction of the total track. 5 % gives 20 evenly-spaced stops end-to-end,
+// which matches the coarse-scrub feel of the pointer affordance.
+const KEYBOARD_STEP = 0.05;
 
 export interface WaveformProps {
     /** Pre-computed waveform peaks in the [0, 1] range. When omitted, a
@@ -14,8 +26,14 @@ export interface WaveformProps {
     /** Progress in the [0, 1] range. Bars to the left of this point render
      * filled; bars to the right render dim. */
     readonly progress: number;
-    /** Called with a value in [0, 1] when the user clicks or drags. */
+    /** Called with a value in [0, 1] while the user is dragging or on each
+     * keyboard step — use this for visual scrub feedback only. */
     readonly onSeek?: (progress: number) => void;
+    /** Called once with the committed value in [0, 1] when the pointer is
+     * released or a keyboard key produces a discrete step. Use this (not
+     * `onSeek`) to write to `audio.currentTime` so a single drag doesn't
+     * issue dozens of range requests. */
+    readonly onSeekCommit?: (progress: number) => void;
     /** Optional override for the bar count; otherwise the waveform fills the
      * available width using `barWidth` + `barGap`. */
     readonly barCount?: number;
@@ -84,6 +102,7 @@ export const Waveform = ({
     seed,
     progress,
     onSeek,
+    onSeekCommit,
     barCount,
     barWidth = 3,
     barGap = 2,
@@ -93,6 +112,10 @@ export const Waveform = ({
 }: WaveformProps) => {
     const wrapRef = useRef<HTMLDivElement>(null);
     const [measuredWidth, setMeasuredWidth] = useState(0);
+    // Tracks whether a pointer drag was initiated on this element so
+    // handlePointerUp can guard against spurious releases (e.g. a pointer
+    // pressed elsewhere and released over the waveform).
+    const isDragging = useRef(false);
 
     useLayoutEffect(() => {
         const node = wrapRef.current;
@@ -120,39 +143,46 @@ export const Waveform = ({
         return proceduralPeaks(seed ?? `default-waveform`, effectiveCount);
     }, [peaks, seed, effectiveCount]);
 
-    const seekFromClientX = (clientX: number): void => {
+    // Flexbox renders bars right-to-left when `direction: rtl`, so bar 0
+    // (and therefore "progress = 0") sits at the right edge. Both the
+    // pointer and keyboard paths need to know the direction so seeking maps
+    // to the visually-leading edge. The DOM-attribute fallback handles
+    // environments (jsdom in tests) where inherited `dir` doesn't propagate
+    // into computed style.
+    const isRtlDirection = (node: HTMLElement): boolean =>
+        getComputedStyle(node).direction === `rtl` ||
+        node.closest(`[dir="rtl"]`) !== null ||
+        document.dir === `rtl`;
+
+    // Returns the seek ratio in [0, 1] for a given clientX, or null when the
+    // element has no measurable width or the pointer is outside a drag.
+    const computeRatioFromClientX = (clientX: number): number | null => {
         const node = wrapRef.current;
-        if (!node || disabled) return;
+        if (!node || disabled) return null;
         const rect = node.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        // Flexbox renders bars right-to-left when `direction: rtl`, so
-        // bar 0 (and therefore "progress = 0") sits at the right edge.
-        // The click ratio must be measured from the visually-leading edge
-        // — the right in RTL — otherwise clicks invert. The DOM-attribute
-        // fallback handles environments (jsdom in tests) where inherited
-        // `dir` doesn't propagate into computed style.
-        const isRtl =
-            getComputedStyle(node).direction === `rtl` ||
-            node.closest(`[dir="rtl"]`) !== null ||
-            document.dir === `rtl`;
+        if (rect.width <= 0) return null;
+        const isRtl = isRtlDirection(node);
         const linearRatio = (clientX - rect.left) / rect.width;
-        const ratio = Math.max(
-            0,
-            Math.min(1, isRtl ? 1 - linearRatio : linearRatio)
-        );
-        onSeek?.(ratio);
+        return Math.max(0, Math.min(1, isRtl ? 1 - linearRatio : linearRatio));
+    };
+
+    const seekFromClientX = (clientX: number): void => {
+        const ratio = computeRatioFromClientX(clientX);
+        if (ratio !== null) onSeek?.(ratio);
     };
 
     // Pointer-capture is guarded with `typeof === "function"` because jsdom
     // doesn't implement the Pointer Events API on HTMLElement; in real
     // browsers capture is what keeps the drag scrubbing past the wrapper
-    // bounds.
+    // bounds. `isDragging` supplements this so handlePointerUp can call
+    // onSeekCommit even in jsdom where hasPointerCapture always returns false.
     const handlePointerDown = (e: PointerEvent<HTMLDivElement>): void => {
         if (disabled || !onSeek) return;
         const target = e.currentTarget as HTMLDivElement;
         if (typeof target.setPointerCapture === `function`) {
             target.setPointerCapture(e.pointerId);
         }
+        isDragging.current = true;
         seekFromClientX(e.clientX);
     };
     const handlePointerMove = (e: PointerEvent<HTMLDivElement>): void => {
@@ -163,14 +193,78 @@ export const Waveform = ({
         seekFromClientX(e.clientX);
     };
     const handlePointerUp = (e: PointerEvent<HTMLDivElement>): void => {
+        // Release pointer capture in real browsers.
         const target = e.currentTarget as HTMLDivElement;
-        if (typeof target.hasPointerCapture !== `function`) return;
-        if (!target.hasPointerCapture(e.pointerId)) return;
-        target.releasePointerCapture(e.pointerId);
+        if (
+            typeof target.hasPointerCapture === `function` &&
+            target.hasPointerCapture(e.pointerId)
+        ) {
+            target.releasePointerCapture(e.pointerId);
+        }
+        // Commit the scrub position on release. Guard with isDragging so
+        // a pointerUp from outside the element (no preceding pointerDown
+        // here) doesn't produce a spurious seek.
+        if (!isDragging.current) return;
+        isDragging.current = false;
+        const ratio = computeRatioFromClientX(e.clientX);
+        if (ratio !== null) onSeekCommit?.(ratio);
+    };
+    const handlePointerCancel = (e: PointerEvent<HTMLDivElement>): void => {
+        // Cancel without committing — the gesture was interrupted (e.g. by a
+        // scroll-lock intervention or an incoming phone call on mobile).
+        isDragging.current = false;
+        const target = e.currentTarget as HTMLDivElement;
+        if (
+            typeof target.hasPointerCapture === `function` &&
+            target.hasPointerCapture(e.pointerId)
+        ) {
+            target.releasePointerCapture(e.pointerId);
+        }
     };
 
     const clampedProgress = Math.max(0, Math.min(1, progress));
     const playedIndex = Math.floor(clampedProgress * data.length);
+
+    // The element advertises `role="slider"`, so per the WAI-ARIA slider
+    // pattern it must be focusable AND operable by keyboard — otherwise a
+    // screen-reader user is announced a control they cannot use. ArrowLeft/
+    // Right nudge by one step (mirrored under RTL, matching the pointer
+    // mapping), ArrowUp/Down are direction-agnostic increase/decrease, and
+    // Home/End jump to the ends.
+    const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+        if (disabled || !onSeek) return;
+        const node = wrapRef.current;
+        const isRtl = node ? isRtlDirection(node) : false;
+        let next: number | null = null;
+        switch (e.key) {
+            case `ArrowRight`:
+                next = clampedProgress + (isRtl ? -KEYBOARD_STEP : KEYBOARD_STEP);
+                break;
+            case `ArrowLeft`:
+                next = clampedProgress + (isRtl ? KEYBOARD_STEP : -KEYBOARD_STEP);
+                break;
+            case `ArrowUp`:
+                next = clampedProgress + KEYBOARD_STEP;
+                break;
+            case `ArrowDown`:
+                next = clampedProgress - KEYBOARD_STEP;
+                break;
+            case `Home`:
+                next = 0;
+                break;
+            case `End`:
+                next = 1;
+                break;
+            default:
+                return;
+        }
+        e.preventDefault();
+        const clamped = Math.max(0, Math.min(1, next));
+        // Visual update first, then immediately commit — keyboard seeks are
+        // discrete steps, not a drag, so the commit is synchronous.
+        onSeek(clamped);
+        onSeekCommit?.(clamped);
+    };
 
     // Bars distribute proportionally across the wrapper instead of using a
     // fixed pixel width. That way explicit `peaks` arrays (which may not
@@ -190,9 +284,13 @@ export const Waveform = ({
             aria-valuemax={100}
             aria-valuenow={Math.round(clampedProgress * 100)}
             aria-disabled={disabled || undefined}
+            // Focusable only when it is actually operable (an `onSeek` handler
+            // is wired and the surface isn't disabled); otherwise it stays out
+            // of the tab order so keyboard users don't land on a dead control.
+            tabIndex={onSeek && !disabled ? 0 : undefined}
             data-testid={`audio-waveform`}
             className={cn(
-                `AudioWaveform group/wave relative flex h-full w-full select-none items-center`,
+                `AudioWaveform group/wave relative flex h-full w-full select-none items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`,
                 onSeek && !disabled
                     ? `cursor-pointer`
                     : `cursor-default`,
@@ -201,10 +299,11 @@ export const Waveform = ({
             style={{
                 gap: `${barGap}px`
             }}
+            onKeyDown={handleKeyDown}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
         >
             {data.map((v, i) => {
                 const isPlayed = i < playedIndex;

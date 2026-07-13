@@ -1,0 +1,45 @@
+{
+ "component": "lib/components/navigation (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 3
+ },
+ "findings": [
+  {
+   "title": "scrollToSection always smooth-scrolls — prefers-reduced-motion is ignored by PageIndex and SectionHeading",
+   "file": "lib/components/navigation/pageIndex/PageIndex.tsx:186",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`export const scrollToSection = (id, offset = 80, behavior: ScrollBehavior = `smooth`)` with `window.scrollTo({ top, behavior })` / `c.scrollTo({ top, behavior })`; every TOC click (`handleClick` line 247) and every SectionHeading permalink click (SectionHeading.tsx:49) uses the smooth default with no `matchMedia(\"(prefers-reduced-motion: reduce)\")` check. Rule 9 requires animations to respect prefers-reduced-motion; long smooth scrolls are a known vestibular trigger.",
+   "recommendation": "In `scrollToSection`, resolve the effective behavior once: `const prefersReduced = window.matchMedia(`(prefers-reduced-motion: reduce)`).matches;` and downgrade `smooth` to `auto` when set (callers that explicitly pass `auto` are unaffected).",
+   "source": "a11y:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 110
+  },
+  {
+   "title": "PageIndex scrollspy resolves its scroll container once per ids-change; content that becomes scrollable later pins the listener to window",
+   "file": "lib/components/navigation/pageIndex/PageIndex.tsx:122",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`const container = scrollContainerFor(ids) ?? window;` runs once inside the `[idsKey, offset]` effect, and `getScrollContainer` only accepts an ancestor when `node.scrollHeight > node.clientHeight` at that instant (PageIndex.tsx:66). If the page content grows after mount (data loads in, images without reserved height, any host where the inner container only overflows later), the effect has already attached the `scroll` listener to `window`, so the active-section highlight never updates when the real inner container scrolls; the `resize` listener re-measures rects but never re-resolves the container.",
+   "recommendation": "Re-resolve the scroll container lazily (e.g. inside `updateActive`, or re-run resolution on `resize`/a ResizeObserver on the first section's container) instead of capturing it once at effect setup.",
+   "source": "react:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 130
+  },
+  {
+   "title": "SectionHeading renders a literal ASCII \"#\" as its anchor icon",
+   "file": "lib/components/navigation/sectionHeading/SectionHeading.tsx:78",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "The hover anchor marker is a text node: `<span aria-hidden className={`inline-block text-muted-foreground/40 opacity-0 ...`}>#</span>` (lines 73-78). Rule 5 forbids ASCII/Unicode symbols as icons (lucide only); lucide ships a `Hash` icon that scales with font-size and takes className. CLAUDE.md's doc-page section does describe a `\"#\" anchor marker`, so this is either a rule violation or an undocumented exemption — currently neither is recorded in the component.",
+   "recommendation": "Swap the text node for `<Hash className=\"size-[0.6em]\" aria-hidden />` (keeps the dim hover fade), or add an explicit exemption comment in the component + CLAUDE.md stating why the typographic \"#\" is intended here.",
+   "source": "visual:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 120
+  }
+ ]
+}

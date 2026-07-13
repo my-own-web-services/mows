@@ -1,0 +1,81 @@
+{
+ "component": "lib/lib",
+ "sharedRisk": true,
+ "counts": {
+  "major": 6
+ },
+ "findings": [
+  {
+   "title": "setLanguage never updates document.documentElement.lang (or dir) — screen readers keep the boot-time pronunciation after a language switch",
+   "file": "lib/lib/mowsContext/MowsContext.tsx:617",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "setLanguage (MowsContext.tsx:617-635) only does `this.setState({ currentLanguage })`, imports the bundle, persists via `settingsManager.setCore('language', …)` and sets `currentTranslation`. A repo-wide grep for `documentElement.lang` returns nothing. So an app whose index.html says `<html lang=\"en\">` keeps `lang=en` after the user switches to Deutsch: screen readers read German strings with English pronunciation rules, CSS `:lang()`, hyphenation (`hyphens: auto`) and browser spellcheck/translate heuristics all operate on the wrong language. There is also no `dir` handling, so an RTL locale can never be correctly registered through the provider even though components ship `rtl:` styles (e.g. calendar.tsx:118-119).",
+   "recommendation": "In setLanguage (and initial mount), set `document.documentElement.lang = language.code` and add a `dir?: 'ltr' | 'rtl'` field to the `Language` interface, applying it to `documentElement.dir`. Cover with a test.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 165
+  },
+  {
+   "title": "pickLanguage crashes when the app-supplied languages list lacks en-US, and region-tagged codes never match browser variants",
+   "file": "lib/lib/mowsContext/MowsContext.tsx:313",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "MowsContext.tsx:322 ends with `languages.find((l) => l.code === `en-US`)!` — a non-null assertion. `languages` is a public prop (MowsProviderProps, default baseLanguages) with no documented en-US requirement; an app shipping only `[{ code: 'de', … }]` with a French browser gets `undefined`, and line 548-549 (`const nextLanguage = pickLanguage(…); if (nextLanguage.code !== …)`) throws a TypeError at mount/settings-sync. Additionally the fallback `l.code === browserCode.split(`-`)[0]` only matches languages registered with a bare subtag: a language registered as `de-DE` never matches browser `de` or `de-AT`. The exported `getBrowserLanguage` in lib/lib/languages.ts:316-332 duplicates the same logic (including the `!`) and has zero callers in lib/ or src/ — dead, divergent copy of the same flawed algorithm.",
+   "recommendation": "Fall back to `languages[0]` (or throw a descriptive config error) instead of asserting en-US exists; match on language subtags both ways (compare `code.split('-')[0]`). Delete or reuse the dead `getBrowserLanguage` export so there is one implementation.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 166
+  },
+  {
+   "title": "HotkeyManager attaches a global document keydown listener that is never removed — leaks and double-dispatches",
+   "file": "lib/lib/mowsContext/HotkeyManager.tsx:79",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "`document.addEventListener(`keydown`, (event) => {...})` is called in the constructor with an anonymous closure and the class has no destroy()/removeEventListener path. MowsClientManagerBase constructs it in its own constructor (MowsContext.tsx:417) and componentWillUnmount (MowsContext.tsx:480-485) cleans up settingsManager but not hotkeyManager. React StrictMode double-invokes class constructors in dev, so two listeners are attached and every hotkey dispatches its action TWICE; any provider unmount/remount (tests, HMR, embedded apps) accumulates listeners permanently, each still dispatching into a dead manager.",
+   "recommendation": "Store the bound handler as a field, add a HotkeyManager.destroy() that removes it, call it from componentWillUnmount next to settingsManager.destroy(), and move listener attachment out of the React constructor (e.g. an attach() called from componentDidMount) so StrictMode double-construction cannot double-register.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 202
+  },
+  {
+   "title": "Documented quota-exceeded recovery (evict 50%, disable, toast) is dead code — SettingsManager swallows the error first",
+   "file": "lib/lib/mowsContext/ActionManager.tsx:702",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "persistAuditLog's `catch (error) { if (isQuotaError(error)) { ...drop oldest 50%... } }` can never run in the production wiring: the slot's set() is SettingsManager.setDevice, whose persistNow (SettingsManager.ts:330-338) catches ALL storage errors itself (`log.warn` + optional onPersistError) and never rethrows — and MowsContext constructs SettingsManager without onPersistError (MowsContext.tsx:381-384). CLAUDE.md's failure-semantics table (\"Storage quota exceeded → Drop oldest 50% ... disable persistence and toast\") is therefore untrue; once quota is hit, EVERY settings write (theme, language, app settings, audit) silently becomes memory-only, surfaced only by a console warn that the ERROR-level default filter of logging.ts suppresses (warn < error threshold? warn IS below ERROR default, so it is filtered out).",
+   "recommendation": "Make persistNow rethrow quota errors to slot callers (or pass onPersistError from MowsContext into a shared quota-recovery path). Add a test wiring ActionManager through a real SettingsManager with a quota-throwing storage fake and assert the eviction + toast actually fire.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 206
+  },
+  {
+   "title": "Recent-actions MRU is write-only: loadRecentActions() exists but is never called anywhere",
+   "file": "lib/lib/mowsContext/ActionManager.tsx:1150",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "The constructor (lines 536-547) calls loadHistoryConfig() and loadAuditLog() but not loadRecentActions(); grep over lib/ and src/ finds zero callers of loadRecentActions outside its definition. So `recentActions` starts as [] on every page load, the command palette's recents are empty after every reload, and the first trackCommandUsage() call OVERWRITES the persisted device.recentActions with a 1-element list (line 1146-1147). The legacyMigration.ts work that carefully carries `${prefix}_recent_actions` into device.recentActions (legacyMigration.ts:124-125) migrates data that is then never read.",
+   "recommendation": "Call this.loadRecentActions() in the ActionManager constructor after loadAuditLog(), and add a test that a persisted recentActions slot is visible via getRecentCommands() on a freshly constructed manager.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 207
+  },
+  {
+   "title": "MowsContextType.auth is typed non-optional but is undefined when no auth is configured — the doc comment claims a stub exists",
+   "file": "lib/lib/mowsContext/MowsContext.tsx:659",
+   "severity": "major",
+   "category": "API",
+   "evidence": "`auth: auth!` uses a non-null assertion, but in the no-auth branch MowsClientManagerBase is mounted without an auth prop (MowsContext.tsx:898-900), so useMows().auth is literally `undefined` at runtime while the type says `readonly auth: MowsAuthState` (non-optional). The interface comment (lines 165-168) even asserts \"auth is still a stub object in that case but calling signinRedirect ... would be a no-op or worse\" — false: `mows.auth.isAuthenticated` throws TypeError. Library-internal consumers already know to guard (`mowsContext.auth?.isAuthenticated` in PrimaryMenu.tsx:126, `provider.props.auth?.` in coreActions.ts:150/186/197 — guards the type says are unnecessary), but the 7 consumer apps get a lying type and will crash the moment they trust it.",
+   "recommendation": "Either provide the promised stub (isLoading:false, isAuthenticated:false, no-op redirects) so the type is honest, or type it `auth?: MowsAuthState` / `auth: MowsAuthState | undefined` and force consumers to narrow via authConfigured.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 208
+  }
+ ]
+}

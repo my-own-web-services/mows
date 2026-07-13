@@ -1,0 +1,12 @@
+{
+ "title": "ButtonSelect selected state is visually identical to the hover state of unselected options",
+ "file": "lib/components/input/buttonSelect/ButtonSelect.tsx:59",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "Selection is indicated solely by `selectedId === option.id && \\`bg-accent\\``, but the underlying `Button variant=\"outline\"` already applies `hover:bg-accent hover:text-accent-foreground` (ui/button.tsx:16). Hovering any unselected option renders it exactly like the selected one, so the user loses track of the current selection while moving the mouse across the group. Selection is also conveyed by background color alone (no icon/weight/border differentiation), and the icon-only buttons rely on `title={option.label}` with a hardcoded `aria-label=\"Button group\"` (line 46).",
+ "recommendation": "Differentiate selected from hover, e.g. selected = `bg-accent text-accent-foreground` plus a stronger cue that hover does not have (font-weight is banned for resize reasons — use `bg-primary/15 text-primary`, an inset ring `ring-1 ring-inset ring-ring`, or the shadcn toggle-group `data-[state=on]` treatment). Translate the group aria-label.",
+ "source": "visual:input",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 14
+}

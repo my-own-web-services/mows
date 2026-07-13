@@ -16,7 +16,7 @@ import { ActionVisibility } from "@/lib/mowsContext/ActionManager";
 import { CoreActionIds, CoreModalTypes } from "@/lib/mowsContext/coreActions";
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { cn } from "@/lib/utils";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, Wrench } from "lucide-react";
 import { type CSSProperties, PureComponent, type ReactNode } from "react";
 import {
     IoLogOutSharp,
@@ -74,10 +74,6 @@ export default class PrimaryMenu extends PureComponent<PrimaryMenuProps, Primary
         this.registerActionHandler();
     };
 
-    componentDidUpdate = () => {
-        this.registerActionHandler();
-    };
-
     componentWillUnmount = () => {
         this.context?.actionManager?.unregisterActionHandler(
             CoreActionIds.OPEN_PRIMARY_MENU,
@@ -118,14 +114,6 @@ export default class PrimaryMenu extends PureComponent<PrimaryMenuProps, Primary
     };
 
     render = () => {
-        if (this.props.loading) return null;
-
-        const mowsContext = this.context!;
-        const { t } = mowsContext;
-        const authConfigured = mowsContext.authConfigured;
-        const loggedIn = authConfigured && !!mowsContext.auth?.isAuthenticated;
-        const userName = this.props.user?.displayName ?? undefined;
-        const userId = this.props.user?.id ?? undefined;
         const variant = this.props.variant ?? `fixed`;
         const inline = variant === `inline`;
 
@@ -146,9 +134,40 @@ export default class PrimaryMenu extends PureComponent<PrimaryMenuProps, Primary
                   this.positionClass()
               );
 
+        // While auth/user data is resolving, render same-geometry skeleton
+        // placeholders so the sidebar layout does not shift on load.
+        if (this.props.loading) {
+            return (
+                <div style={this.props.style} className={cn(wrapperClasses, this.props.className)}>
+                    {inline ? (
+                        <div className={`flex w-full items-center gap-2 px-3 py-3`}>
+                            <Skeleton className={`h-7 w-7 shrink-0 rounded-full`} />
+                            <Skeleton className={`h-4 flex-1`} />
+                            <Skeleton className={`h-4 w-4 shrink-0`} />
+                        </div>
+                    ) : (
+                        <Skeleton className={`h-11 w-11 rounded-full`} />
+                    )}
+                </div>
+            );
+        }
+
+        const mowsContext = this.context!;
+        const { t } = mowsContext;
+        const authConfigured = mowsContext.authConfigured;
+        const loggedIn = authConfigured && !!mowsContext.auth?.isAuthenticated;
+        const userName = this.props.user?.displayName ?? undefined;
+        const userId = this.props.user?.id ?? undefined;
+
+        // Fixed variant is a free-floating circular trigger with no wrapper to
+        // borrow a highlight from, so it owns its own focus ring and a padded
+        // hit area. `p-2` around the 28px icon/avatar lifts the touch target to
+        // ~44px (rule 6). The inline variant instead gets its focus-visible
+        // treatment from the wrapper (`has-[button:focus-visible]:…`), so it
+        // only clears the default outline here.
         const triggerClasses = inline
             ? `outline-0 flex w-full items-center gap-2 px-3 py-3 text-sm text-left cursor-pointer`
-            : `outline-0`;
+            : `flex items-center justify-center rounded-full p-2 outline-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background`;
 
         return (
             <div
@@ -259,6 +278,9 @@ export default class PrimaryMenu extends PureComponent<PrimaryMenuProps, Primary
                                                                 title={
                                                                     t.primaryMenu.copyUserId.title
                                                                 }
+                                                                copiedLabel={
+                                                                    t.primaryMenu.copyUserId.copied
+                                                                }
                                                             />
                                                         </DropdownMenuItem>
                                                     ) : (
@@ -312,7 +334,9 @@ export default class PrimaryMenu extends PureComponent<PrimaryMenuProps, Primary
                         >
                             <LanguagePicker
                                 defaultOpen={this.state.languagePickerOpen}
-                                onValueChange={() => this.setState({ languagePickerOpen: false })}
+                                onOpenChange={(open) => {
+                                    if (!open) this.setState({ languagePickerOpen: false });
+                                }}
                             />
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -328,7 +352,9 @@ export default class PrimaryMenu extends PureComponent<PrimaryMenuProps, Primary
                         >
                             <ThemePicker
                                 defaultOpen={this.state.themePickerOpen}
-                                onValueChange={() => this.setState({ themePickerOpen: false })}
+                                onOpenChange={(open) => {
+                                    if (!open) this.setState({ themePickerOpen: false });
+                                }}
                             />
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -365,6 +391,15 @@ export default class PrimaryMenu extends PureComponent<PrimaryMenuProps, Primary
                         >
                             <IoSettingsSharp />
                             <span>{t.settings.title}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            className={`cursor-pointer`}
+                            onClick={() => {
+                                mowsContext.changeActiveModal(CoreModalTypes.devTools);
+                            }}
+                        >
+                            <Wrench />
+                            <span>{t.primaryMenu.developerTools}</span>
                         </DropdownMenuItem>
                         {this.props.extraItems}
                     </DropdownMenuContent>

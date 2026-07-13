@@ -1,0 +1,61 @@
+{
+ "component": "lib/components/dateTime/timeline",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 4
+ },
+ "findings": [
+  {
+   "title": "Timeline playhead grip's 'wider hit zone' is dead code — pointer-events-none makes the effective grip ~12px",
+   "file": "lib/components/dateTime/timeline/Timeline.tsx:915",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "The comment `{/* grip — wider hit zone for pointer drag */}` (line 884) is implemented as `<span aria-hidden className={`pointer-events-none absolute inset-y-0 -left-2 w-4`} />` (lines 915-918): `pointer-events-none` means it never receives events, and being absolutely positioned it doesn't widen the parent either. The actual drag target stays the ~12px-wide grip column — hard to grab with touch (rule 6 targets 44px).",
+   "recommendation": "Remove `pointer-events-none` from the hit-zone span (keep it visually empty) or put `onPointerDown` on it, and widen it to at least `-left-4 w-8`.",
+   "source": "visual:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 48
+  },
+  {
+   "title": "TimelineEvent.description is documented as the tooltip content but is never rendered",
+   "file": "lib/components/dateTime/timeline/Timeline.tsx:33",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "`/** Longer text shown in the marker's tooltip / hover affordance. */ description?: React.ReactNode;` (lines 32-33) — but `renderEvent` only uses `event.title` for the native `title` attribute (lines 656-660, 688-690); `description` appears nowhere else in the file. Consumers passing `description` get nothing, and the tooltip promise in the JSDoc is false.",
+   "recommendation": "Render `description` (e.g. via the ui/ Tooltip primitive on markers, or at minimum include it in the `title` attribute) or delete the prop and its doc.",
+   "source": "visual:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 49
+  },
+  {
+   "title": "Stale duplicate Timeline in dateTime/timeline lacks the RTL dir=\"ltr\" fix that the exported input/timeline copy has",
+   "file": "lib/components/dateTime/timeline/Timeline.tsx:779",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "lib/main.ts:128-134 exports Timeline exclusively from `./components/input/timeline/Timeline`. `diff` shows lib/components/dateTime/timeline/Timeline.tsx is a diverged older copy: it is missing the `dir={`ltr`}` guard (input copy ~line 780-786, comment: \"Without this, flex reverses the scrubber handles' order … and pointer-delta math inverts\") and the edge-anchored tick labels. The stale copy still ships a Timeline.test.tsx, so the suite spends time validating dead divergent code, and any future import of the wrong path re-introduces the RTL scrubber inversion.",
+   "recommendation": "Delete lib/components/dateTime/timeline/ (component + test) or re-export the input/timeline implementation from there; ensure only one source of truth.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 174
+  },
+  {
+   "title": "Dead duplicate Timeline component left behind after taxonomy move — stale pre-fix copy with its own live test suite",
+   "file": "lib/components/dateTime/timeline/Timeline.tsx:1",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "Both `lib/components/dateTime/timeline/Timeline.tsx` and `lib/components/input/timeline/Timeline.tsx` exist and are committed (commit c4c81557 'WIP — Timeline taxonomy move'). main.ts:134 exports only `./components/input/timeline/Timeline`; grep finds zero imports of the dateTime copy. `diff` shows the dateTime copy is the OLDER version — it lacks the `dir={\\`ltr\\`}` RTL correctness fix and the edge-anchored tick-label logic (`EDGE_THRESHOLD`) that input/timeline has. Its co-located Timeline.test.tsx still runs in every `pnpm test`, locking in the superseded behaviour and inviting future edits to the wrong file.",
+   "recommendation": "Delete lib/components/dateTime/timeline/ (component + test) entirely; the exported input/timeline copy is the survivor. Verify with `pnpm test` and `pnpm build` afterwards.",
+   "source": "rules-grep",
+   "mergedSources": [
+    "api-consistency",
+    "rules-grep"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 180
+  }
+ ]
+}

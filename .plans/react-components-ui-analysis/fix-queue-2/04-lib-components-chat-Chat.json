@@ -1,0 +1,142 @@
+{
+ "component": "lib/components/chat/Chat",
+ "sharedRisk": true,
+ "counts": {
+  "info": 2,
+  "minor": 8
+ },
+ "findings": [
+  {
+   "title": "Composer.insertEmoji schedules side effects inside the setValue updater function",
+   "file": "lib/components/chat/Chat/Composer.tsx:237",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "Inside `setValue((current) => { ... requestAnimationFrame(() => { ta?.focus(); ta?.setSelectionRange(pos, pos); }); return next; })` (lines 230-247) — state updater functions must be pure; React is free to invoke them more than once (StrictMode dev double-invoke does, and re-dispatched updates can too), scheduling duplicate rAF focus/caret mutations. Additionally, when the maxBodyLength guard rejects the change (`return current`), the rAF has already been scheduled, so the textarea is focused and the caret moved even though nothing was inserted.",
+   "recommendation": "Compute `start`/`end`/`next` before calling setValue, bail out early on the maxBodyLength rejection, then call `setValue(next)` and schedule the focus/caret rAF outside the updater.",
+   "source": "react:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 95
+  },
+  {
+   "title": "Chat timestamps hardcode 24h HH:MM and DateDivider falls through to the browser locale, mixing locales with ChatStrings",
+   "file": "lib/components/chat/Chat/MessageRow.tsx:85",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "MessageRow.tsx:85-90 `formatTime` builds `${h}:${m}` via getHours/padStart — always 24h, although the library itself detects the user's hour-cycle preference (lib/lib/dateTimeUtils.ts getDetectedTimeFormat); en-US users expect \"2:30 PM\". DateDivider.tsx:22 formats non-today dates with `date.toLocaleDateString(undefined, { weekday: `long`, … })` — the BROWSER locale — while \"Today\"/\"Yesterday\" on the same divider come from `strings` (default English): a de-browser + default-strings app shows \"Mittwoch, 1. Juli 2026\" between \"Today\" dividers, and an app that passes German strings on an en browser gets the reverse mix.",
+   "recommendation": "Give Chat a `locale` prop defaulting to `MowsContext.currentLanguage?.code`, use `Intl.DateTimeFormat(locale, { hour: 'numeric', minute: 'numeric' })` for message times, and pass the same locale to DateDivider.",
+   "source": "i18n",
+   "mergedSources": [
+    "deep:chat",
+    "i18n"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 168
+  },
+  {
+   "title": "RTL: Chat message layout and PageIndex rail use physical directional utilities that do not mirror under dir=\"rtl\"",
+   "file": "lib/components/chat/Chat/MessageRow.tsx:624",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "MessageRow.tsx:624 positions hover actions with `isMine ? `right-full mr-1` : `left-full ml-1``; line 557 avatar gutter `mr-2 w-8 shrink-0 self-end`; line 342 reply quote `border-l-2`. Flexbox alignment (`justify-end`, line 553) mirrors automatically under dir=\"rtl\" but these physical utilities don't, so bubbles flip while the reply-quote accent bar, avatar margin and hover-action strip stay on the LTR side — half-mirrored layout. Same pattern in PageIndex.tsx:262 (`border-l border-border`) and :279 (`-ml-px border-l-2 … pr-3`). Library-wide there are ~221 physical (`pl-/pr-/ml-/mr-/left-/right-`) vs ~297 logical (`ps-/pe-/ms-/me-/start-/end-`) occurrences — the RTL doc-page requirement (CLAUDE.md section 5) is undermined by this mix.",
+   "recommendation": "Convert direction-relative physical utilities to logical ones (`border-s-2`, `me-2`, `start-full`, `pe-3`) in Chat and PageIndex; add an RTL example/e2e assertion for Chat.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 173
+  },
+  {
+   "title": "Raw <button> elements throughout MessageRow (reactions, quick-pick, retry, media attachments) bypass ui/ primitives; hover-toolbar targets are 20px",
+   "file": "lib/components/chat/Chat/MessageRow.tsx:408",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "Rule 1 (no raw HTML interactive controls outside lib/components/ui/) is violated by: reaction chips `<button type={`button`} data-chat-action={`reaction-toggle`}…>` (MessageRow.tsx:408-424, ~22px tall, no focus-visible class), quick-reaction picker buttons `className={`hover:bg-accent flex h-8 w-8 …`}` (457-467, 32px, no focus-visible class), retry `<button …>` (635-642, 731-738), and the image/video attachment `<button>`s (228-249, 254-284 — these at least have focus-visible rings). Rule 6 (≥44px touch target) is additionally violated by the row action toolbar built from ui Buttons with `size={`icon-xs`}` = `size-5` = 20×20px (button.tsx:29) with no documented exemption.",
+   "recommendation": "Replace the raw buttons with the ui/ Button (ghost/outline variants cover chips) or add a dedicated `ReactionChip` primitive in ui/; give the quick-pick and chip buttons explicit `focus-visible:ring-2`; either enlarge the toolbar hit areas (padding around 20px icons) or document the dense-chat-toolbar exemption.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 295
+  },
+  {
+   "title": "Hardcoded English aria-label `More` on the message action menu — not even overridable via ChatStrings",
+   "file": "lib/components/chat/Chat/MessageRow.tsx:497",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "`aria-label={`More`}` (MessageRow.tsx:497) is the ONLY accessible name of the per-message dropdown trigger (Edit/Reply/Delete). Every other action label goes through `strings` (e.g. `aria-label={strings.react}` at 440); this one is a literal, so no locale — not even the `strings` escape hatch — can translate it. Rule 4 explicitly counts hardcoded aria-labels.",
+   "recommendation": "Add a `moreActions` key to ChatStrings/DEFAULT_CHAT_STRINGS (and both locale files once Chat is wired to the Translation system) and use it for aria-label + title.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 296
+  },
+  {
+   "title": "Count strings built by concatenation instead of interpolation — unlocalizable word order for the new-messages pill and read receipts",
+   "file": "lib/components/chat/Chat/Chat.tsx:526",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "Jump-to-latest pill: `pendingNewCount > 1 ? `${pendingNewCount} ${strings.newMessages}` : strings.newMessages` (Chat.tsx:526-528) renders \"3 New messages — jump to latest\" — the count position is fixed in code, unlike the existing `{count}` placeholder pattern used by `typingMany` (types.ts:233). Read receipts: `{readByLabel}: {message.readBy.length}` (MessageRow.tsx:648-650 and 719-722) hardcodes the `label: N` shape.",
+   "recommendation": "Use placeholder interpolation consistently: `newMessagesMany: \"{count} new messages — jump to latest\"` and `readByLabel: \"Read by {count}\"`, replaced at render like TypingIndicator does.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 297
+  },
+  {
+   "title": "Chat animations ignore prefers-reduced-motion (rule 9) — no motion-reduce handling anywhere in the lib",
+   "file": "lib/components/chat/Chat/TypingIndicator.tsx:34",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "Typing dots use `animate-pulse` with staggered `animationDelay` inline styles (TypingIndicator.tsx:34-42); spinners use `animate-spin` (Chat.tsx:508, MessageRow.tsx:606/727); the staged-upload placeholder uses `animate-pulse` (MessageRow.tsx:293). A repo-wide grep for `prefers-reduced-motion|motion-reduce|motion-safe` across lib/ and the css returns nothing, so none of these are gated.",
+   "recommendation": "Add `motion-reduce:animate-none` (dots/skeleton pulse) and keep spinners but consider `motion-reduce:[animation-duration:1.5s]` or a static state; ideally add a global `@media (prefers-reduced-motion: reduce)` rule in main.css so the whole library complies at once.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 298
+  },
+  {
+   "title": "onSend rejection is swallowed as an unhandled promise rejection — user gets zero feedback on a failed send",
+   "file": "lib/components/chat/Chat/Composer.tsx:189",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "`submit` awaits `onSend(...)` with no try/catch (Composer.tsx:189-204) and is invoked as `void submit()` from Enter (209) and the send button (424). A rejecting consumer promise surfaces only as an unhandled rejection: the draft text stays (good) but no error state renders and Chat's `handleSend` (Chat.tsx:308-322) likewise sets sticky-bottom before/without knowing the outcome. The component's own optimistic `failed` message pattern only works if the consumer catches errors itself.",
+   "recommendation": "Wrap the await in try/catch, surface failures via the existing `error` alert row (add a `sendFailedComposer` string), and skip the sticky-bottom re-enable on rejection. Document that resolved onSend implies the message was accepted.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 299
+  },
+  {
+   "title": "German code comments in MessageRow violate the English-only comments convention",
+   "file": "lib/components/chat/Chat/MessageRow.tsx:403",
+   "severity": "info",
+   "category": "DOC",
+   "evidence": "Three comment blocks are German: `// w-fit nur in Bubbles (an die Blasenseite ausrichten); im rows-Layout …` (MessageRow.tsx:403-404), `// max-w-[78%]: Signal-Stil – etwas breiter als WhatsApp (~70 %) …` (564-565), and `// \\`text-foreground\\` explizit: die Toolbar liegt IN der Blase …` (620-623). All other comments in the chat module are English.",
+   "recommendation": "Translate the three comment blocks to English (content is valuable — keep the rationale, switch the language).",
+   "source": "deep:chat",
+   "mergedSources": [
+    "deep:chat",
+    "rules-grep"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 300
+  },
+  {
+   "title": "159 KB emoji dataset is statically bundled into every Chat consumer, even with enableEmojiPicker=false",
+   "file": "lib/components/chat/Chat/Composer.tsx:16",
+   "severity": "major",
+   "category": "PERF",
+   "evidence": "`import EmojiPicker from \"../../input/emojiPicker/EmojiPicker\";` is a top-level static import; the picker is only rendered when `enableEmojiPicker` is set (Composer.tsx:383). EmojiPicker eagerly imports `emojiData.ts` → `emojiData.generated.ts` (1914 rows), which builds to dist/components/input/emojiPicker/emojiData.generated.js = 159,136 bytes raw / ~40 KB gzip, plus module-load work (EMOJI_DATA map, SEARCH_INDEX haystacks, category Map, skin-tone Set in emojiData.ts:90-129). Every app that uses Chat pays this in its bundle and at startup regardless of the opt-in flag.",
+   "recommendation": "Lazy-load the picker at the consumption point (React.lazy + Suspense inside the Popover in Composer, mounted only on first open) and/or make emojiData.generated a dynamic `import()` inside EmojiPicker with a small skeleton while it resolves. This keeps the opt-in feature pay-as-you-go.",
+   "source": "deep:emojiPicker",
+   "mergedSources": [
+    "deep:emojiPicker",
+    "deps-bundle"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 302
+  }
+ ]
+}

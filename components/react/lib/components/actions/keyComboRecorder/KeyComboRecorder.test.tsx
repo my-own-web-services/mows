@@ -74,6 +74,50 @@ describe(`KeyComboRecorder`, () => {
         expect(onCombo).toHaveBeenCalledWith(`shift`);
     });
 
+    it(`Escape stops recording instead of being captured (keyboard escape hatch, WCAG 2.1.2)`, async () => {
+        const user = userEvent.setup();
+        const onCombo = vi.fn();
+        renderRecorder({ onCombo });
+        await user.click(
+            screen.getByRole(`button`, { name: baseEn.keyComboRecorder.start })
+        );
+        // Bare Escape ends recording; the button flips back to Start and the
+        // Escape press is NOT recorded as a combo.
+        fireEvent.keyDown(window, { key: `Escape` });
+        expect(
+            screen.getByRole(`button`, { name: baseEn.keyComboRecorder.start })
+        ).toBeInTheDocument();
+        expect(screen.queryByText(baseEn.keyComboRecorder.listening)).not.toBeInTheDocument();
+        expect(onCombo).not.toHaveBeenCalled();
+    });
+
+    it(`Escape combined with a modifier is still captured (Ctrl+Escape)`, async () => {
+        const user = userEvent.setup();
+        const onCombo = vi.fn();
+        renderRecorder({ onCombo });
+        await user.click(
+            screen.getByRole(`button`, { name: baseEn.keyComboRecorder.start })
+        );
+        fireEvent.keyDown(window, { key: `Escape`, ctrlKey: true });
+        // Recording keeps running and the combo is captured.
+        expect(
+            screen.getByRole(`button`, { name: baseEn.keyComboRecorder.stop })
+        ).toBeInTheDocument();
+        expect(onCombo).toHaveBeenCalled();
+    });
+
+    it(`announces captured combos through a polite live region (a11y)`, async () => {
+        const user = userEvent.setup();
+        renderRecorder();
+        await user.click(
+            screen.getByRole(`button`, { name: baseEn.keyComboRecorder.start })
+        );
+        fireEvent.keyDown(window, { key: `p` });
+        const status = screen.getByRole(`status`);
+        expect(status).toHaveAttribute(`aria-live`, `polite`);
+        expect(status).toHaveTextContent(`p`);
+    });
+
     it(`clear button resets the captured list`, async () => {
         const user = userEvent.setup();
         renderRecorder();

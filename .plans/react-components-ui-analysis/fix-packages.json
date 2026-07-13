@@ -1,0 +1,250 @@
+[
+ {
+  "file": "00-lib-components-chat-Chat.json",
+  "component": "lib/components/chat/Chat",
+  "n": 9,
+  "counts": {
+   "critical": 1,
+   "major": 8
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "01-lib-components-list-ResourceList.json",
+  "component": "lib/components/list/ResourceList",
+  "n": 8,
+  "counts": {
+   "major": 7,
+   "critical": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "02-lib-components-console-consoleManager.json",
+  "component": "lib/components/console/consoleManager",
+  "n": 4,
+  "counts": {
+   "critical": 2,
+   "major": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "03-lib-components-ui-calendar.json",
+  "component": "lib/components/ui/calendar",
+  "n": 4,
+  "counts": {
+   "critical": 1,
+   "major": 3
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "04-lib-components-settings-bundle-1.json",
+  "component": "lib/components/settings (bundle 1)",
+  "n": 3,
+  "counts": {
+   "critical": 1,
+   "major": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "05-lib-components-input-imageEditor.json",
+  "component": "lib/components/input/imageEditor",
+  "n": 10,
+  "counts": {
+   "major": 10
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "06-lib-lib.json",
+  "component": "lib/lib",
+  "n": 6,
+  "counts": {
+   "major": 6
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "07-lib-components-ui-bundle-1.json",
+  "component": "lib/components/ui (bundle 1)",
+  "n": 6,
+  "counts": {
+   "major": 6
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "08-lib-components-input-bundle-1.json",
+  "component": "lib/components/input (bundle 1)",
+  "n": 6,
+  "counts": {
+   "major": 6
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "09-lib-components-dateTime-scheduler.json",
+  "component": "lib/components/dateTime/scheduler",
+  "n": 5,
+  "counts": {
+   "major": 5
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "10-lib-components-input-timeline.json",
+  "component": "lib/components/input/timeline",
+  "n": 4,
+  "counts": {
+   "major": 4
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "11-lib-components-files-fileViewer.json",
+  "component": "lib/components/files/fileViewer",
+  "n": 4,
+  "counts": {
+   "major": 4
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "12-lib-components-input-locationPicker.json",
+  "component": "lib/components/input/locationPicker",
+  "n": 3,
+  "counts": {
+   "major": 3
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "13-lib-components-dateTime-dateTimePicker.json",
+  "component": "lib/components/dateTime/dateTimePicker",
+  "n": 3,
+  "counts": {
+   "major": 3
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "14-lib-components-files-audioPlayer.json",
+  "component": "lib/components/files/audioPlayer",
+  "n": 3,
+  "counts": {
+   "major": 3
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "15-lib-components-dateTime-bundle-1.json",
+  "component": "lib/components/dateTime (bundle 1)",
+  "n": 3,
+  "counts": {
+   "major": 3
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "16-lib-components-console-bundle-1.json",
+  "component": "lib/components/console (bundle 1)",
+  "n": 3,
+  "counts": {
+   "major": 3
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "17-lib-components-editor-nodeEditor.json",
+  "component": "lib/components/editor/nodeEditor",
+  "n": 2,
+  "counts": {
+   "major": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "18-lib-components-identity-shareDialog.json",
+  "component": "lib/components/identity/shareDialog",
+  "n": 2,
+  "counts": {
+   "major": 2
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "19-package-json-package-json.json",
+  "component": "package.json/package.json",
+  "n": 2,
+  "counts": {
+   "major": 2
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "20-lib-components-input-bundle-2.json",
+  "component": "lib/components/input (bundle 2)",
+  "n": 2,
+  "counts": {
+   "major": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "21-lib-components-actions-bundle-1.json",
+  "component": "lib/components/actions (bundle 1)",
+  "n": 2,
+  "counts": {
+   "major": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "22-lib-components-appShell-bundle-1.json",
+  "component": "lib/components/appShell (bundle 1)",
+  "n": 2,
+  "counts": {
+   "major": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "23-src-bundle-1.json",
+  "component": "src (bundle 1)",
+  "n": 2,
+  "counts": {
+   "major": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "24-lib-components-ui-bundle-2.json",
+  "component": "lib/components/ui (bundle 2)",
+  "n": 1,
+  "counts": {
+   "major": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "25-lib-components-map-Map-tsx.json",
+  "component": "lib/components/map/Map.tsx",
+  "n": 1,
+  "counts": {
+   "major": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "26-lib-components-navigation-expandableSection.json",
+  "component": "lib/components/navigation/expandableSection",
+  "n": 1,
+  "counts": {
+   "major": 1
+  },
+  "sharedRisk": false
+ }
+]

@@ -1,10 +1,13 @@
 import "@testing-library/jest-dom/vitest";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { defaultCodeThemes } from "../../../lib/codeThemes";
+import type { Translation } from "../../../lib/languages";
 import enTranslation from "../../../lib/languages/en-US/default";
+import { defaultMapStyles } from "../../../lib/mapStyles";
 import { ActionManager } from "../../../lib/mowsContext/ActionManager";
+import { createAppSettingsContextValue } from "../../../lib/mowsContext/appSettings";
 import { HotkeyManager } from "../../../lib/mowsContext/HotkeyManager";
 import {
     defaultCodeEditorSettings,
@@ -12,6 +15,7 @@ import {
     MowsContext,
     type MowsContextType
 } from "../../../lib/mowsContext/MowsContext";
+import { SettingsManager } from "../../../lib/mowsContext/SettingsManager";
 import DateTimeDisplay from "./DateTimeDisplay";
 
 const buildContext = (): MowsContextType => {
@@ -23,9 +27,19 @@ const buildContext = (): MowsContextType => {
         configStorageKey: `test_hk_${Math.random()}`,
         defaultHotkeys: {}
     });
+    const settingsManager = new SettingsManager({ storagePrefix: `test_${Math.random().toString(36).slice(2)}` });
+    const appSettings = createAppSettingsContextValue(settingsManager, null);
 
     return {
-        auth: {} as any,
+        // DateTimeDisplay never reads `auth`; a truthful no-auth stub keeps the
+        // context typed without an `any` cast.
+        auth: {
+            isLoading: false,
+            isAuthenticated: false,
+            user: null,
+            signinRedirect: async () => undefined,
+            signoutRedirect: async () => undefined
+        },
         authConfigured: false,
         mowsUser: null,
         storagePrefix: `test`,
@@ -36,7 +50,7 @@ const buildContext = (): MowsContextType => {
         setCodeEditorSettings: () => undefined,
         toastSettings: defaultToastSettings,
         setToastSettings: () => undefined,
-        t: enTranslation,
+        t: enTranslation as Translation,
         currentLanguage: undefined,
         themes: [],
         languages: [],
@@ -46,7 +60,15 @@ const buildContext = (): MowsContextType => {
         changeActiveModal: () => undefined,
         codeThemes: defaultCodeThemes,
         currentCodeTheme: defaultCodeThemes[0],
-        setCodeTheme: () => undefined
+        setCodeTheme: () => undefined,
+        mapStyles: defaultMapStyles,
+        currentMapStyle: defaultMapStyles[0],
+        setMapStyle: () => undefined,
+        currentTemperatureUnit: `celsius`,
+        setTemperatureUnit: () => undefined,
+        settingsManager,
+        appSettings,
+        devTools: null
     };
 };
 
@@ -75,5 +97,29 @@ describe(`DateTimeDisplay`, () => {
             <DateTimeDisplay dateTimeNaive={`2026-01-15 09:30:00`} utcTime />
         );
         expect(container.querySelector(`.DateTimeDisplay`)?.textContent).toMatch(/2026/);
+    });
+
+    it(`reuses one cached Intl.DateTimeFormat across many renders for the same locale (PERF)`, () => {
+        // Warm the module-level cache for the undefined-locale key first, then
+        // assert that rendering many more leaf instances constructs no further
+        // formatters. A per-render construction would grow the call count with
+        // every row (the hot-path regression this guards against).
+        renderWithCtx(<DateTimeDisplay timestampMilliseconds={Date.UTC(2026, 0, 1)} />);
+        const spy = vi.spyOn(Intl, `DateTimeFormat`);
+        try {
+            renderWithCtx(
+                <>
+                    {Array.from({ length: 8 }, (_, i) => (
+                        <DateTimeDisplay
+                            key={i}
+                            timestampMilliseconds={Date.UTC(2026, 0, 1 + i)}
+                        />
+                    ))}
+                </>
+            );
+            expect(spy).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
     });
 });

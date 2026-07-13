@@ -1,0 +1,7 @@
+{
+    "i": 287,
+    "lens": "IMPACT",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified. Chat.tsx:493 passes renderRow as VariableSizeList children; renderRow (Chat.tsx:374-452) is a useCallback depending on renderRows (Chat.tsx:138-141), messageById (Chat.tsx:361-365) and setMeasured (Chat.tsx:181-211) — all get new identities on every messages change. react-window 1.8.11 uses children as the element TYPE (node_modules/react-window/dist/index.cjs.js:492/1376 react.createElement(children,...)), so a new function identity forces React to unmount/remount every visible row despite stable itemKey. MessageRow local state isEditing/editValue/reactionPopoverOpen (MessageRow.tsx:140-142) is wiped, so any inbound message, reaction, or read-receipt destroys a user's in-progress edit draft (Textarea, MessageRow.tsx:362) — real data loss in any active chat. During streaming every token rebuilds all visible row DOM and reattaches ResizeObservers (MessageRow.tsx:150-161). Composer/send still works, but editing is effectively unusable in a live chat and streaming perf degrades badly — data loss keeps this critical."
+}

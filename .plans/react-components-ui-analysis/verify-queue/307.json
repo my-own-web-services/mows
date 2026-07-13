@@ -1,0 +1,12 @@
+{
+ "title": "Scroll handler sets activeCategory to \"recent\" (not an EmojiCategoryId) — all tabs deselect near the top",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:289",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "The recents section carries `data-category-section={\\`recent\\`}` (line 454) and handleScroll blindly casts: `current = node.dataset.categorySection as EmojiCategoryId;` (line 289). With recents present, the recents header sits 8px (pt-2) below the container top, so `rect.top - top <= 8` is true at scrollTop 0 — the first scroll event sets `activeCategory` to `\"recent\"`, a value outside the `EmojiCategoryId` union. No tab matches (`cat.id === activeCategory` all false, line 346), so the tab bar shows no active tab, and there is no \"recent\" tab to represent the state.",
+ "recommendation": "Either exclude the recents section from the scroll-spy query (`[data-category-section]:not([data-category-section=\"recent\"])`), or add a real Recent tab (with a Clock lucide icon) and widen the state type honestly. Remove the unsound `as` cast by validating against EMOJI_CATEGORIES.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 307
+}

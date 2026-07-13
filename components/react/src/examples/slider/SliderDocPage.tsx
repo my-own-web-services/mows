@@ -60,6 +60,7 @@ const PROPS: PropRow[] = [
     { name: `max`, type: `number`, default: `100`, description: `Maximum value. Applies to all thumbs.` },
     { name: `step`, type: `number`, default: `1`, description: `Smallest increment between values.` },
     { name: `disabled`, type: `boolean`, default: `false`, description: `Disable the slider. Pointer + keyboard input ignored.` },
+    { name: `thumbLabels`, type: `string[]`, default: `—`, description: `Accessible name per thumb (in order) for range sliders. Names the role="slider" element; avoids Radix's English "Minimum"/"Maximum" fallback.` },
     { name: `orientation`, type: `"horizontal" | "vertical"`, default: `"horizontal"`, description: `Track orientation + arrow-key navigation direction.` },
     { name: `className`, type: `string`, default: `—`, description: `Extra classes on the root.` }
 ];

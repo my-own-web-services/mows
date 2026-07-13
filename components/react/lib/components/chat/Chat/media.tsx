@@ -1,5 +1,5 @@
 import { Download, X } from "lucide-react";
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { Button } from "../../ui/button";
 import type { ChatAttachment, ChatAttachmentKind } from "./types";
 
@@ -43,17 +43,58 @@ export const MediaLightbox = ({
     downloadLabel,
     zIndex = 60
 }: MediaLightboxProps) => {
+    const overlayRef = useRef<HTMLDivElement | null>(null);
+    const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+    // The element that had focus before the lightbox opened (typically the
+    // attachment thumbnail button) — restored on close so keyboard focus never
+    // gets lost behind the overlay.
+    const previousFocusRef = useRef<HTMLElement | null>(null);
+
     useEffect(() => {
         if (!source) return;
+        previousFocusRef.current = (document.activeElement as HTMLElement | null) ?? null;
+        // Move focus into the dialog so Tab cycles its controls, not the
+        // background content `aria-modal` claims is inert.
+        const focusRaf = requestAnimationFrame(() => closeButtonRef.current?.focus());
+
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === `Escape`) onClose();
+            if (e.key === `Escape`) {
+                onClose();
+                return;
+            }
+            if (e.key !== `Tab`) return;
+            // Focus trap: keep Tab / Shift+Tab within the overlay's controls.
+            const overlay = overlayRef.current;
+            if (!overlay) return;
+            const focusable = Array.from(
+                overlay.querySelectorAll<HTMLElement>(
+                    `a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])`
+                )
+            ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+            if (focusable.length === 0) {
+                e.preventDefault();
+                return;
+            }
+            const first = focusable[0]!;
+            const last = focusable[focusable.length - 1]!;
+            const active = document.activeElement as HTMLElement | null;
+            if (e.shiftKey && (active === first || !overlay.contains(active))) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && (active === last || !overlay.contains(active))) {
+                e.preventDefault();
+                first.focus();
+            }
         };
         document.addEventListener(`keydown`, onKey);
         const prev = document.body.style.overflow;
         document.body.style.overflow = `hidden`;
         return () => {
+            cancelAnimationFrame(focusRaf);
             document.removeEventListener(`keydown`, onKey);
             document.body.style.overflow = prev;
+            // Restore focus to whatever opened the lightbox.
+            previousFocusRef.current?.focus?.();
         };
     }, [source, onClose]);
 
@@ -61,6 +102,7 @@ export const MediaLightbox = ({
 
     return (
         <div
+            ref={overlayRef}
             role={`dialog`}
             aria-modal={`true`}
             aria-label={source.name || closeLabel}
@@ -87,6 +129,7 @@ export const MediaLightbox = ({
                     </a>
                 </Button>
                 <Button
+                    ref={closeButtonRef}
                     type={`button`}
                     size={`icon`}
                     variant={`ghost`}

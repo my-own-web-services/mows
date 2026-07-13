@@ -1,0 +1,12 @@
+{
+ "title": "DateTimePicker/DateTimeRangePicker calendar cannot be opened with the keyboard — calendar button only handles onPointerDown",
+ "file": "lib/components/dateTime/dateTimePicker/DateTimeInput.tsx:69",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "The calendar toggle is `<InputGroupButton ... onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); onCalendarClick(); }}>` (lines 69-73) — keyboard activation of a button fires `click`, not `pointerdown`, so Enter/Space on the focused button does nothing. The only other opener is `onClick={onInputClick}` on the text input (line 86), which also never fires from keyboard focus. Result: the calendar/time-picker popover of both DateTimePicker and DateTimeRangePicker is mouse-only (typing into the input remains the sole keyboard path). The button is also `size={`icon-xs`}` = `size-5` (20×20px, ui/button.tsx:29), far below the 44px touch-target rule, and `PopoverContent onOpenAutoFocus={(e) => e.preventDefault()}` (DateTimePicker.tsx:89) means focus is never moved into the popover even when it opens.",
+ "recommendation": "Use `onClick` (optionally plus onPointerDown with a guard for the focus-stealing case) so keyboard activation works; enlarge the hit area; add an Alt+ArrowDown/Down-arrow opener on the input (standard combobox-with-calendar pattern) and move focus into the calendar when opened via keyboard.",
+ "source": "a11y:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 33
+}

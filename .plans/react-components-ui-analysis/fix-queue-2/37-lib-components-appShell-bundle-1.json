@@ -1,0 +1,46 @@
+{
+ "component": "lib/components/appShell (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "info": 1,
+  "minor": 2
+ },
+ "findings": [
+  {
+   "title": "CommandPalette and PrimaryMenu re-register their action handler in componentDidUpdate on every update, spamming log.warn",
+   "file": "lib/components/appShell/commandPalette/CommandPalette.tsx:47",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`componentDidUpdate = (_prevProps) => { ...; this.registerActionHandler(); }` (CommandPalette.tsx:47-51) and the identical pattern in PrimaryMenu.tsx:77-79. ActionManager.registerActionHandler hits the duplicate branch every time: `if (existingActionHandler) { log.warn(\"Action handler already registered for action: ...\"); return; }` (ActionManager.tsx:1103-1107). Both components are mounted app-wide and re-render on every MowsContext change (theme, language, modal open/close) and on their own state changes (PrimaryMenu re-registers each time the menu opens/closes), so the console fills with warnings for a registration that is intentionally idempotent.",
+   "recommendation": "Register once in componentDidMount only (the handler closes over `this`, so it never goes stale) and drop the componentDidUpdate call. If re-registration after a context swap is genuinely needed, guard it by comparing the actionManager identity against the one registered with.",
+   "source": "react:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 126
+  },
+  {
+   "title": "CommandPalette builds the full command catalog (getState on every action, per-category localeCompare sorts) on every render even while closed",
+   "file": "lib/components/appShell/commandPalette/CommandPalette.tsx:124",
+   "severity": "minor",
+   "category": "PERF",
+   "evidence": "`render` unconditionally runs `this.getCommandsByCategory()` (iterates all registered actions, calls each `action.getState()` — arbitrary consumer code — and sorts every category with `localeCompare`), `getRecentCommands()`, and builds a Set, before the `open` flag is even consulted; `<CommandDialog open={open}>` renders nothing when closed. Being contextType-connected, the component re-renders (and pays this cost) on every MowsContext change in every app, virtually always with the palette closed. Two `log.debug` calls also serialize the whole catalog each render.",
+   "recommendation": "Early-return the expensive catalog computation when `open` is false (render `<CommandDialog open={false}>` with an empty list, or `return null` semantics via the dialog), computing categories only while the palette is actually open.",
+   "source": "react:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 127
+  },
+  {
+   "title": "PrimaryMenu loading prop renders null instead of a skeleton — sidebar footer pops in",
+   "file": "lib/components/appShell/primaryMenu/PrimaryMenu.tsx:121",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`if (this.props.loading) return null;` — while auth/user data loads the component renders nothing. In the inline variant, which is documented as \"a full-width footer bar ... at the bottom of a sidebar column\" (lines 136-141), the entire footer bar (avatar row + top hairline) appears only after loading resolves, shifting the sidebar layout. Rule 8: predictable-layout loading should use skeletons — and the component already imports and uses `Skeleton` for the username/id inside the menu (lines 245, 265), so the pattern exists but not at the wrapper level.",
+   "recommendation": "In loading state render the same-height wrapper with a `Skeleton` avatar circle and text bar (inline variant) / a skeleton circle at the fixed position, so the resting layout is identical before and after load.",
+   "source": "visual:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 122
+  }
+ ]
+}

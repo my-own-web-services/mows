@@ -1,0 +1,12 @@
+{
+ "title": "setLanguage never updates document.documentElement.lang (or dir) — screen readers keep the boot-time pronunciation after a language switch",
+ "file": "lib/lib/mowsContext/MowsContext.tsx:617",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "setLanguage (MowsContext.tsx:617-635) only does `this.setState({ currentLanguage })`, imports the bundle, persists via `settingsManager.setCore('language', …)` and sets `currentTranslation`. A repo-wide grep for `documentElement.lang` returns nothing. So an app whose index.html says `<html lang=\"en\">` keeps `lang=en` after the user switches to Deutsch: screen readers read German strings with English pronunciation rules, CSS `:lang()`, hyphenation (`hyphens: auto`) and browser spellcheck/translate heuristics all operate on the wrong language. There is also no `dir` handling, so an RTL locale can never be correctly registered through the provider even though components ship `rtl:` styles (e.g. calendar.tsx:118-119).",
+ "recommendation": "In setLanguage (and initial mount), set `document.documentElement.lang = language.code` and add a `dir?: 'ltr' | 'rtl'` field to the `Language` interface, applying it to `documentElement.dir`. Cover with a test.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 165
+}

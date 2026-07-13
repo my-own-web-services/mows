@@ -1,0 +1,7 @@
+{
+    "i": 30,
+    "lens": "IMPACT",
+    "isReal": true,
+    "adjustedSeverity": "major",
+    "reasoning": "Verified: SearchSelectPicker.tsx:196-213 renders the popover trigger as a raw <div> with no tabIndex, role, or keydown handling; Radix PopoverTrigger asChild (node_modules/@radix-ui/react-popover/dist/index.mjs:86-98) merges only aria-haspopup/aria-expanded/onClick — nothing that makes a div focusable. SettingsPanel.tsx:334/348/421/513 mounts the four pickers bare inside SettingRow (line 584: plain divs), so none are Tab-reachable or SR-operable there. Impact is real but not critical: theme/codeTheme/language remain keyboard-operable via PrimaryMenu.tsx:306-349, where DropdownMenuItem asChild supplies role/focus/Enter-click. Only mapStyle has no alternative path. Settings is a secondary flow, so major, not critical."
+}

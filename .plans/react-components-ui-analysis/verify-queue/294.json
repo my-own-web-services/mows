@@ -1,0 +1,12 @@
+{
+ "title": "Clickable message-row div has no keyboard path (no tabIndex, no key handler, no interactive role)",
+ "file": "lib/components/chat/Chat/MessageRow.tsx:549",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "When `onMessageClick` is provided, the row root div gets `onClick={onClick ? handleClick : undefined}` (MessageRow.tsx:549 bubbles, 669 rows) while carrying only `role={`listitem`}` — no `tabIndex`, no `onKeyDown`, no visible focus state. Rule 1 explicitly bans clickable div/span without role+tabIndex; keyboard-only users cannot invoke whatever the consumer wires to message clicks.",
+ "recommendation": "When `onClick` is set, add `tabIndex={0}`, Enter/Space key handling, an appropriate role (or an inner semantic button overlay), and a `focus-visible` ring; otherwise document that `onMessageClick` is pointer-supplementary only and the same action must be reachable via the row action menu.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 294
+}

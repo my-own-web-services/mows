@@ -1,0 +1,94 @@
+{
+ "component": "lib/components/input (bundle 1)",
+ "sharedRisk": true,
+ "counts": {
+  "major": 6
+ },
+ "findings": [
+  {
+   "title": "Emoji grid has no keyboard navigation: 1914 raw tab stops and broken role=\"grid\" semantics",
+   "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:219",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "Every cell is a raw `<button ... onClick={() => handleSelect(entry)}>` (lines 222-243) with no `tabIndex` management and no arrow-key handler anywhere in the component (the only `onKeyDown` is on the search input, line 319). The category grids are marked `role=\"grid\"` (lines 445, 465, 489) but their children are plain buttons — no `role=\"row\"`/`role=\"gridcell\"` structure, violating the ARIA grid pattern which also mandates arrow-key navigation with a single roving tab stop. A keyboard user tabbing out of the search field faces ~1914 sequential tab stops with no way to move by row; screen readers announce a grid with zero rows.",
+   "recommendation": "Implement the ARIA grid pattern: roving tabindex (one cell with tabIndex=0, rest -1), ArrowUp/Down/Left/Right/Home/End/PageUp/PageDown handling on the grid container, and proper row/gridcell roles (or drop role=\"grid\" entirely and use listbox/option semantics). Add keyboard tests per the per-component test convention.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 301
+  },
+  {
+   "title": "Emoji names and search corpus are English-only although emojibase-data ships localized datasets",
+   "file": "lib/components/input/emojiPicker/generateEmojiData.mjs:28",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "`const data = require(\"emojibase-data/en/data.json\");` — the generator hardcodes the English CLDR locale, and EmojiPicker surfaces those names to users via `title={entry.name}` and `aria-label={entry.name}` on every cell (EmojiPicker.tsx:228-229). `searchEmojis` matches only the English name+keyword haystack (emojiData.ts:125-145), so a German user typing \"Hund\" or \"Herz\" gets zero results. `node_modules/emojibase-data/de/data.json` exists in the pinned dependency but is unused, and `EmojiPickerStrings` offers no way to inject a localized dataset.",
+   "recommendation": "Generate per-locale name/keyword tables (en + de at minimum, lazy-loaded per active language) or accept a `localizedEntries`/locale prop; at minimum union the active locale's keywords into the search haystack and use localized names for title/aria-label.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 306
+  },
+  {
+   "title": "CopyValueButton is a clickable <div> — no role, no tabIndex, no keyboard handler, no accessible name",
+   "file": "lib/components/input/copyValueButton/CopyValueButton.tsx:60",
+   "severity": "critical",
+   "category": "A11Y",
+   "evidence": "The entire component is `<div {...props} ... onClick={copyClick} title={copied ? \\`Copied!\\` : (title ?? \\`\\`)}>` (lines 60-76) with `cursor-pointer` styling. There is no `role`, no `tabIndex`, no `onKeyDown`, and both icons are `aria-hidden` — when `label` is omitted (the documented IconOnly example) the element has no accessible name and is invisible to screen readers and completely unreachable/unactivatable by keyboard. The copied state is conveyed only via the hardcoded English `title` attribute and an icon color swap (no live region). Despite the component's name, it is not a button. It ships inside `PrimaryMenu.tsx` and the docs `CommandBlock.tsx` to all 7 consumer apps. Violates project rules 1, 4, 5(color-only feedback adjacent) and 6.",
+   "recommendation": "Rebuild on the ui/ `<Button variant=\"ghost\">` primitive with a required accessible name (`aria-label` fallback to a translated \"Copy\"), keep the icon swap, and announce the copied state via `role=\"status\"` visually-hidden text or rely on the (translated) toast. Route \"Copied\"/\"Copied!\" through the Translation system.",
+   "source": "a11y:input",
+   "mergedSources": [
+    "a11y:input",
+    "react:input",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 0
+  },
+  {
+   "title": "ColorCurves: no keyboard way to add a curve point — surface interaction is pointerdown-only",
+   "file": "lib/components/input/colorCurves/ColorCurves.tsx:349",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "New points are created exclusively in `handleSurfacePointerDown` (lines 349-383) on the SVG. Existing points support arrow-key move and Delete (lines 404-437), but a keyboard user can never create one. The `addPoint` string exists in `ColorCurvesStrings` (line 36, default \"Add point\" line 48) and ImageEditor even passes a translation for it (`addPoint: te.curvesAddPoint`, ImageEditor.tsx:3518), yet ColorCurves never renders any add-point affordance — the string is dead code. Rule 6: keyboard alternative to pointer interactions.",
+   "recommendation": "Render an \"Add point\" ui/ Button (using the existing `addPoint` string) that inserts a point at the largest x-gap and focuses it, and/or support Enter/Insert on a focused point to split the adjacent segment.",
+   "source": "a11y:input",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 3
+  },
+  {
+   "title": "SearchSelectPicker popover trigger is a non-focusable clickable <div> — keyboard users cannot open the picker in the default popover mode",
+   "file": "lib/components/input/searchSelectPicker/SearchSelectPicker.tsx:196",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "`<PopoverTrigger asChild><div {...triggerProps} ... className={\\`flex w-full cursor-pointer ...\\`}>` (lines 196-214). Radix `asChild` merges `onClick`/`aria-haspopup`/`aria-expanded` onto the child but does NOT add `role`, `tabIndex`, or keydown handling (those come from the native `<button>` it normally renders). The code comment (lines 22-27) justifies the div for `DropdownMenuItem asChild` composition, but the component's own documented default usage is standalone popover mode (src/examples/searchSelectPicker/Popover.tsx renders it bare) — there the trigger is unreachable and unopenable by keyboard and has no role. Violates rules 1 and 6. Additionally the only name/description is the `title` attribute (line 209).",
+   "recommendation": "Render a real ui/ Button (or add `role=\"button\" tabIndex={0}` + Enter/Space keydown) when the component is not slotted into a menu item — e.g. accept an `asMenuItem` prop or detect via props, and keep the div passthrough only for the menu-item composition path.",
+   "source": "a11y:input",
+   "mergedSources": [
+    "a11y:input",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 4
+  },
+  {
+   "title": "InlineEdit affordance buttons activate on mousedown only and stay invisible when keyboard-focused",
+   "file": "lib/components/input/inlineEdit/InlineEdit.tsx:261",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "All three buttons use `onMouseDown={(e) => {e.preventDefault(); ...}}` with no `onClick` (pencil 261-264, save 285-288, cancel 306-309), so Enter/Space on a focused button does nothing — they are focusable (`tabIndex={showPencil ? 0 : -1}` line 257) but keyboard-inert. Worse, the pencil is `opacity-0 group-hover/inline-edit:opacity-100` (lines 271-273) with no `focus-visible:opacity-100`, so a keyboard user tabs onto a fully invisible, non-functional button (rule 6: visible focus indicator). Save/Cancel have Escape/Enter equivalents on the textbox, but the pencil is the advertised entry affordance.",
+   "recommendation": "Add `onClick` handlers (keep `onMouseDown` preventDefault only to preserve editor focus), and add `focus-visible:opacity-100` to the pencil so keyboard focus reveals it.",
+   "source": "a11y:input",
+   "mergedSources": [
+    "a11y:input",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 5
+  }
+ ]
+}

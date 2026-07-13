@@ -1,0 +1,12 @@
+{
+ "title": "isItemRangeLoaded never checks the last item of a shift-click range",
+ "file": "lib/components/list/ResourceList/ResourceList.tsx:414",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "`for (let i = startIndex; i < endIndex; i++) { if (items[i] === undefined) return false; }` — the caller passes inclusive bounds (`this.isItemRangeLoaded(minIndex, maxIndex)` at line 360 where maxIndex is the clicked index), but the loop excludes endIndex. If exactly the range's last item is unloaded, loadMoreItems is skipped, the index is still marked selected, and getSelectedItems (utils.ts:5-10) silently drops the undefined item from the onSelect payload.",
+ "recommendation": "Use `i <= endIndex` in the loop (and add a test shift-clicking onto a not-yet-loaded row).",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 282
+}

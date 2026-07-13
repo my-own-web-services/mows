@@ -180,4 +180,51 @@ describe(`Image360Viewer`, () => {
         const root = container.firstChild as HTMLElement;
         expect(root.style.height).toBe(`320px`);
     });
+
+    it(`exposes the panorama as role="img" with the alt as its accessible name`, () => {
+        // Finding 268: aria-label on a role-less <div> is prohibited and
+        // ignored by screen readers. The wrapper must carry role="img".
+        viewerInstances.length = 0;
+        const { getByRole } = render(<Image360Viewer src={`/pano.jpg`} alt={`Rooftop view`} />);
+        expect(getByRole(`img`, { name: `Rooftop view` })).toBeInTheDocument();
+    });
+
+    it(`falls back to a default accessible name when no alt is supplied`, () => {
+        viewerInstances.length = 0;
+        const { getByRole } = render(<Image360Viewer src={`/pano.jpg`} />);
+        expect(getByRole(`img`, { name: `360° panorama` })).toBeInTheDocument();
+    });
+
+    it(`surfaces a translated error overlay when a src swap fails`, async () => {
+        // Finding 273: a rejected setPanorama previously only cleared the
+        // Skeleton, leaving a blank canvas. It now shows an error state.
+        viewerInstances.length = 0;
+        const { container, rerender, getByRole } = render(<Image360Viewer src={`/pano.jpg`} />);
+        rerender(<Image360Viewer src={`/broken.jpg`} />);
+        const inst = viewerInstances[0]!;
+        expect(container.querySelector(`.animate-pulse`)).not.toBeNull();
+        inst.pendingSetPanorama!.reject(new Error(`boom`));
+        await waitFor(() => {
+            expect(getByRole(`alert`)).toHaveTextContent(`Panorama failed to load`);
+            expect(container.querySelector(`.animate-pulse`)).toBeNull();
+        });
+    });
+
+    it(`does not setState after unmount when a src swap resolves late`, async () => {
+        // Finding 273: a swap that resolves after unmount must be a no-op, not
+        // a setState on a dead instance.
+        viewerInstances.length = 0;
+        const errorSpy = vi.spyOn(console, `error`).mockImplementation(() => undefined);
+        try {
+            const { rerender, unmount } = render(<Image360Viewer src={`/pano.jpg`} />);
+            rerender(<Image360Viewer src={`/next.jpg`} />);
+            const inst = viewerInstances[0]!;
+            unmount();
+            inst.pendingSetPanorama!.resolve();
+            await waitFor(() => expect(inst.setPanoramaCalls).toHaveLength(1));
+            expect(errorSpy).not.toHaveBeenCalled();
+        } finally {
+            errorSpy.mockRestore();
+        }
+    });
 });

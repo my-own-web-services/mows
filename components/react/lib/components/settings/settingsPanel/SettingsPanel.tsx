@@ -12,6 +12,7 @@ import {
     SelectTrigger,
     SelectValue
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import type { Translation } from "@/lib/languages";
@@ -34,7 +35,7 @@ import {
     SettingsBlobValidationError
 } from "@/lib/mowsContext/SettingsManager";
 import { CoreActionIds } from "@/lib/mowsContext/coreActions";
-import { cn } from "@/lib/utils";
+import { cn, resolveScrollBehavior } from "@/lib/utils";
 import { Braces, SlidersHorizontal } from "lucide-react";
 import {
     type CSSProperties,
@@ -199,6 +200,8 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
 
     // ---- Sidebar navigation -------------------------------------------------
 
+    const [mode, setMode] = useState<`form` | `json`>(`form`);
+
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const [activeSection, setActiveSection] = useState<SectionId>(sections[0].id);
     // Programmatic scrolls fire intersection events that we should ignore so
@@ -218,10 +221,16 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
         // safe upper bound today.
         programmaticScrollUntil.current = Date.now() + SMOOTH_SCROLL_DEBOUNCE_MS;
         setActiveSection(id);
-        target.scrollIntoView({ behavior: `smooth`, block: `start` });
+        target.scrollIntoView({ behavior: resolveScrollBehavior(), block: `start` });
     }, []);
 
     useEffect(() => {
+        // The observed `[data-section-id]` nodes and the scroll container
+        // only exist in form mode. Re-run when `mode` flips so the observer
+        // re-binds to the freshly-mounted DOM after a JSON→form round trip —
+        // otherwise it keeps watching detached nodes and the active-section
+        // highlight silently stops tracking scroll.
+        if (mode !== `form`) return;
         const root = scrollContainerRef.current;
         if (!root) return;
         const observer = new IntersectionObserver(
@@ -255,9 +264,8 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
             if (el) observer.observe(el);
         });
         return () => observer.disconnect();
-    }, [sections]);
+    }, [sections, mode]);
 
-    const [mode, setMode] = useState<`form` | `json`>(`form`);
     const toggleMode = () => setMode((m) => (m === `form` ? `json` : `form`));
     const toggleLabel = mode === `form` ? t.settings.jsonTab : t.settings.formTab;
     // Icon mirrors the destination view: Braces for "switch to JSON",
@@ -288,9 +296,14 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
             </Button>
 
             {mode === `form` ? (
-                <div className={`flex min-h-0 flex-1 gap-6 pt-2`}>
+                <div className={`flex min-h-0 flex-1 gap-4 pt-2 sm:gap-6`}>
+                    {/* The section rail is a desktop convenience: below `sm`
+                        (down to 320px) the fixed 192px column plus the field
+                        grid can't coexist without horizontal overflow, so the
+                        rail collapses and the sections — which all live in the
+                        scroll container below — simply stack and scroll. */}
                     <nav
-                        className={`flex w-48 shrink-0 flex-col gap-1 border-r pr-3`}
+                        className={`hidden w-48 shrink-0 flex-col gap-1 border-r pr-3 sm:flex`}
                         aria-label={t.settings.title}
                     >
                         {sections.map((s) => (
@@ -300,7 +313,7 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
                                 key={s.id}
                                 onClick={() => scrollToSection(s.id)}
                                 className={cn(
-                                    `relative h-auto justify-start rounded-md px-3 py-2 text-left text-sm font-normal transition-colors`,
+                                    `relative h-auto min-w-0 justify-start rounded-md px-3 py-2 text-left text-sm font-normal transition-colors`,
                                     activeSection === s.id
                                         ? `bg-accent text-accent-foreground font-medium`
                                         : `text-muted-foreground hover:bg-accent/50 hover:text-foreground`
@@ -312,7 +325,10 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
                                         className={`bg-primary absolute inset-y-2 left-0 w-[3px] rounded-r`}
                                     />
                                 )}
-                                {s.label}
+                                {/* Dynamic app-group labels can be arbitrarily
+                                    long; truncate instead of overflowing the
+                                    fixed-width rail. */}
+                                <span className={`truncate`}>{s.label}</span>
                             </Button>
                         ))}
                     </nav>
@@ -330,8 +346,14 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
                             >
                                 {t.settings.sections.appearance}
                             </h2>
-                            <SettingRow label={t.settings.labels.theme}>
-                                <ThemePicker className={fieldClass} />
+                            <SettingRow
+                                label={t.settings.labels.theme}
+                                labelId={`settings-theme-label`}
+                            >
+                                <ThemePicker
+                                    className={fieldClass}
+                                    aria-labelledby={`settings-theme-label`}
+                                />
                             </SettingRow>
                         </section>
 
@@ -344,10 +366,18 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
                             >
                                 {t.settings.sections.codeEditor}
                             </h2>
-                            <SettingRow label={t.settings.labels.codeTheme}>
-                                <CodeThemePicker className={fieldClass} />
+                            <SettingRow
+                                label={t.settings.labels.codeTheme}
+                                labelId={`settings-code-theme-label`}
+                            >
+                                <CodeThemePicker
+                                    className={fieldClass}
+                                    aria-labelledby={`settings-code-theme-label`}
+                                />
                             </SettingRow>
-                            <Suspense fallback={<div className={`h-[140px]`} />}>
+                            <Suspense
+                                fallback={<Skeleton className={`h-[140px] w-full`} />}
+                            >
                                 <CodeViewer
                                     language={`tsx`}
                                     code={`const greet = (name: string): string => \`Hello, \${name}!\`;\nconst nums = [1, 2, 3].map((n) => n * 2);`}
@@ -417,8 +447,14 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
                             >
                                 {t.settings.sections.map}
                             </h2>
-                            <SettingRow label={t.settings.labels.mapStyle}>
-                                <MapStylePicker className={fieldClass} />
+                            <SettingRow
+                                label={t.settings.labels.mapStyle}
+                                labelId={`settings-map-style-label`}
+                            >
+                                <MapStylePicker
+                                    className={fieldClass}
+                                    aria-labelledby={`settings-map-style-label`}
+                                />
                             </SettingRow>
                         </section>
 
@@ -509,8 +545,14 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
                             >
                                 {t.settings.sections.language}
                             </h2>
-                            <SettingRow label={t.settings.labels.language}>
-                                <LanguagePicker className={fieldClass} />
+                            <SettingRow
+                                label={t.settings.labels.language}
+                                labelId={`settings-language-label`}
+                            >
+                                <LanguagePicker
+                                    className={fieldClass}
+                                    aria-labelledby={`settings-language-label`}
+                                />
                             </SettingRow>
                         </section>
 
@@ -541,7 +583,9 @@ const SettingsPanel = ({ className, style }: SettingsPanelProps) => {
             ) : (
                 <div className={`flex min-h-0 flex-1 flex-col gap-2 pt-2`}>
                     <div ref={(el) => { jsonTextareaRef.current = el; }}>
-                        <Suspense fallback={<div className={`h-[400px]`} />}>
+                        <Suspense
+                            fallback={<Skeleton className={`h-[400px] w-full`} />}
+                        >
                             <CodeViewer
                                 editable
                                 wrap
@@ -578,13 +622,23 @@ interface SettingRowProps {
     readonly label: ReactNode;
     readonly description?: ReactNode;
     readonly htmlFor?: string;
+    /**
+     * id set on the row's `<Label>`. For controls that can't be associated
+     * via `htmlFor` (a `<div role="combobox">` picker trigger isn't a
+     * labelable element), pass this id and point the control's
+     * `aria-labelledby` at it.
+     */
+    readonly labelId?: string;
     readonly children: ReactNode;
 }
 
-const SettingRow = ({ label, description, htmlFor, children }: SettingRowProps) => (
-    <div className={`grid grid-cols-[200px_1fr] items-start gap-3`}>
-        <div className={`flex flex-col gap-1 pt-2`}>
-            <Label htmlFor={htmlFor}>{label}</Label>
+const SettingRow = ({ label, description, htmlFor, labelId, children }: SettingRowProps) => (
+    // Stack the label above the control below `sm` so the row never forces
+    // horizontal overflow at narrow widths (down to 320px); switch to the
+    // two-column grid from `sm` up.
+    <div className={`grid grid-cols-1 items-start gap-2 sm:grid-cols-[200px_1fr] sm:gap-3`}>
+        <div className={`flex flex-col gap-1 sm:pt-2`}>
+            <Label id={labelId} htmlFor={htmlFor}>{label}</Label>
             {description && (
                 <span className={`text-xs text-muted-foreground`}>{description}</span>
             )}

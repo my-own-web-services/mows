@@ -1,0 +1,12 @@
+{
+ "title": "Slot-button aria-labels interpolate day.toDateString() — hardcoded English date announced to every non-English screen-reader user",
+ "file": "lib/components/dateTime/scheduler/MonthView.tsx:107",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "MonthView.tsx:107 `aria-label={`${strings.addEvent} – ${day.toDateString()}`}` and TimeGridView.tsx:425 same pattern. `toDateString()` always yields \"Tue Jun 16 2026\" regardless of the resolved `locale`, so a German user's screen reader announces a half-German half-English label on all ~42 month cells and all 7 week columns. Rule 4 explicitly counts aria-labels; the component otherwise carefully localises every visible date via getDateTimeFormat.",
+ "recommendation": "Use the existing cached formatter: `getDateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(day)` (add year where ambiguous), and assert the localized label in the existing Localized example test.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 321
+}

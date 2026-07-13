@@ -1,0 +1,12 @@
+{
+ "title": "Slider double-click reset (resetValue) has no keyboard equivalent",
+ "file": "lib/components/ui/slider.tsx:45-51",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "The locally-added Lightroom-style reset (`handleDoubleClick` → `onValueChange(resetValue ?? defaultValue)`) is only reachable via mouse double-click. A keyboard user must arrow-step back to the neutral value manually (potentially hundreds of presses on fine-grained imageEditor sliders); Radix's Home/End go to min/max, not to the reset value. Rule 6 requires keyboard alternatives for pointer-only gestures.",
+ "recommendation": "Add an onKeyDown on the Root that triggers the same reset for a dedicated key (e.g. Delete/Backspace, matching Lightroom), document it, and cover it in slider.test.tsx alongside the existing double-click test.",
+ "source": "a11y:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 140
+}

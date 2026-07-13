@@ -1,0 +1,12 @@
+{
+ "title": "MoveChange.allDay is dead API — every producer hardcodes false, and all-day items are immovable even with editable: true",
+ "file": "lib/components/dateTime/scheduler/types.ts:45",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "types.ts:45-50 exposes `allDay: boolean` on MoveChange, but all three producers hardcode it: dragMath.ts:36 `return { start, end: ..., allDay: false }`, TimeGridView.tsx:182 (keyboard nudge) and :222 (drag preview seed). All-day chips (:367-381) get neither onPointerDown nor onKeyDown, so `editable: true` on an all-day item does nothing, timed items cannot be dropped onto the all-day band, and there is no resize interaction at all — `editable` only ever means \"move, duration locked\". Consumers reading the type will branch on a field that can never be true.",
+ "recommendation": "Either implement all-day moves (drag between all-day cells / keyboard left-right on chips, and let timed↔allDay conversion set the flag) or remove `allDay` from MoveChange and document on `editable` that it currently covers timed moves only (duration preserved, no resize).",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 326
+}

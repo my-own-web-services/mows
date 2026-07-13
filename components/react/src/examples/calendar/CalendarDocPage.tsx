@@ -160,31 +160,61 @@ const buildBehaviourEntries = (
         statement: statements.rendersGrid,
         testFile: TEST_FILE,
         testName: `renders a grid of day cells for the visible month`,
-        testLine: 11
+        testLine: 13
     },
     {
         statement: statements.marksSelected,
         testFile: TEST_FILE,
         testName: `marks the selected day on the cell or button via data-selected* attributes`,
-        testLine: 18
+        testLine: 20
     },
     {
         statement: statements.firesOnSelect,
         testFile: TEST_FILE,
         testName: `fires onSelect when the user picks a day in single mode`,
-        testLine: 34
+        testLine: 36
     },
     {
         statement: statements.disableFutureDisables,
         testFile: TEST_FILE,
         testName: `disableFuture disables every day after today`,
-        testLine: 47
+        testLine: 49
     },
     {
         statement: statements.navigatesMonths,
         testFile: TEST_FILE,
         testName: `navigates to the next month when the next-month button is clicked`,
-        testLine: 64
+        testLine: 105
+    },
+    {
+        statement: statements.selectsDayKeyboard,
+        testFile: TEST_FILE,
+        testName: `selects a day via keyboard (Enter on a focused day)`,
+        testLine: 125
+    },
+    {
+        statement: statements.navigatesMonthsKeyboard,
+        testFile: TEST_FILE,
+        testName: `navigates months via keyboard (Enter on the next-month button)`,
+        testLine: 138
+    },
+    {
+        statement: statements.yearPickerDialog,
+        testFile: TEST_FILE,
+        testName: `opens the year picker as a dialog and restores focus on Escape`,
+        testLine: 159
+    },
+    {
+        statement: statements.selectsYearKeyboard,
+        testFile: TEST_FILE,
+        testName: `selects a year via keyboard and closes the picker`,
+        testLine: 178
+    },
+    {
+        statement: statements.localizesCaption,
+        testFile: TEST_FILE,
+        testName: `localizes the month caption via the locale prop`,
+        testLine: 193
     }
 ];
 

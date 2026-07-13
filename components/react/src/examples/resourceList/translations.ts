@@ -54,6 +54,12 @@ export interface ResourceListTranslation {
         forwardsSort: string;
         reorderFires: string;
         crossListAccept: string;
+        keyboardNotTrapped: string;
+        metaSelect: string;
+        deselectNoFetch: string;
+        emptyState: string;
+        sortButton: string;
+        listboxRoles: string;
       };
     };
     rtl: { title: string; body: string };
@@ -164,6 +170,12 @@ export const resourceListEn: ResourceListTranslation = {
         forwardsSort: `Forwards sortBy and sortDirection in the request body.`,
         reorderFires: `Fires onReorder with the from / to indices after a drag-and-drop reorder.`,
         crossListAccept: `Accepts drops from lists listed in reorderAcceptsFrom and rejects all others.`,
+        keyboardNotTrapped: `Only the keys it handles are preventDefault-ed — Tab still moves focus out of the list.`,
+        metaSelect: `Cmd/meta + click toggles selection additively, matching Ctrl on macOS.`,
+        deselectNoFetch: `Deselect-all clears the selection without fetching the whole dataset.`,
+        emptyState: `Shows an empty state once the first fetch resolves with no items.`,
+        sortButton: `Column sort headers are real, keyboard-operable buttons.`,
+        listboxRoles: `Exposes listbox / option roles with aria-selected and aria-activedescendant.`,
       },
     },
     rtl: {
@@ -280,6 +292,12 @@ export const resourceListDe: ResourceListTranslation = {
         forwardsSort: `Leitet sortBy und sortDirection im Request-Body weiter.`,
         reorderFires: `Feuert onReorder mit den from/to-Indizes nach einer Drag-&-Drop-Umordnung.`,
         crossListAccept: `Akzeptiert Drops nur von Listen, die in reorderAcceptsFrom stehen, und lehnt alle anderen ab.`,
+        keyboardNotTrapped: `Nur die selbst behandelten Tasten werden preventDefault-et — Tab verlässt die Liste weiterhin.`,
+        metaSelect: `Cmd/Meta + Klick schaltet die Auswahl additiv um, passend zu Strg auf macOS.`,
+        deselectNoFetch: `Alles-abwählen leert die Auswahl, ohne den gesamten Datensatz zu laden.`,
+        emptyState: `Zeigt einen Leerzustand, sobald der erste Fetch ohne Einträge zurückkommt.`,
+        sortButton: `Spalten-Sortier-Header sind echte, per Tastatur bedienbare Buttons.`,
+        listboxRoles: `Stellt listbox-/option-Rollen mit aria-selected und aria-activedescendant bereit.`,
       },
     },
     rtl: {

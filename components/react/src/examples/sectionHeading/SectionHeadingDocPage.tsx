@@ -162,7 +162,7 @@ const buildBehaviourEntries = (
     {
         statement: statements.dimMarker,
         testFile: TEST_FILE,
-        testName: `only the title text is clickable — the "#" marker sits outside the anchor`,
+        testName: `only the title text is clickable — the hash marker icon sits outside the anchor`,
         testLine: 74
     }
 ];

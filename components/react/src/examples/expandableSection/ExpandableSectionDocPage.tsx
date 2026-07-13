@@ -79,8 +79,8 @@ const PROPS: PropRow[] = [
     { name: `defaultOpen`, type: `boolean`, default: `false`, description: `Initial open state when uncontrolled.` },
     { name: `onOpenChange`, type: `(open: boolean) => void`, default: `—`, description: `Fires whenever the disclosure toggles.` },
     { name: `disabled`, type: `boolean`, default: `false`, description: `Inert trigger; chevron hidden. Use when the section has nothing to reveal.` },
-    { name: `expandLabel`, type: `string`, default: `—`, description: `aria-label applied to the trigger while collapsed.` },
-    { name: `collapseLabel`, type: `string`, default: `—`, description: `aria-label applied to the trigger while expanded.` },
+    { name: `expandLabel`, type: `string`, default: `—`, description: `Visually-hidden context appended to the header in the accessible name while collapsed (does not replace it).` },
+    { name: `collapseLabel`, type: `string`, default: `—`, description: `Visually-hidden context appended to the header in the accessible name while expanded.` },
     { name: `chevron`, type: `ReactNode`, default: `<ChevronDown />`, description: `Replace the chevron glyph. Pass null to hide entirely.` },
     { name: `className`, type: `string`, default: `—`, description: `Extra class names on the outer Collapsible wrapper.` },
     { name: `triggerClassName`, type: `string`, default: `—`, description: `Extra class names on the trigger button row.` },
@@ -130,13 +130,13 @@ const buildBehaviourEntries = (
     { statement: statements.firesOnOpenChange, testFile: TEST_FILE, testName: `fires onOpenChange when the disclosure toggles`, testLine: 37 },
     { statement: statements.controllableOpen, testFile: TEST_FILE, testName: `is fully controllable via open + onOpenChange`, testLine: 55 },
     { statement: statements.defaultOpen, testFile: TEST_FILE, testName: `defaultOpen renders the body on first paint`, testLine: 79 },
-    { statement: statements.ariaLabelPerState, testFile: TEST_FILE, testName: `disclosure button advertises the right aria-label per state`, testLine: 88 },
-    { statement: statements.disabledDoesNotExpand, testFile: TEST_FILE, testName: `disabled sections do not expand on click and have no chevron`, testLine: 106 },
-    { statement: statements.disabledHasNoAriaLabel, testFile: TEST_FILE, testName: `disabled sections have no aria-label so screen readers don't promise a disclosure`, testLine: 128 },
-    { statement: statements.customChevron, testFile: TEST_FILE, testName: `renders a custom chevron when provided`, testLine: 142 },
-    { statement: statements.hidesChevronWhenNull, testFile: TEST_FILE, testName: `hides the chevron when chevron={null}`, testLine: 155 },
-    { statement: statements.omitsBodyWhenChildrenUndefined, testFile: TEST_FILE, testName: `omits the body wrapper entirely when children is undefined`, testLine: 168 },
-    { statement: statements.forwardsClassNames, testFile: TEST_FILE, testName: `forwards extra class names to the wrapper, trigger, and body`, testLine: 176 }
+    { statement: statements.accessibleNameKeepsHeader, testFile: TEST_FILE, testName: `keeps the visible header in the accessible name and appends the state label as sr-only text`, testLine: 88 },
+    { statement: statements.disabledDoesNotExpand, testFile: TEST_FILE, testName: `disabled sections do not expand on click and have no chevron`, testLine: 113 },
+    { statement: statements.disabledHasNoSupplementaryLabel, testFile: TEST_FILE, testName: `disabled sections append no supplementary label so screen readers don't promise a disclosure`, testLine: 135 },
+    { statement: statements.customChevron, testFile: TEST_FILE, testName: `renders a custom chevron when provided`, testLine: 152 },
+    { statement: statements.hidesChevronWhenNull, testFile: TEST_FILE, testName: `hides the chevron when chevron={null}`, testLine: 165 },
+    { statement: statements.omitsBodyWhenChildrenUndefined, testFile: TEST_FILE, testName: `omits the body wrapper entirely when children is undefined`, testLine: 178 },
+    { statement: statements.forwardsClassNames, testFile: TEST_FILE, testName: `forwards extra class names to the wrapper, trigger, and body`, testLine: 186 }
 ];
 
 export const ExpandableSectionDocPage = () => {

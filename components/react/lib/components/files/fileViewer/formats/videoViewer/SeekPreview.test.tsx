@@ -32,7 +32,7 @@ const spriteFrame: ThumbnailFrame = {
 
 describe(`SeekPreview`, () => {
     it(`renders the timestamp pill even when no thumbnail is available`, () => {
-        render(
+        const { container } = render(
             <SeekPreview
                 time={75}
                 thumbnail={null}
@@ -42,8 +42,8 @@ describe(`SeekPreview`, () => {
         );
         expect(screen.getByText(`1:15`)).toBeInTheDocument();
         // No thumbnail AND consumer can't produce one → no tile rendered.
-        const tooltip = screen.getByRole(`tooltip`);
-        const bgs = tooltip.querySelectorAll(`[style*="background-image"]`);
+        const preview = container.querySelector(`.SeekPreview`)!;
+        const bgs = preview.querySelectorAll(`[style*="background-image"]`);
         expect(bgs).toHaveLength(0);
     });
 
@@ -73,19 +73,19 @@ describe(`SeekPreview`, () => {
     });
 
     it(`clamps the centred preview so it never floats off-screen`, () => {
-        const { rerender, getByRole } = render(
+        const { rerender, container } = render(
             <SeekPreview time={0} thumbnail={null} trackX={0} trackWidth={400} />
         );
         // 0px is the far left — the preview must shift right so its centre
         // sits at min = (PREVIEW_WIDTH/2 + PADDING) = 84.
-        let tooltip = getByRole(`tooltip`);
-        expect(tooltip.style.left).toBe(`84px`);
+        let preview = container.querySelector(`.SeekPreview`) as HTMLElement;
+        expect(preview.style.left).toBe(`84px`);
         rerender(
             <SeekPreview time={100} thumbnail={null} trackX={400} trackWidth={400} />
         );
-        tooltip = getByRole(`tooltip`);
+        preview = container.querySelector(`.SeekPreview`) as HTMLElement;
         // 400px (far right) → centre clamped to (trackWidth - half - padding) = 316.
-        expect(tooltip.style.left).toBe(`316px`);
+        expect(preview.style.left).toBe(`316px`);
     });
 
     it(`renders a single-image thumbnail with contain background-size`, () => {
@@ -103,6 +103,19 @@ describe(`SeekPreview`, () => {
         expect(bg.style.backgroundSize).toBe(`contain`);
         // jsdom normalises the shorthand `center` to `center center`.
         expect(bg.style.backgroundPosition).toMatch(/^center( center)?$/);
+    });
+
+    it(`stays out of the accessibility tree (aria-hidden, no role=tooltip)`, () => {
+        // Finding 271: the floating preview is purely visual — the seek Slider
+        // announces the target time via aria-valuetext, so this tile must not
+        // carry an unreferenced role="tooltip".
+        const { container } = render(
+            <SeekPreview time={30} thumbnail={null} hasThumbnails trackX={100} trackWidth={400} />
+        );
+        const preview = container.querySelector(`.SeekPreview`)!;
+        expect(preview).toHaveAttribute(`aria-hidden`, `true`);
+        expect(preview).not.toHaveAttribute(`role`);
+        expect(screen.queryByRole(`tooltip`)).not.toBeInTheDocument();
     });
 
     it(`renders a sprite-sheet thumbnail with scaled size + negative offset`, () => {

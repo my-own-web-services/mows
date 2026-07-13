@@ -1,0 +1,12 @@
+{
+ "title": "Splitting/closing/moving a terminal remounts terminal bodies, destroying xterm scrollback and websocket sessions",
+ "file": "lib/components/console/consoleManager/ConsoleManager.tsx:751",
+ "severity": "critical",
+ "category": "REACT",
+ "evidence": "renderGroupContent returns `<div data-console-slot=...>` for a TerminalSlot but `<ResizablePanelGroup>` for a SplitNode (lines 751-781). splitTerminal (499-531) replaces the slot with a SplitNode at the same tree position, so React sees a different element type there and unmounts the original terminal subtree, then remounts it inside the new ResizablePanel. The same happens in reverse when a sibling is closed (removeSlotFromLayout collapses the split) and on every drag-move (moveTab wraps target in a fresh SplitNode with a new genId). This directly contradicts the component's core promise: header comment lines 63-65 'bodies survive group switches so xterm scrollback / websocket state is preserved' and ConsoleManager.md:151 'scrollback and any websocket-backed console keeps its connection'. The existing test only covers group *switches* (visibility toggling), not splits/closes/moves. Real impact: the user splits a running terminal and their live session content/connection in the ORIGINAL terminal is torn down and reconnected.",
+ "recommendation": "Render each terminal body once into a stable, keyed host that never changes tree position (e.g. keep all terminal bodies as `key={tabId}` absolutely-positioned children of one flat container, and position them over the split layout via refs/portals or CSS grid coordinates), or use createPortal to project persistent bodies into the current slot. Add a test asserting a terminal body DOM node is identical (same reference) before and after splitTerminal/closeTerminal/moveTab.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "critical",
+ "i": 86
+}

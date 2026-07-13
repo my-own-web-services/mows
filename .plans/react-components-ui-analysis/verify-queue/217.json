@@ -1,0 +1,12 @@
+{
+ "title": "Publish-Pipeline hat kein Typecheck-Gate: prepublishOnly und CI führen `pnpm typecheck` nicht aus, und der dts-Emit ist auf noEmitOnError:false gestellt",
+ "file": "package.json:67",
+ "severity": "major",
+ "category": "DEP",
+ "evidence": "`\"prepublishOnly\": \"pnpm run test && pnpm run build\"` — test = lint + vitest (esbuild, ignoriert Typfehler), build = vite build mit dts-Plugin, das explizit `compilerOptions: { noEmitOnError: false }` setzt (vite.config.ts:39). Der Verify-Job in .github/workflows/publish-react-components.yml führt nur `pnpm test` + `pnpm build:lib` aus, nirgends `pnpm typecheck` (`tsc -p tsconfig.lib.json --noEmit`). Dass das real durchschlägt, ist belegt: Finding TS-1 des vorherigen Reviews dokumentiert exakt den Fall \"`tsc --noEmit` → 2× TS2345, aber `pnpm build` läuft durch (noEmitOnError:false)\" — eine typ-kaputte Version wäre publizierbar und via yalc an 7 Apps verteilbar, inkl. defekter/fehlender d.ts.",
+ "recommendation": "`pnpm run typecheck` in prepublishOnly (z.B. `pretest` um typecheck erweitern oder `prepublishOnly: pnpm run typecheck && pnpm run test && pnpm run build`) UND als eigenen Step in den CI-Verify-Job aufnehmen. Das dts-`noEmitOnError:false` kann dann als bewusster Workaround bleiben, weil das Gate davor steht.",
+ "source": "deps-bundle",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 217
+}

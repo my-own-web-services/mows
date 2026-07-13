@@ -1,0 +1,12 @@
+{
+ "title": "Dragging an existing heal-spot ring commits onEditsChange on every pointermove — floods the parent's undo/persistence",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:1552",
+ "severity": "major",
+ "category": "API",
+ "evidence": "handleSpotPointerMove writes straight through to the controlled value per move: `setEdits((prev) => { const list = (prev.heal_spots ?? []).slice(); ... list[edit.idx] = ...; return { ...prev, heal_spots: list }; })` (ImageEditor.tsx:1552-1558), and pointer-up notes 'edits already live' (1600). Every other gesture (censor transform via pendingRegion, crop via pendingCrop, new spot via pendingSpot) buffers locally and commits ONCE on release. Since 'persistence, undo, and publishing are the parent's responsibility' (ImageEditor.tsx:253-255), one ring drag emits hundreds of intermediate ImageEdits — hundreds of undo steps and potential saves. Related: the Alt-drag resize path calls setBrushRadius/setSpotRadius per move, and the persist effects then do a synchronous localStorage.setItem per pointermove frame (353-366, 423-436).",
+ "recommendation": "Route existing-spot ring drags through the same pending pattern (local pendingSpotEdit state rendered live, single setEdits commit on pointer-up). Debounce the localStorage persistence (e.g. write on gesture end or after ~300 ms idle).",
+ "source": "deep:imageEditor-core",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 243
+}

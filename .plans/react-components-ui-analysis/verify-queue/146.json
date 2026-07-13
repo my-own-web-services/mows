@@ -1,0 +1,16 @@
+{
+ "title": "Steps `selection` mode's documented onClick pattern yields non-focusable, mouse-only steps",
+ "file": "lib/components/ui/steps.tsx:420",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "steps.md (lines 47-51) documents selection mode as `<Step title=\"Account\" onClick={() => setSelected(0)} />`. Step spreads `{...props}` onto a plain `<li>` (steps.tsx:372-378 horizontal, 420-425 vertical) with no role=\"button\", no tabIndex, no Enter/Space handling, no focus indicator, and not even cursor-pointer. The component's own canonical usage produces an interactive control that violates rules 1 and 6 (clickable element without role+tabIndex, no keyboard operability, no visible focus).",
+ "recommendation": "When mode=\"selection\" (or when onClick is passed), render the indicator+label inside a real `<button type=\"button\">` within the `<li>` with focus-visible ring and cursor-pointer — or document that consumers must wrap steps in their own button and enforce it. Add a test covering keyboard activation.",
+ "source": "visual:ui-primitives",
+ "mergedSources": [
+  "a11y:ui-primitives",
+  "visual:ui-primitives"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 146
+}

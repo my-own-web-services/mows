@@ -1,0 +1,12 @@
+{
+ "title": "GlobalContextMenu unregistered-child fallback crashes the render instead of showing the entry",
+ "file": "lib/components/appShell/globalContextMenu/GlobalContextMenu.tsx:87",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "For submenu children not registered in the manager, the code falls back to `({ id: child.id, category: child.category } as Action)` with the comment \"render it directly from the resolved snapshot so the user still sees the entry\". But the child `<ContextMenuActionItem>` immediately calls `resolveAction(action, mods)` (GlobalContextMenu.tsx:61), and resolveAction's first line is `action.getCurrentHandler()` (ActionManager.tsx:342). `getCurrentHandler` is an arrow-function class field of `Action` — the plain cast object has no such method, so this throws `TypeError: action.getCurrentHandler is not a function` and React unmounts the subtree up to the nearest error boundary. GlobalContextMenu.test.tsx has no test for the children path.",
+ "recommendation": "Render the child from the already-resolved snapshot (pass `resolved` child data down and skip re-resolution), or construct a real `new Action({ id, category })` in the fallback. Add a test with a `children` resolver returning an unregistered Action to lock the non-crashing behaviour in.",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 123
+}

@@ -7,7 +7,7 @@ import type { User } from "oidc-client-ts";
 import React, { Component, createContext, lazy, Suspense, type ReactNode } from "react";
 import type { AuthContextProps } from "react-oidc-context";
 import { defaultCodeThemes, type MowsCodeTheme } from "../codeThemes";
-import { type Language, type Translation } from "../languages";
+import { type Language, resolveLanguage, type Translation } from "../languages";
 import baseEnglishTranslation from "../languages/en-US/default";
 import { log } from "../logging";
 import { defaultMapStyles, type MowsMapStyle } from "../mapStyles";
@@ -23,6 +23,7 @@ import {
     type AppSettingsContextValue,
     createAppSettingsContextValue
 } from "./appSettings";
+import { type DevToolsConfig } from "./devTools";
 import { coreDefaultHotkeys, defineCoreActions } from "./coreActions";
 import { type HotkeyConfig, HotkeyManager } from "./HotkeyManager";
 import { migrateLegacySettings } from "./legacyMigration";
@@ -84,6 +85,27 @@ export type MowsAuthState = Pick<
  * types (no `unknown` cast), so a signature drift in any of the five is a
  * compile error rather than a silent runtime mismatch.
  */
+/**
+ * Honest no-auth stub served as `auth` when `MowsProvider` is mounted
+ * without `oidc` or `authAdapter`. Keeps {@link MowsContextType.auth}
+ * non-optional and truthful: `isAuthenticated` is `false`, and the two
+ * redirect actions are logged no-ops instead of a `undefined`-access
+ * TypeError. UIs still gate auth-only affordances on `authConfigured`
+ * (which is `false` here); this stub only guarantees that a consumer that
+ * *does* read `auth.isAuthenticated` gets `false` rather than a crash.
+ */
+const NO_AUTH_STATE: MowsAuthState = {
+    isLoading: false,
+    isAuthenticated: false,
+    user: null,
+    signinRedirect: async () => {
+        log.warn(`signinRedirect called while no auth is configured — no-op`);
+    },
+    signoutRedirect: async () => {
+        log.warn(`signoutRedirect called while no auth is configured — no-op`);
+    }
+};
+
 const adapterToAuthContext = (adapter: MowsAuthAdapter): MowsAuthState => {
     return {
         isLoading: false,
@@ -162,10 +184,12 @@ const readTemperatureUnitFromBlob = (
 
 export interface MowsContextType {
     readonly auth: MowsAuthState;
-    /** True if a `MowsOidcConfig` was passed to `MowsProvider`. UIs (e.g. the
-     * PrimaryMenu login entry) must hide auth-only affordances when this is
-     * false — `auth` is still a stub object in that case but calling
-     * `signinRedirect` / `signoutRedirect` on it would be a no-op or worse. */
+    /** True if a `MowsOidcConfig` or `authAdapter` was passed to
+     * `MowsProvider`. UIs (e.g. the PrimaryMenu login entry) should hide
+     * auth-only affordances when this is false — `auth` is a no-op stub in
+     * that case (`isAuthenticated: false`, `signinRedirect` /
+     * `signoutRedirect` log a warning and do nothing), so reading it never
+     * throws. */
     readonly authConfigured: boolean;
     readonly mowsUser?: User | null;
     readonly storagePrefix: string;
@@ -209,6 +233,11 @@ export interface MowsContextType {
      * mounted with an `appSettings` prop. `registered` is null when no
      * app schema was registered. */
     readonly appSettings: AppSettingsContextValue;
+    /** Developer-tools config passed to `<MowsProvider devTools={…}>`.
+     * Read by `<DevToolsPanel>` (mounted under `CoreModalTypes.devTools`)
+     * to render the registered tasks + API tests. `null` when no config
+     * was passed. */
+    readonly devTools: DevToolsConfig | null;
 }
 
 export interface MowsClientManagerProps {
@@ -227,6 +256,7 @@ export interface MowsClientManagerProps {
     readonly auth?: MowsAuthState;
     readonly authConfigured: boolean;
     readonly appSettings: AnyAppSettings | null;
+    readonly devTools: DevToolsConfig | null;
     readonly globalHotkeys: boolean;
 }
 
@@ -296,6 +326,18 @@ const readCodeEditorFromBlob = (
     };
 };
 
+/** Field-wise equality for the four code-editor toggles. Used by
+ * `syncStateFromBlob` to avoid a redundant setState (and app-wide re-render)
+ * when a blob write left the code-editor settings unchanged. */
+const codeEditorSettingsEqual = (
+    a: MowsCodeEditorSettings,
+    b: MowsCodeEditorSettings
+): boolean =>
+    a.showWhitespace === b.showWhitespace &&
+    a.wrap === b.wrap &&
+    a.showLineNumbers === b.showLineNumbers &&
+    a.bracketPairColorization === b.bracketPairColorization;
+
 const readToastFromBlob = (
     raw: Record<string, unknown> | undefined
 ): MowsToastSettings => {
@@ -310,17 +352,18 @@ const readToastFromBlob = (
     return defaultToastSettings;
 };
 
-const pickLanguage = (languages: Language[], code: string | undefined): Language => {
-    if (code) {
-        const lang = languages.find((l) => l.code === code);
-        if (lang) return lang;
-    }
-    const browserCode = navigator.language || navigator.languages?.[0] || `en-US`;
-    return (
-        languages.find((l) => l.code === browserCode) ||
-        languages.find((l) => l.code === browserCode.split(`-`)[0]) ||
-        languages.find((l) => l.code === `en-US`)!
-    );
+/**
+ * Reflect the active language onto the document element so assistive tech,
+ * CSS `:lang()`, hyphenation and the browser's spellcheck/translate
+ * heuristics all operate on the right locale — and so RTL locales register
+ * their direction. Applied synchronously (independent of the async
+ * translation import) so the latest pick always wins.
+ */
+const applyDocumentLanguage = (language: Language): void => {
+    if (typeof document === `undefined`) return;
+    const root = document.documentElement;
+    root.lang = language.code;
+    root.dir = language.dir ?? `ltr`;
 };
 
 const applyThemeClassSynchronously = (theme: MowsTheme) => {
@@ -361,6 +404,13 @@ export class MowsClientManagerBase extends Component<
     // lazy translation import). If the provider unmounts mid-flight, the
     // resolution must drop on the floor rather than set state on a dead tree.
     private isUnmounted = false;
+    /** OS colour-scheme media query + its bound listener, live only while the
+     * provider is mounted. When the active theme is `system`, an OS switch
+     * (dusk/dawn auto dark mode) must re-apply the resolved theme class at
+     * runtime — reading `matchMedia(...).matches` once at mount would leave a
+     * stale theme until the next reload. */
+    private systemThemeMediaQuery?: MediaQueryList;
+    private systemThemeChangeHandler?: (event: MediaQueryListEvent) => void;
     /** Tracks the most-recently-requested language code so an older
      * `import()` resolving late doesn't overwrite the newer choice
      * (rapid double-click on the language picker). */
@@ -409,7 +459,13 @@ export class MowsClientManagerBase extends Component<
         this.actionManager = new ActionManager({
             recentActionsSlot: this.settingsManager.deviceSlotAdapter(`recentActions`),
             maxRecentActions: 5,
-            auditLogSlot: this.settingsManager.deviceSlotAdapter(`auditLog`),
+            // Strict slot: let quota errors reach ActionManager so its
+            // documented recovery (evict oldest half → retry → disable +
+            // toast) actually fires instead of SettingsManager silently
+            // degrading the whole blob to memory-only.
+            auditLogSlot: this.settingsManager.deviceSlotAdapter(`auditLog`, {
+                throwOnPersistError: true
+            }),
             historyConfigSlot: this.settingsManager.deviceSlotAdapter(`actionHistory`),
             undoStackManager: this.undoStackManager,
             toastStrings: () => buildActionManagerToastStrings(this.state.currentTranslation)
@@ -423,7 +479,7 @@ export class MowsClientManagerBase extends Component<
         this.state = {
             currentTheme: initialTheme,
             currentTranslation: props.initialTranslation,
-            currentLanguage: pickLanguage(
+            currentLanguage: resolveLanguage(
                 props.languages,
                 this.settingsManager.getCore(`language`)
             ),
@@ -449,6 +505,24 @@ export class MowsClientManagerBase extends Component<
 
         this.setTheme(this.state.currentTheme);
         this.setLanguage(this.state.currentLanguage);
+
+        // Attach the global hotkey listener here (not in the HotkeyManager
+        // constructor) so React StrictMode's double-construction can't
+        // double-register it. Idempotent + torn down in componentWillUnmount.
+        this.hotkeyManager.attach();
+
+        // Keep the `system` theme live: when the OS flips light/dark at
+        // runtime, re-resolve and re-apply the theme class. Only acts while the
+        // active theme id is `system`; explicit themes ignore OS changes.
+        if (typeof window !== `undefined` && typeof window.matchMedia === `function`) {
+            this.systemThemeMediaQuery = window.matchMedia(`(prefers-color-scheme: dark)`);
+            this.systemThemeChangeHandler = () => {
+                if (this.state.currentTheme.id === `system`) {
+                    applyThemeClassSynchronously(this.state.currentTheme);
+                }
+            };
+            this.systemThemeMediaQuery.addEventListener(`change`, this.systemThemeChangeHandler);
+        }
 
         // Subscribe to wholesale blob replacements (JSON import tab in
         // SettingsPanel) so the in-state derived values (theme,
@@ -481,9 +555,29 @@ export class MowsClientManagerBase extends Component<
         this.isUnmounted = true;
         this.unsubscribeSettings?.();
         this.unsubscribeSettings = null;
+        if (this.systemThemeMediaQuery && this.systemThemeChangeHandler) {
+            this.systemThemeMediaQuery.removeEventListener(
+                `change`,
+                this.systemThemeChangeHandler
+            );
+        }
+        this.systemThemeMediaQuery = undefined;
+        this.systemThemeChangeHandler = undefined;
+        this.hotkeyManager.destroy();
         this.settingsManager.destroy();
     };
 
+    // PERF NOTE: MowsContext is a single monolithic context value rebuilt as a
+    // fresh object literal in render() (see `render`), and `static contextType`
+    // permits only one context per class consumer with no slice/selector
+    // mechanism. Consequently ANY setState here — including opening/closing a
+    // modal via `changeActiveModal` — changes the context value identity and
+    // re-renders EVERY `useMows` / `contextType` consumer in the tree (Monaco
+    // editors, maps, terminals), not just the modal host. This is a known
+    // trade-off of the class-first, single-context design; splitting modal
+    // state (and translation) into separate contexts would remove the churn but
+    // is a larger refactor. Keep frequently-flipped, broadly-consumed state out
+    // of this object where practical.
     changeActiveModal = (modalType?: string) => {
         log.debug(`Changing active modal to:`, modalType);
         this.setState({ currentlyOpenModal: modalType });
@@ -525,27 +619,52 @@ export class MowsClientManagerBase extends Component<
             mapStyleId,
             this.props.defaultMapStyleId
         );
+        const nextCodeEditor = readCodeEditorFromBlob(
+            this.settingsManager.getCore(`codeEditor`)
+        );
+        const nextToast = readToastFromBlob(this.settingsManager.getCore(`toast`));
+        const nextTemperatureUnit = readTemperatureUnitFromBlob(
+            this.settingsManager.getCore(`temperatureUnit`)
+        );
 
-        this.setState({
-            currentTheme: nextTheme,
-            currentCodeTheme: nextCodeTheme,
-            currentMapStyle: nextMapStyle,
-            codeEditorSettings: readCodeEditorFromBlob(
-                this.settingsManager.getCore(`codeEditor`)
-            ),
-            toastSettings: readToastFromBlob(this.settingsManager.getCore(`toast`)),
-            currentTemperatureUnit: readTemperatureUnitFromBlob(
-                this.settingsManager.getCore(`temperatureUnit`)
-            )
-        });
+        // Bail when no core-derived value actually changed. `syncStateFromBlob`
+        // is subscribed to the `*` bucket, which SettingsManager.notify() fires
+        // on EVERY write — including `device.auditLog` appends on every action
+        // dispatch and hotkey / recent-action saves. Those never touch a
+        // core-derived value, so without this guard each dispatch would rebuild
+        // the whole context value (fresh object identities) and re-render every
+        // consumer in the app (Monaco editors, maps, terminals). Deep-compare
+        // the derived slices and only setState / re-apply the theme when one
+        // genuinely moved.
+        const s = this.state;
+        const themeChanged = nextTheme.id !== s.currentTheme.id;
+        const anyChanged =
+            themeChanged ||
+            nextCodeTheme.id !== s.currentCodeTheme.id ||
+            nextMapStyle.id !== s.currentMapStyle.id ||
+            nextTemperatureUnit !== s.currentTemperatureUnit ||
+            !codeEditorSettingsEqual(nextCodeEditor, s.codeEditorSettings) ||
+            nextToast.position !== s.toastSettings.position;
 
-        // Always re-apply the theme class — the blob may have flipped
-        // between "system" and an explicit id without changing the
-        // resolved id (e.g. system → light when system was dark), so a
-        // shortcut comparison would miss the class-name swap.
-        applyThemeClassSynchronously(nextTheme);
+        if (anyChanged) {
+            this.setState({
+                currentTheme: nextTheme,
+                currentCodeTheme: nextCodeTheme,
+                currentMapStyle: nextMapStyle,
+                codeEditorSettings: nextCodeEditor,
+                toastSettings: nextToast,
+                currentTemperatureUnit: nextTemperatureUnit
+            });
+        }
 
-        const nextLanguage = pickLanguage(this.props.languages, languageCode);
+        // Re-apply the theme class only when the resolved theme id changed. A
+        // `system` theme reacting to a live OS light/dark flip is handled by
+        // the matchMedia listener in componentDidMount, not by this path.
+        if (themeChanged) {
+            applyThemeClassSynchronously(nextTheme);
+        }
+
+        const nextLanguage = resolveLanguage(this.props.languages, languageCode);
         if (nextLanguage.code !== this.state.currentLanguage?.code) {
             this.setLanguage(nextLanguage);
         }
@@ -622,6 +741,11 @@ export class MowsClientManagerBase extends Component<
         this.pendingLanguageCode = languageToSet.code;
         this.setState({ currentLanguage: languageToSet });
 
+        // Reflect onto <html lang/dir> immediately — this is derived purely
+        // from the chosen language, not the (async) translation bundle, so
+        // the newest synchronous call wins even if imports resolve later.
+        applyDocumentLanguage(languageToSet);
+
         const translation = await languageToSet.import();
 
         // If the user picked a different language while our import()
@@ -656,7 +780,7 @@ export class MowsClientManagerBase extends Component<
         } = this.state;
 
         const contextValue: MowsContextType = {
-            auth: auth!,
+            auth: auth ?? NO_AUTH_STATE,
             authConfigured,
             mowsUser: auth?.user,
             storagePrefix,
@@ -684,7 +808,8 @@ export class MowsClientManagerBase extends Component<
             currentTemperatureUnit,
             setTemperatureUnit: this.setTemperatureUnit,
             settingsManager: this.settingsManager,
-            appSettings: this.state.appSettingsContext
+            appSettings: this.state.appSettingsContext,
+            devTools: this.props.devTools
         };
 
         return <MowsContext.Provider value={contextValue}>{children}</MowsContext.Provider>;
@@ -816,6 +941,21 @@ interface MowsProviderProps {
      * returns the object verbatim.
      */
     readonly appSettings?: AnyAppSettings;
+    /**
+     * Optional developer-tools registration. Provide `tasks` and/or
+     * `apiTests` — arrays of `{ id, name, description?, run }` runnables —
+     * and the built-in `<DevToolsPanel>` (opened via
+     * `CoreActionIds.OPEN_DEV_TOOLS`, mounted by `<ModalHandler>` under
+     * `CoreModalTypes.devTools`) renders each with a Run button and a live
+     * idle/running/success/error status badge, plus a search field and a
+     * "Run All" affordance per section.
+     *
+     * Each runnable's `name` / `description` are developer-facing strings
+     * and are deliberately NOT run through the `Translation` system — like
+     * action ids, they are authored for the app's own debugging surface,
+     * not localized user-facing copy. See {@link DevToolsConfig}.
+     */
+    readonly devTools?: DevToolsConfig;
 }
 
 export class MowsProvider extends Component<MowsProviderProps> {
@@ -824,7 +964,7 @@ export class MowsProvider extends Component<MowsProviderProps> {
             this.props.onSigninCallback(user);
             return;
         }
-        const storageKey = `${this.props.storagePrefix}_post_login_redirect_path`;
+        const storageKey = `${this.props.storagePrefix}${POST_LOGIN_REDIRECT_PATH_SUFFIX}`;
         const redirectUri = localStorage.getItem(storageKey);
         if (redirectUri) {
             localStorage.removeItem(storageKey);
@@ -867,6 +1007,7 @@ export class MowsProvider extends Component<MowsProviderProps> {
             // OIDC or a custom adapter both count as "auth configured".
             authConfigured: !!oidc || !!authAdapter,
             appSettings: this.props.appSettings ?? null,
+            devTools: this.props.devTools ?? null,
             globalHotkeys
         } as const;
 

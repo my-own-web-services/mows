@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,16 +22,36 @@ interface ImperativeModalSlotProps {
 
 type AlertSeverity = NonNullable<Extract<ImperativeRequest, { kind: `alert` }>[`severity`]>;
 
-const severityIcon = (severity: AlertSeverity) => {
+interface SeverityIconResult {
+    readonly icon: React.ReactElement;
+    readonly srLabel: string;
+}
+
+const severityIcon = (
+    severity: AlertSeverity,
+    t: { severityInfo: string; severityWarning: string; severityError: string; severitySuccess: string }
+): SeverityIconResult => {
     switch (severity) {
         case `warning`:
-            return <AlertTriangle className={`text-amber-500 shrink-0`} aria-hidden />;
+            return {
+                icon: <AlertTriangle className={`text-amber-500 shrink-0`} aria-hidden />,
+                srLabel: t.severityWarning
+            };
         case `error`:
-            return <XCircle className={`text-destructive shrink-0`} aria-hidden />;
+            return {
+                icon: <XCircle className={`text-destructive shrink-0`} aria-hidden />,
+                srLabel: t.severityError
+            };
         case `success`:
-            return <CheckCircle2 className={`text-emerald-500 shrink-0`} aria-hidden />;
+            return {
+                icon: <CheckCircle2 className={`text-emerald-500 shrink-0`} aria-hidden />,
+                srLabel: t.severitySuccess
+            };
         default:
-            return <Info className={`text-muted-foreground shrink-0`} aria-hidden />;
+            return {
+                icon: <Info className={`text-muted-foreground shrink-0`} aria-hidden />,
+                srLabel: t.severityInfo
+            };
     }
 };
 
@@ -47,6 +67,14 @@ const ImperativeModalSlot = ({ request }: ImperativeModalSlotProps) => {
         (request.kind !== `alert` && request.cancelLabel) || t?.cancelDefault || `Cancel`;
     const dismissLabel =
         (request.kind === `alert` && request.dismissLabel) || t?.dismissDefault || `OK`;
+
+    const isErrorAlert = request.kind === `alert` && request.severity === `error`;
+    const severityLabels = {
+        severityInfo: t?.severityInfo ?? `Info:`,
+        severityWarning: t?.severityWarning ?? `Warning:`,
+        severityError: t?.severityError ?? `Error:`,
+        severitySuccess: t?.severitySuccess ?? `Success:`
+    };
 
     const [promptValue, setPromptValue] = useState<string>(
         request.kind === `prompt` ? request.initial ?? `` : ``
@@ -79,6 +107,15 @@ const ImperativeModalSlot = ({ request }: ImperativeModalSlotProps) => {
         } else resolveCurrentImperativeRequest(undefined);
     };
 
+    // Build extra props conditionally to avoid passing `undefined` values that
+    // could clobber Radix's own attribute assignments (e.g. role="dialog").
+    // For error alerts we override role to "alertdialog" so screen readers
+    // announce them urgently. For descriptions-less dialogs we suppress
+    // Radix's aria-describedby auto-wiring so there is no empty SR target.
+    const extraContentProps: Record<string, unknown> = {};
+    if (isErrorAlert) extraContentProps[`role`] = `alertdialog`;
+    if (!request.description) extraContentProps[`aria-describedby`] = undefined;
+
     return (
         <Dialog
             open
@@ -86,24 +123,28 @@ const ImperativeModalSlot = ({ request }: ImperativeModalSlotProps) => {
                 if (!open) onCancel();
             }}
         >
-            <DialogContent>
+            <DialogContent {...extraContentProps}>
                 <DialogHeader>
                     <DialogTitle>
-                        {request.kind === `alert` ? (
-                            <span className={`flex items-center gap-2`}>
-                                {severityIcon(request.severity ?? `info`)}
-                                {request.title}
-                            </span>
-                        ) : (
+                        {request.kind === `alert` ? (() => {
+                            const { icon, srLabel } = severityIcon(request.severity ?? `info`, severityLabels);
+                            return (
+                                <span className={`flex items-center gap-2`}>
+                                    {icon}
+                                    {/* sr-only prefix gives screen-reader users the severity
+                                        without relying on icon colour alone. */}
+                                    <span className={`sr-only`}>{srLabel}</span>
+                                    {request.title}
+                                </span>
+                            );
+                        })() : (
                             request.title
                         )}
                     </DialogTitle>
-                    {request.description ? (
+                    {request.description && (
                         <DialogDescription className={`whitespace-pre-line`}>
                             {request.description}
                         </DialogDescription>
-                    ) : (
-                        <DialogDescription aria-describedby={undefined} />
                     )}
                 </DialogHeader>
 

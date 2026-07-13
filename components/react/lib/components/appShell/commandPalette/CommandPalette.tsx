@@ -44,12 +44,6 @@ export default class CommandPalette extends PureComponent<
         this.registerActionHandler();
     };
 
-    componentDidUpdate = (_prevProps: CommandPaletteProps) => {
-        log.debug(`CommandPalette props updated:`, this.props);
-
-        this.registerActionHandler();
-    };
-
     componentWillUnmount = () => {
         this.context?.actionManager?.unregisterActionHandler(
             ActionIds.OPEN_COMMAND_PALETTE,
@@ -124,6 +118,14 @@ export default class CommandPalette extends PureComponent<
     render = () => {
         const open = this.props.open ?? this.state.internalOpen;
         const { t } = this.context || {};
+
+        // Skip the expensive catalog build (getState on every action + localeCompare
+        // sorts per category) while the palette is closed — it is mounted app-wide
+        // and re-renders on every MowsContext change, virtually always with open=false.
+        if (!open) {
+            return <CommandDialog open={false} onOpenChange={this.handleOpenChange} />;
+        }
+
         const commandsByCategory = this.getCommandsByCategory();
         const categories = Array.from(commandsByCategory.keys()).sort();
         const recentCommands = this.context?.actionManager?.getRecentCommands() || [];

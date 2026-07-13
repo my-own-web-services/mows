@@ -1,0 +1,46 @@
+{
+ "component": "lib/components/settings (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "critical": 1,
+  "major": 2
+ },
+ "findings": [
+  {
+   "title": "Settings pickers (Theme/Language/MapStyle) are completely keyboard-inoperable: popover trigger is a plain <div> with no tabIndex, role, or focus indicator",
+   "file": "lib/components/settings/settingsPanel/SettingsPanel.tsx:334",
+   "severity": "critical",
+   "category": "A11Y",
+   "evidence": "SettingsPanel mounts `<ThemePicker className={fieldClass} />` (line 334), `<MapStylePicker>` (421), `<LanguagePicker>` (513) in popover mode. Their shared trigger in input/searchSelectPicker/SearchSelectPicker.tsx:196-210 is `<PopoverTrigger asChild><div {...triggerProps} ... className={`flex w-full cursor-pointer ...`} title={triggerTitle}>` — a raw div. Radix's asChild merges onClick/aria-expanded but NOT tabIndex or a button role, so the trigger is unreachable via Tab, cannot be activated with Enter/Space, has no focus ring, and is invisible to screen readers as an interactive control. The code comment (lines 22-27) only covers the DropdownMenuItem-asChild parent case; in SettingsPanel there is no such parent. Keyboard-only users cannot change theme, language, code theme, or map style at all from the canonical settings surface.",
+   "recommendation": "Make the popover trigger a real button: render the ui/ Button (or at minimum add role=\"combobox\", tabIndex={0}, focus-visible ring classes, and Enter/Space keydown handling) inside SearchSelectPicker's non-standalone branch. Verify Tab reaches each picker in SettingsPanel and Enter opens it; add a test.",
+   "source": "a11y:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "i": 30
+  },
+  {
+   "title": "SettingsPanel has no responsive layout — fixed 192px nav + 200px label column break far above 320px",
+   "file": "lib/components/settings/settingsPanel/SettingsPanel.tsx:293",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "`<nav className={`flex w-48 shrink-0 flex-col gap-1 border-r pr-3`}` (line 293) is always visible, and every `SettingRow` uses `grid grid-cols-[200px_1fr]` (line 585). Minimum usable width is roughly 192 + 24 (gap-6) + 200 + control ≈ 500-600px with zero breakpoints anywhere in the file. At 320-640px (rule 10 requires 320px) the field column collapses to nothing / overflows. The nav Buttons also inherit `whitespace-nowrap` from ui/button.tsx:8 with no truncate, so dynamic app-group labels overflow the w-48 rail.",
+   "recommendation": "Stack the layout below `sm`: hide or collapse the section nav (e.g. a Select or horizontal scroller) and switch SettingRow to `grid-cols-1 sm:grid-cols-[200px_1fr]`. Add `truncate`/`min-w-0` to nav item labels.",
+   "source": "visual:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 43
+  },
+  {
+   "title": "LogLevelSlider has no accessible name and announces a bare index instead of the level; LoggingConfig labels are not associated with their controls",
+   "file": "lib/components/settings/loggingConfig/LogLevelSlider.tsx:50",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "`<Slider value={[selectedIndex]} onValueChange={...} min={0} max={4} step={1} />` (lines 50-56) passes neither `aria-label` nor `aria-labelledby` (which ui/slider.tsx explicitly supports and forwards to the thumb), and there is no `aria-valuetext` mapping — a screen reader announces an unnamed slider with value '2' instead of 'Log level: INFO'. The visible labels in LoggingConfig are `<Label>{t.loggingConfig.defaultLevel}</Label>` (line 89, also 98/137) without `htmlFor`, so nothing is programmatically associated. The same unassociated-Label pattern exists in SettingsPanel's picker rows (`<SettingRow label={t.settings.labels.theme}>` line 333 with no htmlFor).",
+   "recommendation": "Pass `aria-labelledby` pointing at the row Label (give it an id) or an explicit translated `aria-label` into each Slider, and set `aria-valuetext`/`getAriaValueText` to the level name. Wire SettingRow's Label htmlFor for every row.",
+   "source": "a11y:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 37
+  }
+ ]
+}

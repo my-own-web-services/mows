@@ -1,0 +1,21 @@
+{
+ "component": "vite-plugins/fileIconsVirtual.ts",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 1
+ },
+ "findings": [
+  {
+   "title": "FileIcon inlined alle ~910 vscode-material-icons-SVGs als Data-URLs in ein einziges 1,38MB-Modul (274KB gzip)",
+   "file": "vite-plugins/fileIconsVirtual.ts:63-72",
+   "severity": "minor",
+   "category": "DEP",
+   "evidence": "`buildModule` serialisiert jedes SVG als `data:image/svg+xml,`-URL in eine einzige `iconUrlMap`-Record → dist/components/files/fileIcon/FileIcon.js = 1.383.806 Bytes (gzip 274KB). Wer ein einziges Icon rendert, lädt alle 910 eager; als Data-URLs entfällt zudem jedes per-Icon-HTTP-Caching und Icons können nicht parallel/lazy nachgeladen werden. Positiv: Das Modul ist ein eigener Entry und hängt nur am Barrel (nur dist/main.js referenziert es), Nicht-Nutzer zahlen nichts.",
+   "recommendation": "SVGs als echte dist-Assets emittieren (Vite-Asset-URLs statt Data-URLs) und die Map nur Name→URL halten (wenige KB), oder die iconUrlMap hinter ein `await import()` legen, das FileIcon beim ersten Render zieht. Beides reduziert die Erst-Renderkosten eines Dateibaums von 274KB gzip auf die tatsächlich sichtbaren Icons.",
+   "source": "deps-bundle",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 220
+  }
+ ]
+}

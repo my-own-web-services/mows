@@ -32,7 +32,9 @@ export interface MapProps {
     readonly initialView?: MapView;
     /**
      * Whether the user can pan / zoom / rotate. Defaults to `true`. Set
-     * `false` for static map snapshots inside cards / previews.
+     * `false` for static map snapshots inside cards / previews. Reacts to
+     * runtime changes — toggling this after mount enables/disables the
+     * gesture handlers on the live map.
      */
     readonly interactive?: boolean;
     /** Sync map state into the URL hash. Defaults to `false`. */
@@ -43,7 +45,9 @@ export interface MapProps {
      * to a globe when zoomed out. `mercator` pins the classic flat
      * Web Mercator view at every zoom level. MapLibre's globe support
      * landed in v5; downgrades or styles that target Mercator-only
-     * features should pass `mercator`.
+     * features should pass `mercator`. Reacts to runtime changes — a new
+     * value after mount is re-applied to the live map (and re-asserted on
+     * the next style reload).
      */
     readonly projection?: `globe` | `mercator`;
     /**
@@ -124,6 +128,12 @@ export default class Map extends PureComponent<MapProps, MapState> {
     private map: MapLibre.Map | null = null;
     private mapboxNs: MapboxNamespace | null = null;
     private appliedStyleId: string | null = null;
+    // Last `projection` / `interactive` prop values actually pushed to the
+    // live map, so `componentDidUpdate` can detect a runtime change and
+    // re-apply it (both are constructor-time options in maplibre-gl, so a
+    // prop change after mount is otherwise silently ignored).
+    private appliedProjection: `globe` | `mercator` | null = null;
+    private appliedInteractive: boolean | null = null;
     private watchId: number | null = null;
     private userMarker: MapLibre.Marker | null = null;
     // Bumped in componentWillUnmount so an in-flight initialise() still
@@ -167,11 +177,30 @@ export default class Map extends PureComponent<MapProps, MapState> {
         ) {
             this.applyStyle(nextStyle);
         }
+
+        if (this.map) {
+            // `projection` and `interactive` are constructor-time options in
+            // maplibre-gl, so a runtime prop change would otherwise be a
+            // silent no-op. Re-apply them imperatively when they differ from
+            // what we last pushed to the live map.
+            const nextProjection = this.props.projection ?? `globe`;
+            if (nextProjection !== this.appliedProjection) {
+                this.applyProjection(nextProjection);
+            }
+            const nextInteractive = this.props.interactive ?? true;
+            if (nextInteractive !== this.appliedInteractive) {
+                this.applyInteractive(nextInteractive);
+            }
+        }
     };
 
     componentWillUnmount = () => {
         this.initToken++;
-        this.stopTracking();
+        // Tear the geolocation watch + marker down WITHOUT the trailing
+        // `setState` that `stopTracking` performs — calling setState on an
+        // unmounting component is a no-op-with-warning in React and a leak
+        // risk. `disposeTracking` clears the watch/marker only.
+        this.disposeTracking();
         if (this.userMarker) {
             this.userMarker.remove();
             this.userMarker = null;
@@ -194,6 +223,42 @@ export default class Map extends PureComponent<MapProps, MapState> {
         if (!this.map) return;
         this.map.setStyle(style.url as MapLibre.StyleSpecification | string);
         this.appliedStyleId = style.id;
+    };
+
+    // Re-assert the camera projection. Runs on every `style.load` (v8
+    // styles without a `projection` field silently reset maplibre to
+    // mercator once the style lands) AND on a runtime `projection` prop
+    // change via componentDidUpdate.
+    private applyProjection = (projection: `globe` | `mercator`) => {
+        if (!this.map) return;
+        this.appliedProjection = projection;
+        try {
+            this.map.setProjection({ type: projection });
+        } catch (err) {
+            log.warn(`setProjection failed; falling back to mercator`, err);
+        }
+    };
+
+    // Toggle the pan/zoom/rotate gesture handlers to match a runtime
+    // `interactive` prop change (it is a constructor-only option, so we
+    // drive the individual handlers by hand here).
+    private applyInteractive = (interactive: boolean) => {
+        if (!this.map) return;
+        this.appliedInteractive = interactive;
+        const handlers = [
+            this.map.dragPan,
+            this.map.scrollZoom,
+            this.map.boxZoom,
+            this.map.dragRotate,
+            this.map.keyboard,
+            this.map.doubleClickZoom,
+            this.map.touchZoomRotate,
+            this.map.touchPitch
+        ];
+        for (const handler of handlers) {
+            if (interactive) handler?.enable();
+            else handler?.disable();
+        }
     };
 
     private initialise = async () => {
@@ -232,8 +297,7 @@ export default class Map extends PureComponent<MapProps, MapState> {
 
         this.mapboxNs = mapboxNs;
 
-        const { initialView, interactive = true, hash = false, projection = `globe` } =
-            this.props;
+        const { initialView, interactive = true, hash = false } = this.props;
         const token = this.resolveAccessToken(style);
 
         const mapOptions: MapLibre.MapOptions = {
@@ -272,30 +336,24 @@ export default class Map extends PureComponent<MapProps, MapState> {
         }
 
         this.appliedStyleId = style.id;
-
+        this.appliedInteractive = interactive;
         // Projection isn't a constructor option in maplibre-gl. Calling
         // setProjection() before the first style finishes loading races
         // the style-spec loader — for v8 styles without a `projection`
         // field (e.g. every OpenFreeMap style) maplibre re-applies its
         // default (mercator) once the style lands, silently flattening
-        // the globe. Re-asserting on every `style.load` makes the
-        // projection survive both the initial mount and any later
-        // setStyle() (settings-panel style switch).
-        const applyProjection = () => {
-            if (!this.map) return;
-            try {
-                this.map.setProjection({ type: projection });
-            } catch (err) {
-                log.warn(`setProjection failed; falling back to mercator`, err);
-            }
-        };
+        // the globe. `applyProjection` (a class method) re-asserts on
+        // every `style.load` so the projection survives both the initial
+        // mount and any later setStyle() (settings-panel style switch);
+        // it reads the CURRENT `projection` prop so a runtime change also
+        // sticks across the next reload.
         // One `style.load` handler: re-assert the projection AND detect
         // 3D-building (fill-extrusion) layers + re-apply the user's 2D/3D
         // choice. Runs on the initial style and on every later setStyle()
         // (settings-panel style switch, consumer-driven reload), so both
         // the projection and the toggle stay honest across reloads.
         this.map.on(`style.load`, () => {
-            applyProjection();
+            this.applyProjection(this.props.projection ?? `globe`);
             this.syncBuildings3D();
         });
 
@@ -445,7 +503,10 @@ export default class Map extends PureComponent<MapProps, MapState> {
         );
     };
 
-    private stopTracking = () => {
+    // Clear the geolocation watch + remove the marker WITHOUT touching
+    // component state. Safe to call from componentWillUnmount, where a
+    // setState would be a no-op-with-warning.
+    private disposeTracking = () => {
         if (this.watchId !== null) {
             navigator.geolocation.clearWatch(this.watchId);
             this.watchId = null;
@@ -454,6 +515,10 @@ export default class Map extends PureComponent<MapProps, MapState> {
             this.userMarker.remove();
             this.userMarker = null;
         }
+    };
+
+    private stopTracking = () => {
+        this.disposeTracking();
         // Keep the last fix around so re-enabling shows the dot
         // instantly, but flip the tracking flag back off.
         this.setState({ tracking: false });
@@ -462,15 +527,17 @@ export default class Map extends PureComponent<MapProps, MapState> {
     private handleToggleTracking = () => {
         const { tracking, userLocation } = this.state;
         if (tracking) {
-            // Active + have a fix → recenter; no fix yet → cancel.
+            // Active + have a fix → recenter on it. Stopping the watch is a
+            // first-class action on the dedicated stop button (rendered
+            // alongside this one while tracking) so keyboard and touch
+            // users have a discoverable way to end geolocation — never
+            // only the mouse-only right-click shortcut.
             if (userLocation && this.map) {
                 this.map.flyTo({
                     center: [userLocation.longitude, userLocation.latitude],
                     zoom: Math.max(this.map.getZoom(), 14)
                 });
-                return;
             }
-            this.stopTracking();
             return;
         }
         this.startTracking();
@@ -639,6 +706,23 @@ export default class Map extends PureComponent<MapProps, MapState> {
                                 <LocateOff className={`h-4 w-4`} />
                             )}
                         </Button>
+                        {tracking && (
+                            // First-class stop affordance. `navigator.geolocation.
+                            // watchPosition` is a privacy-relevant, battery-draining
+                            // state, so ending it must be reachable by click, Enter,
+                            // Space and touch — not just the mouse-only right-click
+                            // shortcut on the button above.
+                            <Button
+                                variant={`secondary`}
+                                size={`icon`}
+                                onClick={this.stopTracking}
+                                title={t.stopTracking}
+                                aria-label={t.stopTracking}
+                                className={`h-8 w-8 shadow-md hover:bg-accent hover:text-accent-foreground`}
+                            >
+                                <LocateOff className={`h-4 w-4 text-destructive`} />
+                            </Button>
+                        )}
                     </div>
                 )}
 

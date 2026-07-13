@@ -1,0 +1,12 @@
+{
+ "title": "No virtualization: all 1914 emoji buttons render eagerly on mount and re-render on every state change",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:474",
+ "severity": "major",
+ "category": "PERF",
+ "evidence": "`{EMOJI_CATEGORIES.map((cat) => { const entries = emojisInCategory(cat.id); ... entries.map((e) => renderEmojiButton(e, ...)) })}` (lines 474-496) renders every category fully into a 360px-tall scrollport — ~1914 `<button>` DOM nodes created on mount (in Chat this is the popover-open path, so first open janks). Because `renderEmojiButton` is a plain closure and cells are not memoized, every state change (each search keystroke transition, `setActiveCategory` fired from the scroll handler at lines 294-296, skin-tone change) reconciles all 1914 elements. `handleScroll` additionally does `querySelectorAll` + per-header `getBoundingClientRect()` layout reads on every scroll event without rAF throttling (lines 283-293).",
+ "recommendation": "Virtualize (windowed rows, or render category sections lazily via IntersectionObserver placeholders with fixed estimated heights), memoize the cell component (React.memo keyed on char+skinTone), and throttle handleScroll with requestAnimationFrame.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 303
+}

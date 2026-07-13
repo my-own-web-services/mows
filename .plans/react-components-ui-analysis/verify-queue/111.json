@@ -1,0 +1,12 @@
+{
+ "title": "CodeSnippet block mode renders a scrollable <pre> that keyboard users cannot scroll",
+ "file": "lib/components/code/codeSnippet/MonacoColorizer.tsx:210",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`<pre className={cn(`CodeSnippet overflow-auto rounded-md border ...`)}>` (also the Suspense fallback in CodeSnippet.tsx:40-48). With long unwrapped lines the block scrolls horizontally, but the element has no `tabIndex={0}`, so keyboard-only users can never reach or scroll the clipped content — the exact axe `scrollable-region-focusable` violation the project's e2e quality gates check for. WeatherExpandable's forecast strip already solved this with `tabIndex={0} role=\"group\" aria-label` (A11Y-7), so the library is internally inconsistent.",
+ "recommendation": "Mirror the A11Y-7 fix: add `tabIndex={0}` plus an accessible name (e.g. `role=\"group\"` + translated label, or `aria-label`) to the block-mode `<pre>` in both MonacoColorizer and the FallbackBlock.",
+ "source": "a11y:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 111
+}

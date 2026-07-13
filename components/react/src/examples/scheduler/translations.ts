@@ -26,6 +26,7 @@ export interface SchedulerTranslation {
         usage: { title: string; body: string };
         composition: { title: string; body: string };
         rtl: { title: string; body: string };
+        density: { title: string; body: string };
         definedBehaviour: {
             title: string;
             intro: string;
@@ -108,6 +109,10 @@ export const schedulerEn: SchedulerTranslation = {
         rtl: {
             title: `RTL`,
             body: `The grid, toolbar and agenda mirror correctly under \`dir="rtl"\`.`
+        },
+        density: {
+            title: `Touch targets`,
+            body: `Event chips are intentionally dense (~18–20px tall) so a day cell or hour row can hold several events instead of one. This is a documented exemption from the 44px minimum: every chip is duplicated by a full-size affordance — the day number drills into the day view and the agenda rows list the same events at a ≥44px height. Chips stay keyboard-focusable with visible focus rings, and editable blocks are also movable by Arrow-key nudge.`
         },
         definedBehaviour: {
             title: `Defined behaviour`,
@@ -194,6 +199,10 @@ export const schedulerDe: SchedulerTranslation = {
         rtl: {
             title: `RTL`,
             body: `Raster, Werkzeugleiste und Agenda spiegeln sich unter \`dir="rtl"\` korrekt.`
+        },
+        density: {
+            title: `Touch-Ziele`,
+            body: `Termin-Chips sind bewusst kompakt (~18–20px hoch), damit eine Tageszelle oder Stundenzeile mehrere Termine statt nur einen aufnehmen kann. Das ist eine dokumentierte Ausnahme von der 44px-Mindestgröße: jeder Chip wird durch eine vollwertige Fläche dupliziert — die Tageszahl öffnet die Tagesansicht und die Agenda-Zeilen listen dieselben Termine mit ≥44px Höhe. Chips bleiben per Tastatur fokussierbar mit sichtbarem Fokusring, und editierbare Blöcke lassen sich zusätzlich per Pfeiltasten verschieben.`
         },
         definedBehaviour: {
             title: `Definiertes Verhalten`,

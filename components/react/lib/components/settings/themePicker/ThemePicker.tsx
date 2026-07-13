@@ -3,13 +3,38 @@ import { useMows } from "@/lib/mowsContext/MowsContext";
 import { type MowsTheme } from "@/lib/themes";
 import { Monitor, Moon, Sun } from "lucide-react";
 import * as React from "react";
-import { forwardRef } from "react";
+import { forwardRef, useSyncExternalStore } from "react";
 
 interface ThemePickerProps extends Omit<React.HTMLAttributes<HTMLDivElement>, `onSelect`> {
     readonly defaultOpen?: boolean;
-    readonly onValueChange?: (value?: MowsTheme) => void;
+    /** Fired only when the user picks a theme. Popover open/close is
+     * reported separately via `onOpenChange` — this is never called with
+     * `undefined` on a bare dismiss. */
+    readonly onValueChange?: (value: MowsTheme) => void;
+    /** Fired whenever the popover opens (`true`) or closes (`false`). */
+    readonly onOpenChange?: (open: boolean) => void;
     readonly standalone?: boolean;
 }
+
+// Subscribe to the OS colour-scheme preference so the "(dark)"/"(light)"
+// system hint stays live if the user flips their OS theme while the picker
+// is open. Reading `matchMedia(...).matches` directly in render is not
+// reactive and violates React's render-purity contract.
+const SYSTEM_DARK_QUERY = `(prefers-color-scheme: dark)`;
+
+const subscribeSystemTheme = (onChange: () => void): (() => void) => {
+    if (typeof window === `undefined` || !window.matchMedia) return () => undefined;
+    const mq = window.matchMedia(SYSTEM_DARK_QUERY);
+    mq.addEventListener(`change`, onChange);
+    return () => mq.removeEventListener(`change`, onChange);
+};
+
+const getSystemThemeSnapshot = (): `dark` | `light` =>
+    typeof window !== `undefined` && window.matchMedia?.(SYSTEM_DARK_QUERY).matches
+        ? `dark`
+        : `light`;
+
+const getSystemThemeServerSnapshot = (): `dark` | `light` => `light`;
 
 const getThemeIcon = (themeId: string) => {
     switch (themeId) {
@@ -25,14 +50,27 @@ const getThemeIcon = (themeId: string) => {
 
 const ThemePicker = forwardRef<HTMLDivElement, ThemePickerProps>(
     (
-        { className, style, defaultOpen = false, onValueChange, standalone = false, ...rest },
+        {
+            className,
+            style,
+            defaultOpen = false,
+            onValueChange,
+            onOpenChange,
+            standalone = false,
+            ...rest
+        },
         ref
     ) => {
         const { t, currentTheme, setTheme, themes } = useMows();
 
-        const systemTheme = window.matchMedia(`(prefers-color-scheme: dark)`).matches
-            ? `dark`
-            : `light`;
+        const systemTheme = useSyncExternalStore(
+            subscribeSystemTheme,
+            getSystemThemeSnapshot,
+            getSystemThemeServerSnapshot
+        );
+
+        const systemThemeLabel =
+            systemTheme === `dark` ? t.themePicker.systemThemeDark : t.themePicker.systemThemeLight;
 
         const renderItemContent = (theme: MowsTheme) => (
             <>
@@ -40,7 +78,7 @@ const ThemePicker = forwardRef<HTMLDivElement, ThemePickerProps>(
                 <span className={`font-medium`}>{theme.name}</span>
                 {theme.id === `system` && (
                     <span className={`text-xs text-muted-foreground opacity-60`}>
-                        ({systemTheme})
+                        ({systemThemeLabel})
                     </span>
                 )}
             </>
@@ -61,9 +99,7 @@ const ThemePicker = forwardRef<HTMLDivElement, ThemePickerProps>(
                     setTheme(theme);
                     onValueChange?.(theme);
                 }}
-                onOpenChange={(open) => {
-                    if (!open) onValueChange?.();
-                }}
+                onOpenChange={onOpenChange}
                 placeholder={t.themePicker.selectTheme}
                 emptyText={t.themePicker.noThemeFound}
                 triggerTitle={t.themePicker.selectTheme}

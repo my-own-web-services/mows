@@ -1,6 +1,7 @@
 import { CheckCircle2, Loader2 } from "lucide-react";
 import * as React from "react";
 import CodeViewer from "../../../../lib/components/code/codeViewer/CodeViewer";
+import { Button } from "../../../../lib/components/ui/button";
 import {
     Dialog,
     DialogContent,
@@ -8,6 +9,7 @@ import {
     DialogHeader,
     DialogTitle
 } from "../../../../lib/components/ui/dialog";
+import { MowsContext } from "../../../../lib/lib/mowsContext/MowsContext";
 import { cn } from "../../../../lib/lib/utils";
 import { renderDescription } from "./renderInlineMarkup";
 
@@ -48,6 +50,11 @@ interface DialogState {
 }
 
 export const BehaviourList = ({ entries, verifiedByLabel, className }: BehaviourListProps) => {
+    const mowsContext = React.useContext(MowsContext);
+    if (!mowsContext) {
+        throw new Error(`<BehaviourList> must be rendered inside <MowsProvider>`);
+    }
+    const harness = mowsContext.t.example.examples._harness;
     const [dialog, setDialog] = React.useState<DialogState | null>(null);
 
     const openEntry = React.useCallback((entry: BehaviourEntry) => {
@@ -115,14 +122,17 @@ export const BehaviourList = ({ entries, verifiedByLabel, className }: Behaviour
                                 <span className={`shrink-0 uppercase tracking-wide`}>
                                     {verifiedByLabel}
                                 </span>
-                                <button
-                                    type={`button`}
+                                <Button
+                                    variant={`link`}
                                     onClick={() => openEntry(entry)}
-                                    aria-label={`Show test source: ${entry.testName}`}
-                                    className={`cursor-pointer rounded bg-muted px-1.5 py-0.5 font-mono text-[0.7rem] text-foreground hover:bg-background hover:underline focus-visible:bg-background focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                                    aria-label={harness.showTestSourceAriaLabel.replace(
+                                        `{testName}`,
+                                        entry.testName
+                                    )}
+                                    className={`h-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[0.7rem] font-normal text-foreground hover:bg-background hover:underline focus-visible:bg-background focus-visible:underline focus-visible:ring-2`}
                                 >
                                     {`${entry.testFile}:${entry.testLine}`}
-                                </button>
+                                </Button>
                                 <span
                                     className={`min-w-0 truncate italic`}
                                     title={entry.testName}
@@ -134,19 +144,24 @@ export const BehaviourList = ({ entries, verifiedByLabel, className }: Behaviour
                     </li>
                 ))}
             </ul>
-            <BehaviourSourceDialog state={dialog} onOpenChange={(open) => {
-                if (!open) setDialog(null);
-            }} />
+            <BehaviourSourceDialog
+                state={dialog}
+                loadingLabel={harness.loadingTestSource}
+                onOpenChange={(open) => {
+                    if (!open) setDialog(null);
+                }}
+            />
         </>
     );
 };
 
 interface DialogProps {
     readonly state: DialogState | null;
+    readonly loadingLabel: string;
     readonly onOpenChange: (open: boolean) => void;
 }
 
-const BehaviourSourceDialog = ({ state, onOpenChange }: DialogProps) => (
+const BehaviourSourceDialog = ({ state, loadingLabel, onOpenChange }: DialogProps) => (
     <Dialog open={state !== null} onOpenChange={onOpenChange}>
         <DialogContent
             // The default DialogContent caps width at sm; bump to a code-
@@ -183,7 +198,7 @@ const BehaviourSourceDialog = ({ state, onOpenChange }: DialogProps) => (
                         className={`flex h-[60vh] items-center justify-center gap-2 rounded-md border bg-muted/30 text-sm text-muted-foreground`}
                     >
                         <Loader2 className={`h-4 w-4 animate-spin`} aria-hidden />
-                        <span>Loading test source…</span>
+                        <span>{loadingLabel}</span>
                     </div>
                 ) : state.source instanceof Error ? (
                     <div

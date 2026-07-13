@@ -1,0 +1,12 @@
+{
+ "title": "Chat is not wired into the library Translation system — German (or any non-English) apps get English chat UI by default",
+ "file": "lib/components/chat/Chat/types.ts:219",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "`DEFAULT_CHAT_STRINGS` (types.ts:219-259) hardcodes ~35 English strings; Chat merges them with an optional `strings` prop (Chat.tsx:132-135) and never reads `MowsContext.t` (grep for MowsContext/useMows in lib/components/chat/ is empty), and lib/lib/languages/{en-US,de} contain no chat section (grep -i chat is empty). Rule 4 requires every user-facing string in BOTH locale files. The precedent fix already exists in this codebase: A11Y-4 made Map read `this.context?.t.map` with a bundled-English fallback for standalone use. None of the doc examples pass `strings=` either, so the docs site shows English chat chrome in German mode.",
+ "recommendation": "Add a `chat` section to lib/lib/languages/en-US and de, read it from MowsContext (fallback to the bundled English `DEFAULT_CHAT_STRINGS` when standalone), keep the `strings` prop as a per-instance override. Add the locale-compliance test entry (localesAreCompliant.test.ts covers the key parity).",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 291
+}

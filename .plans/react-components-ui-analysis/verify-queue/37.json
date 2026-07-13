@@ -1,0 +1,12 @@
+{
+ "title": "LogLevelSlider has no accessible name and announces a bare index instead of the level; LoggingConfig labels are not associated with their controls",
+ "file": "lib/components/settings/loggingConfig/LogLevelSlider.tsx:50",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`<Slider value={[selectedIndex]} onValueChange={...} min={0} max={4} step={1} />` (lines 50-56) passes neither `aria-label` nor `aria-labelledby` (which ui/slider.tsx explicitly supports and forwards to the thumb), and there is no `aria-valuetext` mapping — a screen reader announces an unnamed slider with value '2' instead of 'Log level: INFO'. The visible labels in LoggingConfig are `<Label>{t.loggingConfig.defaultLevel}</Label>` (line 89, also 98/137) without `htmlFor`, so nothing is programmatically associated. The same unassociated-Label pattern exists in SettingsPanel's picker rows (`<SettingRow label={t.settings.labels.theme}>` line 333 with no htmlFor).",
+ "recommendation": "Pass `aria-labelledby` pointing at the row Label (give it an id) or an explicit translated `aria-label` into each Slider, and set `aria-valuetext`/`getAriaValueText` to the level name. Wire SettingRow's Label htmlFor for every row.",
+ "source": "a11y:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 37
+}

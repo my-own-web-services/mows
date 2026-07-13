@@ -4,6 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { PanelLeft } from "lucide-react"
 
 import { useIsMobile } from "@/hooks/useIsMobile"
+import { MowsContext } from "@/lib/mowsContext/MowsContext"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -23,9 +24,16 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-const SIDEBAR_COOKIE_NAME = `sidebar_state`
-const SIDEBAR_WIDTH_COOKIE_NAME = `sidebar_width`
+// Cookie name suffixes. The full cookie name is prefixed with the app's
+// `storagePrefix` (from MowsContext) so two MOWS apps served from one origin —
+// or the docs site and an app — don't clobber each other's sidebar state.
+// Falls back to a bare suffix when rendered provider-free (e.g. unit tests).
+const SIDEBAR_STATE_COOKIE_SUFFIX = `sidebar_state`
+const SIDEBAR_WIDTH_COOKIE_SUFFIX = `sidebar_width`
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
+
+const cookieName = (storagePrefix: string, suffix: string): string =>
+  storagePrefix ? `${storagePrefix}_${suffix}` : suffix
 const SIDEBAR_WIDTH = `16rem`
 const SIDEBAR_WIDTH_DEFAULT_PX = 256
 const SIDEBAR_WIDTH_MIN_PX = 192
@@ -33,6 +41,8 @@ const SIDEBAR_WIDTH_MAX_PX = 640
 const SIDEBAR_WIDTH_MOBILE = `18rem`
 const SIDEBAR_WIDTH_ICON = `3rem`
 const SIDEBAR_KEYBOARD_SHORTCUT = `b`
+// Pixels per arrow-key press when resizing the sidebar via the keyboard.
+const RESIZE_KEYBOARD_STEP = 16
 
 // `appearance` controls how menu items are framed:
 //  - `default`: the classic shadcn look — each group is padded (`p-2`) and the
@@ -57,6 +67,16 @@ interface SidebarContextProps {
   appearance: SidebarAppearance
   widthPx: number
   setWidthPx: (px: number) => void
+  /**
+   * Live-preview the width during a drag WITHOUT touching React state or the
+   * cookie: writes `--sidebar-width` straight to the wrapper element via a
+   * ref. This keeps a pointermove-frequency drag off the React render path —
+   * otherwise every 1px would invalidate `SidebarContext` and re-render the
+   * whole menu tree, plus serialize a cookie, on each event. Returns the
+   * clamped px so the caller (keyboard/double-click paths, which DO commit)
+   * can stay in sync. Commit the final value with `setWidthPx` on pointerup.
+   */
+  previewWidthPx: (px: number) => number
   minWidthPx: number
   maxWidthPx: number
   defaultWidthPx: number
@@ -73,12 +93,61 @@ const useSidebar = (): SidebarContextProps => {
   return context
 }
 
-const readWidthCookie = (): number | null => {
+// Screen-reader-facing sidebar strings resolved from the optional Mows
+// translation context, with English fallbacks so the primitive still works
+// provider-free (e.g. unit tests).
+const useSidebarStrings = () => {
+  const mows = React.useContext(MowsContext)
+  const ui = mows?.t?.ui
+  return {
+    toggleSidebar: ui?.toggleSidebar ?? `Toggle Sidebar`,
+    sidebarTitle: ui?.sidebarTitle ?? `Sidebar`,
+    sidebarDescription: ui?.sidebarDescription ?? `Displays the mobile sidebar.`,
+    dragToResize: ui?.dragToResize ?? `Drag or use arrow keys to resize · double-click to reset`,
+  }
+}
+
+// Resolve the app's `storagePrefix` from the optional Mows context so cookie
+// keys are namespaced per app. Empty string when rendered provider-free.
+const useStoragePrefix = (): string => {
+  const mows = React.useContext(MowsContext)
+  return mows?.storagePrefix ?? ``
+}
+
+// True when the event target is a text-editing surface where a Ctrl/Cmd+B
+// keystroke should be left to the editor (bold) rather than toggling the
+// sidebar: native inputs/textareas, any `contenteditable` host (covers
+// Monaco / CodeMirror / rich-text editors), or an element that opts out via
+// `role="textbox"`.
+const isEditableTarget = (target: EventTarget | null): boolean => {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  if (tag === `INPUT` || tag === `TEXTAREA` || tag === `SELECT`) return true
+  if (target.isContentEditable) return true
+  if (target.closest(`[contenteditable="true"], [role="textbox"]`) !== null) {
+    return true
+  }
+  return false
+}
+
+const readWidthCookie = (storagePrefix: string): number | null => {
   if (typeof document === `undefined`) return null
   const match = document.cookie.match(
-    new RegExp(`(?:^|; )${SIDEBAR_WIDTH_COOKIE_NAME}=(\\d+)`)
+    new RegExp(
+      `(?:^|; )${cookieName(storagePrefix, SIDEBAR_WIDTH_COOKIE_SUFFIX)}=(\\d+)`
+    )
   )
   return match ? Number(match[1]) : null
+}
+
+const readStateCookie = (storagePrefix: string): boolean | null => {
+  if (typeof document === `undefined`) return null
+  const match = document.cookie.match(
+    new RegExp(
+      `(?:^|; )${cookieName(storagePrefix, SIDEBAR_STATE_COOKIE_SUFFIX)}=(true|false)`
+    )
+  )
+  return match ? match[1] === `true` : null
 }
 
 const SidebarProvider = React.forwardRef<
@@ -112,7 +181,24 @@ const SidebarProvider = React.forwardRef<
     ref
   ) => {
     const isMobile = useIsMobile()
+    const storagePrefix = useStoragePrefix()
     const [openMobile, setOpenMobile] = React.useState(false)
+
+    // The wrapper element that carries the `--sidebar-width` CSS variable.
+    // Held in a ref so a drag can update the width imperatively (see
+    // `previewWidthPx`) without going through React state.
+    const wrapperRef = React.useRef<HTMLDivElement | null>(null)
+    const setWrapperRef = React.useCallback(
+      (node: HTMLDivElement | null) => {
+        wrapperRef.current = node
+        if (typeof ref === `function`) {
+          ref(node)
+        } else if (ref) {
+          ref.current = node
+        }
+      },
+      [ref]
+    )
 
     const clampWidth = React.useCallback(
       (px: number) => Math.max(minWidthPx, Math.min(maxWidthPx, px)),
@@ -120,7 +206,7 @@ const SidebarProvider = React.forwardRef<
     )
 
     const [widthPx, _setWidthPx] = React.useState<number>(() => {
-      const stored = readWidthCookie()
+      const stored = readWidthCookie(storagePrefix)
       return Math.max(
         minWidthPx,
         Math.min(maxWidthPx, stored ?? defaultWidthPx)
@@ -131,7 +217,24 @@ const SidebarProvider = React.forwardRef<
       (px: number) => {
         const next = clampWidth(px)
         _setWidthPx(next)
-        document.cookie = `${SIDEBAR_WIDTH_COOKIE_NAME}=${next}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+        // Keep the imperative CSS var in sync so a subsequent drag reads the
+        // committed value even before React flushes the state update.
+        wrapperRef.current?.style.setProperty(`--sidebar-width`, `${next}px`)
+        document.cookie = `${cookieName(storagePrefix, SIDEBAR_WIDTH_COOKIE_SUFFIX)}=${next}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      },
+      [clampWidth, storagePrefix]
+    )
+
+    // Imperative, state-free width update for the hot drag path. Writes the
+    // clamped value straight to the wrapper's `--sidebar-width` variable so the
+    // sidebar tracks the cursor at pointermove frequency without re-rendering
+    // any `useSidebar()` consumer. The final value is committed to React state
+    // + cookie once on pointerup via `setWidthPx`.
+    const previewWidthPx = React.useCallback(
+      (px: number) => {
+        const next = clampWidth(px)
+        wrapperRef.current?.style.setProperty(`--sidebar-width`, `${next}px`)
+        return next
       },
       [clampWidth]
     )
@@ -143,7 +246,13 @@ const SidebarProvider = React.forwardRef<
 
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
-    const [_open, _setOpen] = React.useState(defaultOpen)
+    // Initialize lazily from the persisted cookie (falling back to the prop)
+    // so the collapsed/expanded state actually survives a reload — this is a
+    // Vite SPA, so nothing else reads the cookie the way a Next.js server
+    // component would.
+    const [_open, _setOpen] = React.useState<boolean>(
+      () => readStateCookie(storagePrefix) ?? defaultOpen
+    )
     const open = openProp ?? _open
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
@@ -155,9 +264,9 @@ const SidebarProvider = React.forwardRef<
         }
 
         // This sets the cookie to keep the sidebar state.
-        document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+        document.cookie = `${cookieName(storagePrefix, SIDEBAR_STATE_COOKIE_SUFFIX)}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
       },
-      [setOpenProp, open]
+      [setOpenProp, open, storagePrefix]
     )
 
     // Helper to toggle the sidebar.
@@ -174,6 +283,13 @@ const SidebarProvider = React.forwardRef<
           event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
           (event.metaKey || event.ctrlKey)
         ) {
+          // Don't hijack Ctrl/Cmd+B while the user is typing in an editable
+          // surface (input, textarea, contenteditable, or an embedded editor
+          // like Monaco/CodeMirror) — there it means "bold", not "toggle
+          // sidebar". Swallowing it would break the editor's own shortcut.
+          if (isEditableTarget(event.target)) {
+            return
+          }
           event.preventDefault()
           toggleSidebar()
         }
@@ -200,6 +316,7 @@ const SidebarProvider = React.forwardRef<
         appearance,
         widthPx,
         setWidthPx,
+        previewWidthPx,
         minWidthPx,
         maxWidthPx,
         defaultWidthPx,
@@ -216,6 +333,7 @@ const SidebarProvider = React.forwardRef<
         appearance,
         widthPx,
         setWidthPx,
+        previewWidthPx,
         minWidthPx,
         maxWidthPx,
         defaultWidthPx,
@@ -237,7 +355,7 @@ const SidebarProvider = React.forwardRef<
               `group/sidebar-wrapper flex min-h-svh w-full has-[[data-variant=inset]]:bg-sidebar`,
               className
             )}
-            ref={ref}
+            ref={setWrapperRef}
             {...props}
           >
             {children}
@@ -276,10 +394,27 @@ const Sidebar = React.forwardRef<
       resizable,
       widthPx,
       setWidthPx,
+      previewWidthPx,
       minWidthPx,
       maxWidthPx,
       defaultWidthPx,
     } = useSidebar()
+    const strings = useSidebarStrings()
+
+    // Cleanup for an in-flight drag. Stored in a ref so both `pointercancel`
+    // (fired when the browser takes over a touch/pen gesture) AND an unmount
+    // mid-drag tear down the window listeners and restore the page-wide
+    // cursor / user-select. Without this, a cancelled or interrupted drag
+    // leaked listeners across the app and left `userSelect: none` stuck until
+    // reload. Declared before the early returns below so the hook order stays
+    // stable across renders.
+    const resizeCleanupRef = React.useRef<(() => void) | null>(null)
+    React.useEffect(() => {
+      return () => {
+        resizeCleanupRef.current?.()
+        resizeCleanupRef.current = null
+      }
+    }, [])
 
     if (collapsible === `none`) {
       return (
@@ -311,8 +446,8 @@ const Sidebar = React.forwardRef<
             side={side}
           >
             <SheetHeader className={`sr-only`}>
-              <SheetTitle>Sidebar</SheetTitle>
-              <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+              <SheetTitle>{strings.sidebarTitle}</SheetTitle>
+              <SheetDescription>{strings.sidebarDescription}</SheetDescription>
             </SheetHeader>
             <div className={`flex h-full w-full flex-col`}>{children}</div>
           </SheetContent>
@@ -326,6 +461,8 @@ const Sidebar = React.forwardRef<
       if (!resizable || isMobile) return
       if (event.button !== 0) return
       event.preventDefault()
+      // A new drag supersedes any stale one still bound (defensive).
+      resizeCleanupRef.current?.()
       const startX = event.clientX
       const startWidth = widthPx
       const sign = side === `left` ? 1 : -1
@@ -334,18 +471,63 @@ const Sidebar = React.forwardRef<
       document.body.style.cursor = `col-resize`
       document.body.style.userSelect = `none`
 
+      // Track the latest previewed width so we can commit it once on release.
+      let latestWidth = startWidth
       const onMove = (ev: PointerEvent) => {
-        const next = startWidth + sign * (ev.clientX - startX)
-        setWidthPx(next)
+        // Hot path: write the CSS var imperatively (no React state / cookie),
+        // so a 200-item menu tree doesn't re-render on every pointermove.
+        latestWidth = previewWidthPx(startWidth + sign * (ev.clientX - startX))
       }
-      const onUp = () => {
+      const cleanup = () => {
         window.removeEventListener(`pointermove`, onMove)
-        window.removeEventListener(`pointerup`, onUp)
+        window.removeEventListener(`pointerup`, onEnd)
+        window.removeEventListener(`pointercancel`, onEnd)
         document.body.style.cursor = previousCursor
         document.body.style.userSelect = previousUserSelect
+        resizeCleanupRef.current = null
       }
+      const onEnd = () => {
+        // Commit the final width to React state + cookie exactly once.
+        setWidthPx(latestWidth)
+        cleanup()
+      }
+      // `pointercancel` is bound alongside `pointerup`: touch/pen drags can be
+      // cancelled by the browser (scroll takeover, gesture nav) and only ever
+      // emit `pointercancel`, never `pointerup`.
       window.addEventListener(`pointermove`, onMove)
-      window.addEventListener(`pointerup`, onUp)
+      window.addEventListener(`pointerup`, onEnd)
+      window.addEventListener(`pointercancel`, onEnd)
+      resizeCleanupRef.current = cleanup
+    }
+
+    // Keyboard resize: the handle advertises the ARIA window-splitter pattern
+    // (role="separator" + aria-valuemin/max/now), which REQUIRES arrow-key
+    // operability. Arrows nudge by RESIZE_KEYBOARD_STEP px in the same
+    // direction a drag would grow/shrink for this side; Home/End jump to the
+    // configured bounds. `setWidthPx` already clamps to [min, max].
+    const handleResizeKeyDown = (
+      event: React.KeyboardEvent<HTMLDivElement>
+    ) => {
+      if (!resizable || isMobile) return
+      const sign = side === `left` ? 1 : -1
+      switch (event.key) {
+        case `ArrowLeft`:
+          event.preventDefault()
+          setWidthPx(widthPx - sign * RESIZE_KEYBOARD_STEP)
+          break
+        case `ArrowRight`:
+          event.preventDefault()
+          setWidthPx(widthPx + sign * RESIZE_KEYBOARD_STEP)
+          break
+        case `Home`:
+          event.preventDefault()
+          setWidthPx(minWidthPx)
+          break
+        case `End`:
+          event.preventDefault()
+          setWidthPx(maxWidthPx)
+          break
+      }
     }
 
     const handleResizeDoubleClick = () => {
@@ -366,7 +548,14 @@ const Sidebar = React.forwardRef<
         {/* This is what handles the sidebar gap on desktop */}
         <div
           className={cn(
-            `relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear`,
+            `relative w-(--sidebar-width) bg-transparent duration-200 ease-linear`,
+            // Only animate the gap's width for the collapse/expand toggle. When
+            // `resizable`, every pointermove rewrites --sidebar-width, so a width
+            // transition would make the main content rubber-band ~200ms behind
+            // the cursor. The fixed sidebar excludes width from its transition
+            // for the same reason (see the `transition-[left,right]` branch
+            // below); mirror that here.
+            resizable ? `` : `transition-[width]`,
             `group-data-[collapsible=offcanvas]:w-0`,
             `group-data-[side=right]:rotate-180`,
             variant === `floating` || variant === `inset`
@@ -402,14 +591,22 @@ const Sidebar = React.forwardRef<
               data-sidebar={`resize-handle`}
               role={`separator`}
               aria-orientation={`vertical`}
+              aria-label={strings.dragToResize}
               aria-valuemin={minWidthPx}
               aria-valuemax={maxWidthPx}
               aria-valuenow={widthPx}
+              tabIndex={0}
               onPointerDown={handleResizePointerDown}
+              onKeyDown={handleResizeKeyDown}
               onDoubleClick={handleResizeDoubleClick}
-              title={`Drag to resize · double-click to reset`}
+              title={strings.dragToResize}
               className={cn(
+                // The visible bar stays 4px, but an `after:` pseudo widens the
+                // actual pointer/touch hit target to ~16px on each side without
+                // shifting layout (the pseudo is absolutely positioned).
                 `absolute inset-y-0 z-20 w-1 cursor-col-resize bg-transparent transition-colors hover:bg-sidebar-border active:bg-sidebar-border`,
+                `after:absolute after:inset-y-0 after:left-1/2 after:w-4 after:-translate-x-1/2 after:content-['']`,
+                `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset`,
                 side === `left` ? `right-0` : `left-0`,
                 `group-data-[collapsible=offcanvas]:hidden group-data-[collapsible=icon]:hidden`
               )}
@@ -427,6 +624,7 @@ const SidebarTrigger = React.forwardRef<
   React.ComponentProps<typeof Button>
 >(({ className, onClick, ...props }, ref) => {
   const { toggleSidebar } = useSidebar()
+  const { toggleSidebar: toggleSidebarLabel } = useSidebarStrings()
 
   return (
     <Button
@@ -442,7 +640,7 @@ const SidebarTrigger = React.forwardRef<
       {...props}
     >
       <PanelLeft />
-      <span className={`sr-only`}>Toggle Sidebar</span>
+      <span className={`sr-only`}>{toggleSidebarLabel}</span>
     </Button>
   )
 })
@@ -453,15 +651,16 @@ const SidebarRail = React.forwardRef<
   React.ComponentProps<`button`>
 >(({ className, ...props }, ref) => {
   const { toggleSidebar } = useSidebar()
+  const { toggleSidebar: toggleSidebarLabel } = useSidebarStrings()
 
   return (
     <button
       ref={ref}
       data-sidebar={`rail`}
-      aria-label={`Toggle Sidebar`}
+      aria-label={toggleSidebarLabel}
       tabIndex={-1}
       onClick={toggleSidebar}
-      title={`Toggle Sidebar`}
+      title={toggleSidebarLabel}
       className={cn(
         `absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[side=left]:-right-4 group-data-[side=right]:left-0 sm:flex`,
         `[[data-side=left]_&]:cursor-w-resize [[data-side=right]_&]:cursor-e-resize`,
@@ -859,7 +1058,7 @@ const SidebarMenuSkeleton = React.forwardRef<
         />
       )}
       <Skeleton
-        className={`h-4 max-w-[--skeleton-width] flex-1`}
+        className={`h-4 max-w-(--skeleton-width) flex-1`}
         data-sidebar={`menu-skeleton-text`}
         style={
           {

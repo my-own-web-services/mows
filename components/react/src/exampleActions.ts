@@ -9,6 +9,7 @@ import {
     Trash2
 } from "lucide-react";
 import { createElement } from "react";
+import { requestAlert } from "../lib/components/appShell/modalHandler/imperativeRequests";
 import {
     Action,
     ActionVisibility,
@@ -174,7 +175,12 @@ export const exampleActions: Action[] = [
                     }),
                     executeAction: () => {
                         const t = exampleTranslationRef.current;
-                        alert(t?.example.greetAlert ?? `Hello`);
+                        if (!t) return;
+                        void requestAlert({
+                            title: t.example.greetTitle,
+                            description: t.example.greetAlert,
+                            severity: `info`
+                        });
                     }
                 }
             ]

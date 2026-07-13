@@ -1,0 +1,12 @@
+{
+ "title": "Hardcoded English aria-label `More` on the message action menu — not even overridable via ChatStrings",
+ "file": "lib/components/chat/Chat/MessageRow.tsx:497",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "`aria-label={`More`}` (MessageRow.tsx:497) is the ONLY accessible name of the per-message dropdown trigger (Edit/Reply/Delete). Every other action label goes through `strings` (e.g. `aria-label={strings.react}` at 440); this one is a literal, so no locale — not even the `strings` escape hatch — can translate it. Rule 4 explicitly counts hardcoded aria-labels.",
+ "recommendation": "Add a `moreActions` key to ChatStrings/DEFAULT_CHAT_STRINGS (and both locale files once Chat is wired to the Translation system) and use it for aria-label + title.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 296
+}

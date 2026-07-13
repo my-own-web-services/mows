@@ -33,17 +33,20 @@ const monacoLanguageFor = (lang: CodeViewerLanguage | undefined): string => {
     }
 };
 
-// Activate the requested theme exactly once per id. shikiToMonaco
-// registers the theme via `monaco.editor.defineTheme()` under our
-// canonical id (e.g. `one-dark-nx`); `setTheme` then injects the
-// `.monaco-editor .mtkN { color: … }` rules that `colorize()` HTML
-// relies on.
-const activatedThemes = new Set<string>();
+// Track the last theme activated via `setTheme`. shikiToMonaco registers
+// themes via `monaco.editor.defineTheme()` but `setTheme` injects the
+// single global set of `.mtkN { color: … }` CSS rules that `colorize()`
+// HTML relies on. Using a Set caused a bug: switching A→B→A skipped the
+// final setTheme(A) call because A was already in the Set, so all
+// colorized snippets would keep rendering with B's colors until reload.
+// Using a single `lastSetThemeId` variable ensures the correct theme is
+// always active when the themeId changes.
+let lastSetThemeId: string | null = null;
 
 const ensureThemeStyles = (themeId: string): void => {
-    if (activatedThemes.has(themeId)) return;
+    if (lastSetThemeId === themeId) return;
     monaco.editor.setTheme(themeId);
-    activatedThemes.add(themeId);
+    lastSetThemeId = themeId;
 };
 
 // Module-level cache of colorize results, keyed on the same triple that
@@ -206,8 +209,16 @@ const MonacoColorizer = (props: CodeSnippetProps) => {
         );
     }
 
+    const blockAriaLabel = mowsContext?.t.codeSnippet.blockAriaLabel ?? `Code snippet`;
+
     return (
         <pre
+            // tabIndex={0} lets keyboard-only users scroll horizontally when long
+            // lines exceed the viewport width — required by the axe
+            // scrollable-region-focusable rule.
+            tabIndex={0}
+            role={`group`}
+            aria-label={blockAriaLabel}
             className={cn(
                 `CodeSnippet overflow-auto rounded-md border bg-muted/40 px-3 py-2 font-mono text-sm leading-relaxed`,
                 className

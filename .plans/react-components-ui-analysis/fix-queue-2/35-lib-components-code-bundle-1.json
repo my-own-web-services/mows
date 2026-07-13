@@ -1,0 +1,46 @@
+{
+ "component": "lib/components/code (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 2,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "CodeSnippet block mode renders a scrollable <pre> that keyboard users cannot scroll",
+   "file": "lib/components/code/codeSnippet/MonacoColorizer.tsx:210",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`<pre className={cn(`CodeSnippet overflow-auto rounded-md border ...`)}>` (also the Suspense fallback in CodeSnippet.tsx:40-48). With long unwrapped lines the block scrolls horizontally, but the element has no `tabIndex={0}`, so keyboard-only users can never reach or scroll the clipped content — the exact axe `scrollable-region-focusable` violation the project's e2e quality gates check for. WeatherExpandable's forecast strip already solved this with `tabIndex={0} role=\"group\" aria-label` (A11Y-7), so the library is internally inconsistent.",
+   "recommendation": "Mirror the A11Y-7 fix: add `tabIndex={0}` plus an accessible name (e.g. `role=\"group\"` + translated label, or `aria-label`) to the block-mode `<pre>` in both MonacoColorizer and the FallbackBlock.",
+   "source": "a11y:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 111
+  },
+  {
+   "title": "MonacoColorizer memoizes setTheme per id forever — switching code theme back leaves snippets rendered in the wrong theme's colors",
+   "file": "lib/components/code/codeSnippet/MonacoColorizer.tsx:41",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "`const activatedThemes = new Set<string>(); const ensureThemeStyles = (themeId) => { if (activatedThemes.has(themeId)) return; monaco.editor.setTheme(themeId); ... }`. `monaco.editor.setTheme` swaps the single global `.mtkN` CSS rule set, so only one theme's colors are active at a time. Switching the code theme A→B→A (via CodeThemePicker in PrimaryMenu) calls setTheme(A), setTheme(B), then nothing — A is already in the Set — so on any page containing only `<CodeSnippet>`s (doc prose pages, no live Monaco editor to re-assert its `theme` prop) all colorized HTML (including cache hits keyed on themeId A) keeps rendering with theme B's colors until reload.",
+   "recommendation": "Replace the Set with a `let lastSetThemeId: string | null` and call `monaco.editor.setTheme(themeId)` whenever it differs; the colorize effect already re-runs on themeId change, so this makes re-activation cheap and correct.",
+   "source": "react:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 125
+  },
+  {
+   "title": "ExpandableCode tears down and recreates its ResizeObserver on every parent render",
+   "file": "lib/components/code/expandableCode/ExpandableCode.tsx:61",
+   "severity": "info",
+   "category": "PERF",
+   "evidence": "The measure effect depends on `[collapsedHeight, children]`. `children` is a ReactNode whose element identity changes on every parent re-render, so the effect disconnects the observer, constructs a new `ResizeObserver`, re-observes and re-measures each time any ancestor re-renders — pure churn on doc pages that stack dozens of ExpandableCode instances and re-render on theme/language switches.",
+   "recommendation": "Depend on `[collapsedHeight]` only — the ResizeObserver already fires when the observed element's size changes because of new children, which is the signal actually needed; keep a manual `measure()` call in the effect body for the initial value.",
+   "source": "react:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 132
+  }
+ ]
+}

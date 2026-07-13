@@ -31,5 +31,5 @@
             "@/*": ["./lib/*"]
         }
     },
-    "include": ["src", "lib/**/*.test.tsx", "lib/**/*.test.ts"]
+    "include": ["src", "lib/vite-env.d.ts", "lib/**/*.test.tsx", "lib/**/*.test.ts"]
 }

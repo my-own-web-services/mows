@@ -1,0 +1,12 @@
+{
+ "title": "Lyrics: every clickable line is a tabIndex=0 tab stop — a long song injects hundreds of tab stops",
+ "file": "lib/components/files/lyrics/Lyrics.tsx:230",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "When onSeek is set, every `<li>` gets `role: `button`, tabIndex: 0` (lines 230-243). Typical LRC files have 50-200+ lines, so a keyboard user tabbing from the audio player to the next control must press Tab once per lyric line. The only focus indicator is `focus-visible:bg-accent ... focus-visible:outline-none` (line 214) — a background-tint-only replacement that is weak against the hover style which is identical (`hover:bg-accent`).",
+ "recommendation": "Use a roving-tabindex listbox/grid pattern: one tab stop for the lyrics container, ArrowUp/ArrowDown to move an active descendant between lines, Enter/Space to seek. Add a distinct focus-visible ring (e.g. `focus-visible:ring-2 focus-visible:ring-ring`) so keyboard focus is distinguishable from hover.",
+ "source": "a11y:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 67
+}

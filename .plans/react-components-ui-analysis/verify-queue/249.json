@@ -1,0 +1,12 @@
+{
+ "title": "Canvas editing (censor, crop, spot) is pointer-only: interactive overlay divs with no role, tabIndex, or keyboard path",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:2282",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "The censor overlay (line 2283 `<div ref={overlayRef} ... onPointerDown={handleCensorPointerDown} ...>`), spot overlay (line 2324), and crop overlays (lines 2523/2533) are plain divs with pointer handlers and no `role`, no `tabIndex`, and no keyboard handlers. There is no keyboard way to create, move, resize, or rotate a censor region, adjust the crop rectangle position, or place/move a heal spot (regions/strokes can only be selected+deleted from the sidebar list; crop only via aspect presets). Violates project rules 1 (clickable div without role+tabIndex outside ui/) and 6 (keyboard operability).",
+ "recommendation": "Give the selected region/crop a keyboard path: focusable overlay (tabIndex=0, role=\"application\" or per-handle buttons), arrow keys to nudge position, Shift+arrows to resize, brackets or +/- for rotation, and document the pattern. At minimum, arrow-key nudging of the selected region/crop plus a keyboard-placeable spot at the canvas centre would close the biggest gap.",
+ "source": "deep:imageEditor-ux",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 249
+}

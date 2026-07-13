@@ -1,0 +1,17 @@
+{
+ "title": "Docs example ships ground-truth console.log instrumentation firing on every edit",
+ "file": "src/examples/imageEditor/Default.tsx:37",
+ "severity": "info",
+ "category": "DOC",
+ "evidence": "The public DocPage example logs on every heal-spot change: `console.log(\"📍 ImageEditor — ${spots.length} marked spot(s). Copy the next line as ground truth:\"); console.log(\"SPOTS_GROUND_TRUTH ...\")` (Default.tsx:28-46). This was dev tooling for tuning the dust detector; since example source is rendered verbatim in the docs (?raw import), every reader sees — and every demo interaction spams — debug output.",
+ "recommendation": "Remove the ground-truth logging block from the example (keep it in a non-doc dev harness or behind an env flag if still needed for detector tuning).",
+ "source": "deep:imageEditor-core",
+ "mergedSources": [
+  "deep:imageEditor-core",
+  "deep:imageEditor-ux",
+  "docs-site"
+ ],
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 246
+}

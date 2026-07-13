@@ -1,0 +1,7 @@
+{
+    "i": 0,
+    "lens": "CONTEXTUAL",
+    "isReal": true,
+    "adjustedSeverity": "major",
+    "reasoning": "Verified against current code: CopyValueButton.tsx:60-76 is a <div onClick> with no role/tabIndex/onKeyDown, aria-hidden icons, and hardcoded English 'Copied!'/'Copied' (lines 42, 75). Context does not neutralise it — the repo's CLAUDE.md forbids raw interactive controls, and the axe e2e gate cannot detect JS click handlers on divs. Tests (CopyValueButton.test.tsx) query by CSS class, no keyboard coverage. One callsite is mitigated: PrimaryMenu.tsx:251-254 wraps it in Radix DropdownMenuItem asChild (role=menuitem, keyboard reachable, translated label). But CommandBlock.tsx:79-82 (every DocPage) renders it nameless and keyboard-unreachable, and it is a public export (main.ts:327). Downgrade to major: copy is a secondary affordance and the value remains selectable text, so no primary flow is unusable."
+}

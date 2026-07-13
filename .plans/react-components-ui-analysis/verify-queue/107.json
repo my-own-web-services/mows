@@ -1,0 +1,16 @@
+{
+ "title": "ModalHandler/ImperativeModalSlot misuse aria-describedby={undefined} on empty DialogDescription elements",
+ "file": "lib/components/appShell/modalHandler/ModalHandler.tsx:41",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`<DialogDescription aria-describedby={undefined} />` repeated for five core modals (lines 41, 52, 63, 74, 109) and again in ImperativeModalSlot.tsx:106. `aria-describedby={undefined}` is meaningful only on `DialogContent` (it suppresses Radix's wiring); on the Description element it is a no-op. The result is an empty `<p data-slot=\"dialog-description\">` that DialogContent's `aria-describedby` still points at, so screen readers get an empty description instead of none, plus stray empty paragraphs in the dialog layout.",
+ "recommendation": "Remove the empty `<DialogDescription/>` elements and pass `aria-describedby={undefined}` on the corresponding `<DialogContent>` instead (or provide a real translated description — e.g. the history and keyboard-shortcuts modals could reuse their panel intro strings).",
+ "source": "a11y:shell-nav-misc",
+ "mergedSources": [
+  "a11y:shell-nav-misc",
+  "framework-arch"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 107
+}

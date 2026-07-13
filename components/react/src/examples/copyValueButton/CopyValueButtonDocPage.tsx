@@ -67,6 +67,18 @@ const PROPS: PropRow[] = [
         description: `Native tooltip text shown on hover when the button is not in its "Copied!" state.`
     },
     {
+        name: `copyLabel`,
+        type: `string`,
+        default: `"Copy"`,
+        description: `Accessible name (aria-label) used when no visible label is rendered, so the icon-only button is never nameless. Route through the Translation system in localized apps.`
+    },
+    {
+        name: `copiedLabel`,
+        type: `string`,
+        default: `"Copied"`,
+        description: `Announced via a visually-hidden live region and shown in the tooltip after a successful copy.`
+    },
+    {
         name: `toastOnCopy`,
         type: `boolean | string`,
         default: `—`,
@@ -131,38 +143,44 @@ const buildBehaviourEntries = (
     {
         statement: statements.omitsLabelWhenAbsent,
         testFile: TEST_FILE,
-        testName: `omits the label when none is provided`,
+        testName: `omits the visible label when none is provided`,
         testLine: 34
+    },
+    {
+        statement: statements.accessibleButtonName,
+        testFile: TEST_FILE,
+        testName: `is a real button reachable and named for assistive tech`,
+        testLine: 41
     },
     {
         statement: statements.writesClipboardOnClick,
         testFile: TEST_FILE,
         testName: `writes the value to the clipboard on click`,
-        testLine: 39
+        testLine: 66
     },
     {
         statement: statements.showsCopiedTitleTransient,
         testFile: TEST_FILE,
         testName: `shows the copied title for ~1.5s after a copy`,
-        testLine: 46
+        testLine: 73
     },
     {
         statement: statements.firesToastWhenTrue,
         testFile: TEST_FILE,
         testName: `fires a toast when toastOnCopy is true`,
-        testLine: 62
+        testLine: 94
     },
     {
         statement: statements.usesProvidedToastMessage,
         testFile: TEST_FILE,
         testName: `uses the provided string as the toast message`,
-        testLine: 71
+        testLine: 103
     },
     {
         statement: statements.noToastWhenOmitted,
         testFile: TEST_FILE,
         testName: `does not fire a toast when toastOnCopy is omitted`,
-        testLine: 84
+        testLine: 116
     }
 ];
 

@@ -469,6 +469,144 @@ describe(`<Lyrics>`, () => {
         const active = lines.find((l) => l.getAttribute(`data-active`) === `true`);
         expect(active).toHaveTextContent(`Living for today`);
     });
+
+    // Finding 67 — roving-tabindex: the interactive list must expose
+    // exactly one Tab stop so a keyboard user traversing the page does
+    // not have to press Tab once per lyric line.
+    it(`exposes exactly one Tab stop when onSeek is provided (roving-tabindex)`, () => {
+        render(<Lyrics source={SAMPLE_LRC} currentTime={0} onSeek={vi.fn()} />);
+        const lines = screen.getAllByTestId(`lyrics-line`);
+        const tabZero = lines.filter((l) => l.getAttribute(`tabindex`) === `0`);
+        const tabMinusOne = lines.filter((l) => l.getAttribute(`tabindex`) === `-1`);
+        expect(tabZero).toHaveLength(1);
+        expect(tabMinusOne).toHaveLength(lines.length - 1);
+    });
+
+    it(`ArrowDown on the list moves the roving Tab stop to the next line`, () => {
+        render(<Lyrics source={SAMPLE_LRC} currentTime={0} onSeek={vi.fn()} />);
+        const lines = screen.getAllByTestId(`lyrics-line`);
+        const list = lines[0].parentElement!;
+        // Initially line 0 is the roving Tab stop (activeIndex=0 at time=0).
+        expect(lines[0]).toHaveAttribute(`tabindex`, `0`);
+        fireEvent.keyDown(list, { key: `ArrowDown` });
+        expect(lines[1]).toHaveAttribute(`tabindex`, `0`);
+        expect(lines[0]).toHaveAttribute(`tabindex`, `-1`);
+    });
+
+    it(`ArrowUp on the list moves the roving Tab stop to the previous line`, () => {
+        // currentTime=6 -> line 1 active -> rovingIndex initialises to 1.
+        render(<Lyrics source={SAMPLE_LRC} currentTime={6} onSeek={vi.fn()} />);
+        const lines = screen.getAllByTestId(`lyrics-line`);
+        const list = lines[0].parentElement!;
+        expect(lines[1]).toHaveAttribute(`tabindex`, `0`);
+        fireEvent.keyDown(list, { key: `ArrowUp` });
+        expect(lines[0]).toHaveAttribute(`tabindex`, `0`);
+        expect(lines[1]).toHaveAttribute(`tabindex`, `-1`);
+    });
+
+    it(`ArrowDown does not move past the last line`, () => {
+        render(<Lyrics source={SAMPLE_LRC} currentTime={999} onSeek={vi.fn()} />);
+        const lines = screen.getAllByTestId(`lyrics-line`);
+        const lastIndex = lines.length - 1;
+        const list = lines[0].parentElement!;
+        // Press ArrowDown many times — should clamp at the last line.
+        for (let i = 0; i < 20; i++) {
+            fireEvent.keyDown(list, { key: `ArrowDown` });
+        }
+        expect(lines[lastIndex]).toHaveAttribute(`tabindex`, `0`);
+    });
+
+    it(`interactive lines carry a distinct focus-visible ring (not just bg-accent)`, () => {
+        render(<Lyrics source={SAMPLE_LRC} currentTime={0} onSeek={vi.fn()} />);
+        const lines = screen.getAllByTestId(`lyrics-line`);
+        for (const line of lines) {
+            expect(line).toHaveClass(`focus-visible:ring-2`);
+            expect(line).toHaveClass(`focus-visible:ring-ring`);
+        }
+    });
+
+    // Finding 71 — prefers-reduced-motion: auto-scroll must not
+    // animate when the OS accessibility setting requests less motion.
+    it(`uses instant scroll when prefers-reduced-motion: reduce is active`, () => {
+        const scrollToSpy = vi.fn();
+        Object.defineProperty(HTMLElement.prototype, `scrollTo`, {
+            configurable: true,
+            value: scrollToSpy
+        });
+        const origMatchMedia = window.matchMedia;
+        Object.defineProperty(window, `matchMedia`, {
+            configurable: true,
+            writable: true,
+            value: vi.fn().mockReturnValue({ matches: true })
+        });
+
+        render(<Lyrics source={SAMPLE_LRC} currentTime={6} />);
+
+        // All scrollTo calls must use a non-smooth behavior.
+        expect(scrollToSpy).toHaveBeenCalled();
+        for (const [arg] of scrollToSpy.mock.calls as [{ behavior?: string }][]) {
+            expect(arg.behavior).not.toBe(`smooth`);
+        }
+
+        // Restore
+        Object.defineProperty(window, `matchMedia`, {
+            configurable: true,
+            writable: true,
+            value: origMatchMedia
+        });
+        Object.defineProperty(HTMLElement.prototype, `scrollTo`, {
+            configurable: true,
+            value: vi.fn()
+        });
+    });
+
+    it(`uses smooth scroll when prefers-reduced-motion is not set`, () => {
+        const scrollToSpy = vi.fn();
+        Object.defineProperty(HTMLElement.prototype, `scrollTo`, {
+            configurable: true,
+            value: scrollToSpy
+        });
+        const origMatchMedia = window.matchMedia;
+        Object.defineProperty(window, `matchMedia`, {
+            configurable: true,
+            writable: true,
+            value: vi.fn().mockReturnValue({ matches: false })
+        });
+
+        render(<Lyrics source={SAMPLE_LRC} currentTime={6} />);
+
+        expect(scrollToSpy).toHaveBeenCalled();
+        for (const [arg] of scrollToSpy.mock.calls as [{ behavior?: string }][]) {
+            expect(arg.behavior).toBe(`smooth`);
+        }
+
+        // Restore
+        Object.defineProperty(window, `matchMedia`, {
+            configurable: true,
+            writable: true,
+            value: origMatchMedia
+        });
+        Object.defineProperty(HTMLElement.prototype, `scrollTo`, {
+            configurable: true,
+            value: vi.fn()
+        });
+    });
+
+    // Finding 82 — overflow protection: long unbreakable words in LRC
+    // content must not escape the component boundaries.
+    it(`adds break-words to every line so long tokens cannot overflow`, () => {
+        render(<Lyrics source={SAMPLE_LRC} currentTime={0} />);
+        const lines = screen.getAllByTestId(`lyrics-line`);
+        for (const line of lines) {
+            expect(line).toHaveClass(`break-words`);
+        }
+    });
+
+    it(`outer container carries overflow-hidden to clip any remaining overflow`, () => {
+        render(<Lyrics source={SAMPLE_LRC} currentTime={0} />);
+        const root = screen.getByTestId(`lyrics`);
+        expect(root).toHaveClass(`overflow-hidden`);
+    });
 });
 
 describe(`formatLrcTime`, () => {

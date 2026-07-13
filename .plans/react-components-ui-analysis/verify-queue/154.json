@@ -1,0 +1,12 @@
+{
+ "title": "Calendar passes inline-defined components (Root, Chevron, CaptionLabel, WeekNumber) to DayPicker — whole subtree remounts on every Calendar re-render; this is the node-replacement race the pointerdown hack papers over",
+ "file": "lib/components/ui/calendar.tsx:211",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "`components={{ Root: ({ className, rootRef, ...rootProps }) => {...}, Chevron: (...) => {...}, WeekNumber: (...) => {...}, ...(captionLayout === `label` && { CaptionLabel: (...) => {...} }) }}` (lines 211-299) creates new component types on every render. React reconciles by type identity, so any Calendar re-render (month navigation via setInternalMonth, yearPickerOpen/decadeStart changes, or any parent re-render of a controlled calendar) unmounts and remounts the entire DayPicker DOM under Root (~42 buttons torn down and rebuilt), forcing focus to be re-established by CalendarDayButton's focus effect. This exact class of mid-gesture DOM replacement is what the comment at line 408-410 ('setFocused() ... can replace the button DOM node before the browser fires the native click event') worked around by moving selection to pointerdown.",
+ "recommendation": "Hoist Root, Chevron and WeekNumber to module scope; make CaptionLabel a stable component that receives handleYearClick via context or a ref. With stable component identities the native click contract works again and the pointerdown workaround (and its keyboard breakage) can be removed.",
+ "source": "react:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 154
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Grid arrow-key off-by-ones make the first and last cells unreachable",
+ "file": "lib/components/list/ResourceList/rowHandlers/Grid.tsx:191",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "ArrowUp: `const mb = lastSelectedItemIndex - this.gridColumnCount; return mb > 0 ? mb : <wrap to bottom>` — when mb === 0 (moving up from the cell directly below item 0) it wraps to the bottom row instead of selecting item 0; should be mb >= 0. ArrowDown (199-202): `return mb < lastItemIndex ? mb : <wrap to top>` — when mb === lastItemIndex the very last item is skipped and selection wraps to the top; should be mb <= lastItemIndex.",
+ "recommendation": "Change the comparisons to `mb >= 0` and `mb <= lastItemIndex`; add grid keyboard-navigation tests covering the top-left and bottom-right cells (Grid currently has no rowHandler tests at all).",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 281
+}

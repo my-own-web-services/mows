@@ -147,7 +147,29 @@ assert(
     )} — heavy components should remain distinguishable in their total fetched payload`
 );
 
-// --- Orphan-asset warning (non-blocking) ---
+// --- Orphan-asset hard assertion (button scenario) ---
+//
+// `button` only imports a single React component — it should have no
+// orphan assets. In practice, Rollup's asset-emitter runs before dead-code
+// elimination, so worker files referenced via `new URL(...)` inside lazy
+// chunks that are transitively reachable from the library barrel end up
+// being copied even when the referencing code is tree-shaken. We cap the
+// acceptable orphan budget at 10 MB (raw, uncompressed) so any NEW orphan
+// sources are caught immediately. The Monaco + editEngine workers currently
+// account for ~9.4 MB; reduce this limit as those are fixed.
+const buttonOrphan = totalRaw(`button`) - reachJsRaw(`button`) - data[`button`].reachable.css.raw;
+assert(
+    `button orphan assets < 10 MB (raw) — no new worker/asset leaks`,
+    buttonOrphan < 10 * 1024 * 1024,
+    `button orphan = ${fmt(buttonOrphan)} (raw ${buttonOrphan} bytes). ` +
+        `This means new \`new URL(..., import.meta.url)\` / \`?worker\` references ` +
+        `have been added to modules reachable from the library barrel, bloating ` +
+        `every consumer's deploy artifact. Fix: isolate the asset reference inside ` +
+        `a dynamically-imported module that is NOT reachable when CodeViewer is ` +
+        `tree-shaken. See e2e/treeshake/README.md for the full diagnosis.`
+);
+
+// --- Orphan-asset warning (non-blocking, all scenarios) ---
 
 const ORPHAN_THRESHOLD = 100 * 1024;
 const orphans = [];

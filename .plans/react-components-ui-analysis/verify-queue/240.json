@@ -1,0 +1,12 @@
+{
+ "title": "First ~250 ms after decode renders the preview at edge 0 → a 1×1 canvas flash on every open",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:658",
+ "severity": "minor",
+ "category": "PERF",
+ "evidence": "`const [committedPreviewEdge, setCommittedPreviewEdge] = useState(previewEdge);` initialises to 0 because `previewEdge` is 0 while `imgDimensions` is null (ImageEditor.tsx:644-650). When dimensions arrive, the debounce effect waits 250 ms before committing the real tier (ImageEditor.tsx:659-663), but the redraw effect fires immediately with edge 0: worker `ensureScaled(0)` computes `scale = 0/longEdge` → a 1×1 render (editEngine.worker.ts:118-120), and the JS fallback `derivePreviewSource(full, 0)` likewise returns 1×1 (previewSource.ts:41-42). Every open (and source switch) shows an essentially blank canvas for the debounce window plus wastes one full worker render.",
+ "recommendation": "Commit the first real preview edge immediately (skip the 250 ms debounce when `committedPreviewEdge === 0` or when the previous value was for another source), and/or make the redraw effect skip rendering while the committed edge is 0.",
+ "source": "deep:imageEditor-core",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 240
+}

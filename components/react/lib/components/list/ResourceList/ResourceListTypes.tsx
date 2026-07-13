@@ -17,6 +17,12 @@ export interface ListResourceRequestBody {
     limit: number;
     sortBy: string;
     sortDirection: SortDirection;
+    /**
+     * The committed search term, forwarded from the list's
+     * `commitSearch(term)`. Empty string when no search is active. The
+     * data source is responsible for applying it server-side.
+     */
+    search: string;
 }
 
 export enum LoadItemMode {
@@ -104,8 +110,6 @@ export type ResourceListHandlersOnRefresh = () => void;
 
 export type ResourceListHandlersOnListTypeChange = (listType: string) => void;
 
-export type ResourceListHandlersOnCreateClick = () => void;
-
 export type ResourceListHandlersOnSelect<ResourceType> = (
     selectedItems: ResourceType[],
     lastSelectedItem: ResourceType | undefined
@@ -133,7 +137,6 @@ export interface ResourceListHandlers<ResourceType> {
     readonly onSearch?: ResourceListHandlersOnSearch;
     readonly onRefresh?: ResourceListHandlersOnRefresh;
     readonly onListTypeChange?: ResourceListHandlersOnListTypeChange;
-    readonly onCreateClick?: ResourceListHandlersOnCreateClick;
     readonly onSelect?: ResourceListHandlersOnSelect<ResourceType>;
     /**
      * Fires when the user right-clicks a row. The default behaviour
@@ -187,6 +190,12 @@ export interface RowComponentData<ResourceType> {
     readonly total_count: number;
     readonly handlers: {
         readonly onItemClick: ResourceListRowHandlersOnClick<ResourceType>;
+        /**
+         * Additively toggles a single item's selection. Wired to the
+         * per-row selection checkbox so it can toggle without faking a
+         * modifier key on a synthetic mouse event.
+         */
+        readonly onToggleSelect?: (index: number, item: ResourceType) => void;
     };
     readonly functions: {
         readonly getSelectedItems: ResourceListGetSelectedItems<ResourceType>;

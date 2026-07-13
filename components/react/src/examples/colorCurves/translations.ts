@@ -59,6 +59,7 @@ export interface ColorCurvesTranslation {
         resetChannelRestoresIdentity: string;
         resetAllRestoresIdentity: string;
         clickAddsPoint: string;
+        addPointButtonInserts: string;
         deleteRemovesPoint: string;
         disabledPreventsInput: string;
       };
@@ -150,6 +151,7 @@ export const colorCurvesEn: ColorCurvesTranslation = {
         resetChannelRestoresIdentity: `Reset channel button restores the active channel to the identity curve.`,
         resetAllRestoresIdentity: `Reset all button restores every channel to the identity curve.`,
         clickAddsPoint: `Clicking empty space on the surface adds a control point.`,
+        addPointButtonInserts: `The Add point button (keyboard-accessible alternative to click-on-surface) inserts a point in the widest gap and moves focus to it for arrow-key editing.`,
         deleteRemovesPoint: `Pressing Delete on a focused non-endpoint point removes it.`,
         disabledPreventsInput: `disabled prop hides pointer interaction and disables the action buttons.`,
       },
@@ -244,6 +246,7 @@ export const colorCurvesDe: ColorCurvesTranslation = {
         resetChannelRestoresIdentity: `Kanal zurücksetzen stellt den aktiven Kanal auf die Identitätskurve zurück.`,
         resetAllRestoresIdentity: `Alle zurücksetzen stellt jeden Kanal auf die Identitätskurve zurück.`,
         clickAddsPoint: `Klick auf leere Fläche fügt einen Kontrollpunkt hinzu.`,
+        addPointButtonInserts: `Der Punkt-hinzufügen-Button (tastaturbedienbare Alternative zum Klick auf die Fläche) fügt einen Punkt in der größten Lücke ein und setzt den Fokus für die Bearbeitung per Pfeiltasten darauf.`,
         deleteRemovesPoint: `Entf-Taste auf einem fokussierten Nicht-Endpunkt entfernt diesen.`,
         disabledPreventsInput: `disabled-Prop versteckt Pointer-Interaktion und deaktiviert die Action-Buttons.`,
       },

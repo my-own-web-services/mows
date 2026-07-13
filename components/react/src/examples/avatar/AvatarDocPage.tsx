@@ -214,6 +214,10 @@ export const AvatarDocPage = () => {
                 </ExpandableCode>
             </DocSection>
 
+            {/* RTL prose-only (contract-blessed skip): Avatar is provably
+                direction-agnostic — a circular monogram/image has no
+                directional layout to flip, so a dir="rtl" ExampleCard would
+                render identically to the LTR one. */}
             <DocSection id={ANCHOR.rtl} title={doc.rtl.title} description={doc.rtl.body} />
 
             <DocSection

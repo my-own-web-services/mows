@@ -13,6 +13,7 @@ import {
 import {
     forwardRef,
     useCallback,
+    useContext,
     useEffect,
     useImperativeHandle,
     useMemo,
@@ -23,6 +24,7 @@ import {
     type ReactNode
 } from "react";
 import { cn } from "@/lib/utils";
+import { MowsContext } from "../../../lib/mowsContext/MowsContext";
 import { Button } from "../../ui/button";
 import { Slider } from "../../ui/slider";
 import {
@@ -192,11 +194,32 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
         },
         ref
     ) => {
+    // Pick up translated control labels (`t.audioPlayer.*`) when the player
+    // is rendered inside a <MowsProvider>; fall back to the English defaults
+    // otherwise. Explicit `props.strings` wins over both — same precedence as
+    // VideoViewer (#77).
+    const mows = useContext(MowsContext);
+    const contextStrings = mows?.t?.audioPlayer;
     const t = useMemo(
-        () => ({ ...DEFAULT_AUDIO_PLAYER_STRINGS, ...strings }),
-        [strings]
+        () => ({
+            ...DEFAULT_AUDIO_PLAYER_STRINGS,
+            ...(contextStrings ?? {}),
+            ...strings
+        }),
+        [contextStrings, strings]
     );
-    const audioRef = useRef<HTMLAudioElement>(null);
+    const audioRef = useRef<HTMLAudioElement | null>(null);
+    // The event-listener effect keys on the live element identity so a
+    // variant switch (which reconciles the shared <audio> at a different
+    // child index and can remount it) re-binds all listeners to the new
+    // node instead of leaving them orphaned on the dead one (#90). A stable
+    // `key` on the <audio> below additionally lets React preserve the same
+    // element across variants so playback itself doesn't reset.
+    const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null);
+    const setAudioNode = useCallback((node: HTMLAudioElement | null): void => {
+        audioRef.current = node;
+        setAudioEl(node);
+    }, []);
     const [status, setStatus] = useState<PlayerStatus>(INITIAL_STATUS);
     // While the user is mid-drag on the waveform, hold the seek value
     // locally and only commit to the audio element on release. Writing
@@ -216,7 +239,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
     // `setStatus` and there's no listener-leak hazard from staggered
     // attach/detach.
     useEffect(() => {
-        const el = audioRef.current;
+        const el = audioEl;
         if (!el) return;
 
         const onLoaded = () => {
@@ -292,7 +315,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
             el.removeEventListener(`ended`, onEndedEvt);
             el.removeEventListener(`error`, onErr);
         };
-    }, []);
+    }, [audioEl]);
 
     const togglePlay = useCallback((): void => {
         const el = audioRef.current;
@@ -394,15 +417,42 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
         el.playbackRate = rate;
     }, []);
 
-    const handleWaveformScrub = useCallback(
+    // Visual-only scrub: update the waveform playhead without touching
+    // audio.currentTime. Waveform fires this on every pointermove and on
+    // pointerDown so the thumb tracks the pointer in real time.
+    const handleWaveformScrubProgress = useCallback((ratio: number): void => {
+        setScrubProgress(ratio);
+    }, []);
+
+    // Commit-on-release: only write to audio.currentTime once the user
+    // lifts the pointer (or completes a keyboard step). This avoids the
+    // seek-thrash on HTTP-range sources described in the design note above.
+    const handleWaveformScrubCommit = useCallback(
         (ratio: number): void => {
             const el = audioRef.current;
             if (!el || !el.duration) return;
-            setScrubProgress(ratio);
             seekTo(ratio * el.duration);
         },
         [seekTo]
     );
+
+    // Reset time-sensitive status when the source URL changes. Volume, muted,
+    // and playbackRate are device-level preferences and are preserved. The
+    // previous track's currentTime, duration, and error belong only to the old
+    // source — showing them for the new track is misleading, especially when
+    // `preload="none"` means `loadedmetadata` never fires until the user hits
+    // play.
+    useEffect(() => {
+        setStatus((s) => ({
+            ...s,
+            playing: false,
+            buffering: false,
+            currentTime: 0,
+            duration: 0,
+            error: null
+        }));
+        setScrubProgress(null);
+    }, [src]);
 
     // Release the scrub-override the moment the audio element catches up.
     // Without this the slider could be pinned to the drag-end ratio after
@@ -473,7 +523,11 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
 
     const audio = (
         <audio
-            ref={audioRef}
+            // Stable key so React reuses the same element across variant
+            // switches (which otherwise reconcile it at a different child
+            // index and remount it, resetting playback) — see #90.
+            key={`audio-element`}
+            ref={setAudioNode}
             src={src}
             autoPlay={autoPlay}
             loop={loop}
@@ -553,10 +607,10 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
     );
 
     const volumeControl = (
-        // Hide the volume slider on narrow widths to keep the bar layout
-        // breathable; the mute button remains, so the affordance is never
-        // lost — it just collapses gracefully.
-        <div className={`hidden items-center gap-1 sm:flex`}>
+        // The mute button is always visible, even on narrow widths — touch
+        // users have no keyboard shortcut to mute. Only the slider hides below
+        // the sm breakpoint so the bar layout stays breathable on small screens.
+        <div className={`flex items-center gap-1`}>
             <Tooltip>
                 <TooltipTrigger asChild>
                     <Button
@@ -571,16 +625,18 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
                 </TooltipTrigger>
                 <TooltipContent>{muteLabel}</TooltipContent>
             </Tooltip>
-            <Slider
-                aria-label={t.volume}
-                value={[status.muted ? 0 : status.volume]}
-                min={0}
-                max={VOLUME_SLIDER_MAX}
-                step={0.01}
-                onValueChange={(v) => setVolume(v[0])}
-                className={`w-20`}
-                data-testid={`audio-volume-slider`}
-            />
+            <div className={`hidden items-center sm:flex`}>
+                <Slider
+                    aria-label={t.volume}
+                    value={[status.muted ? 0 : status.volume]}
+                    min={0}
+                    max={VOLUME_SLIDER_MAX}
+                    step={0.01}
+                    onValueChange={(v) => setVolume(v[0])}
+                    className={`w-20`}
+                    data-testid={`audio-volume-slider`}
+                />
+            </div>
         </div>
     );
 
@@ -653,11 +709,23 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
         const sliderValue = status.duration > 0
             ? (displayedTime / status.duration) * MINIMAL_SLIDER_MAX
             : 0;
+        // Visual-only: keep the thumb tracking the pointer without issuing
+        // a seek. Fires on every value change during a drag.
         const handleMinimalSliderChange = (v: number[]): void => {
             if (!status.duration) return;
             const ratio = v[0] / MINIMAL_SLIDER_MAX;
-            // Pin scrubProgress so the thumb doesn't snap back while the
-            // audio element catches up to the new currentTime.
+            // Pin scrubProgress so the thumb doesn't snap back while waiting
+            // for the seek to commit on pointer release.
+            setScrubProgress(ratio);
+        };
+        // Commit: write to audio.currentTime once on pointer release (or at
+        // the end of a keyboard interaction). Radix fires onValueCommit for
+        // both drag-end and keyboard, so this path handles all interactions.
+        const handleMinimalSliderCommit = (v: number[]): void => {
+            if (!status.duration) return;
+            const ratio = v[0] / MINIMAL_SLIDER_MAX;
+            // Re-pin scrubProgress to cover the optimistic seekTo below until
+            // the audio element's timeupdate catches up.
             setScrubProgress(ratio);
             seekTo(ratio * status.duration);
         };
@@ -686,6 +754,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
                             step={1}
                             disabled={Boolean(status.error) || !status.duration}
                             onValueChange={handleMinimalSliderChange}
+                            onValueCommit={handleMinimalSliderCommit}
                             className={`min-w-0 flex-1`}
                             data-testid={`audio-seek-slider`}
                         />
@@ -777,7 +846,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
                                 seed={src}
                                 peaks={peaks}
                                 progress={progress}
-                                onSeek={handleWaveformScrub}
+                                onSeek={handleWaveformScrubProgress}
+                            onSeekCommit={handleWaveformScrubCommit}
                                 ariaLabel={t.waveform}
                                 disabled={Boolean(status.error)}
                             />
@@ -825,7 +895,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
                             seed={src}
                             peaks={peaks}
                             progress={progress}
-                            onSeek={handleWaveformScrub}
+                            onSeek={handleWaveformScrubProgress}
+                            onSeekCommit={handleWaveformScrubCommit}
                             ariaLabel={t.waveform}
                             disabled={Boolean(status.error)}
                         />

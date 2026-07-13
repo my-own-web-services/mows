@@ -1,0 +1,45 @@
+{
+ "component": "lib/components/identity (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 3
+ },
+ "findings": [
+  {
+   "title": "ShareDialog has no internal scroll — long action lists overflow the dialog",
+   "file": "lib/components/identity/shareDialog/ShareDialog.tsx:375",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "The body is `<div className={`flex flex-col gap-4 py-2`}>` with no overflow handling, inside the base DialogContent which is `flex max-h-[90vh] ... flex-col` without `overflow-y-auto` (ui/dialog.tsx:53). The core modals compensate explicitly (`ModalHandler.tsx:97/111` add `overflow-y-auto`), ShareDialog does not — with a tabs row + a caller-supplied actions list (each with description lines) + effect radios, content taller than 90vh on a short viewport just overflows past the dialog border with the footer unreachable.",
+   "recommendation": "Add `min-h-0 overflow-y-auto` to the body div (line 375) so the header/footer stay pinned and the subject/actions area scrolls, matching the ModalHandler pattern.",
+   "source": "visual:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 116
+  },
+  {
+   "title": "ShareDialog is the only major surface component without className/style; ImageEditor lacks style",
+   "file": "lib/components/identity/shareDialog/ShareDialog.tsx:50",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "ShareDialogProps (lines 50-90) contains no `className` or `style` member (grep count 0), while every comparable surface exposes both (ChatProps types.ts:172-173, ResourceList.tsx:60-61, SettingsPanel, ConsoleManager, FileViewer). ImageEditorProps has `className?` (:281) but no `style`, unlike its siblings. Consumers cannot constrain the dialog width/height or tag it for e2e without wrapping the portal.",
+   "recommendation": "Add `className?: string; style?: CSSProperties` to ShareDialogProps (forwarded to DialogContent) and `style` to ImageEditorProps for parity.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 198
+  },
+  {
+   "title": "Avatar hover style is dead code and its ring is a currentColor outline instead of the border token",
+   "file": "lib/components/identity/avatar/Avatar.tsx:26",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`bg-background border-border hover:border-foreground ... rounded-full outline-2` — there is no border-width utility, so `border-border`/`hover:border-foreground` colour a 0px border: the hover state does nothing. The visible ring actually comes from `outline-2`, which in Tailwind v4 compiles to `outline-style: var(--tw-outline-style)` (solid) + 2px width in currentColor (verified against the installed tailwindcss 4.2.4) — i.e. a text-coloured outline rather than the semantic border token, and one that visually collides with real focus outlines.",
+   "recommendation": "Replace `outline-2` with `border-2 border-border` (making the existing hover:border-foreground work), or drop the hover state entirely since Avatar itself is not interactive — the interactive treatment belongs on the wrapping trigger.",
+   "source": "visual:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 117
+  }
+ ]
+}

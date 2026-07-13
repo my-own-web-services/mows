@@ -78,10 +78,10 @@ const TEST_FILE = `lib/components/actions/keyboardShortcutEditor/KeyboardShortcu
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.listsActions, testFile: TEST_FILE, testName: `lists every registered action`, testLine: 76 },
-    { statement: statements.rendersCurrentCombos, testFile: TEST_FILE, testName: `renders the currently-bound key combos for each action`, testLine: 86 },
-    { statement: statements.filtersBySearch, testFile: TEST_FILE, testName: `filters by the search query`, testLine: 94 },
-    { statement: statements.emptyStateOnNoMatches, testFile: TEST_FILE, testName: `shows the empty state when no actions match`, testLine: 107 }
+    { statement: statements.listsActions, testFile: TEST_FILE, testName: `lists every registered action`, testLine: 82 },
+    { statement: statements.rendersCurrentCombos, testFile: TEST_FILE, testName: `renders the currently-bound key combos for each action`, testLine: 92 },
+    { statement: statements.filtersBySearch, testFile: TEST_FILE, testName: `filters by the search query`, testLine: 100 },
+    { statement: statements.emptyStateOnNoMatches, testFile: TEST_FILE, testName: `shows the empty state when no actions match`, testLine: 113 }
 ];
 
 export const KeyboardShortcutEditorDocPage = () => {

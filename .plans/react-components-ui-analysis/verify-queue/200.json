@@ -1,0 +1,12 @@
+{
+ "title": "ResourceList `initialRowHandler` is a required stringly-typed prop that throws at runtime on mismatch",
+ "file": "lib/components/list/ResourceList/ResourceList.tsx:51",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "`readonly initialRowHandler: string;` (:51) must \"match one of the names of the provided row handlers\"; a typo or rename surfaces only as the runtime `throw new Error(\\`No row handler found with name ...\\`)` (:723 via getRowHandlerById(...)! at :153). It is required even in the common single-handler case, where the value is pure ceremony duplicating `rowHandlers[0]`'s name.",
+ "recommendation": "Make it optional, defaulting to `rowHandlers[0].name`; long-term consider deriving a literal union from the handlers so TypeScript catches mismatches at compile time.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 200
+}

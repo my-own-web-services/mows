@@ -32,7 +32,7 @@ export interface WeatherExpandableTranslation {
                 temperatureRounded: string;
                 emojiForIcon: string;
                 emojiFallback: string;
-                conditionGerman: string;
+                conditionEnglish: string;
                 conditionOverride: string;
                 precip60Preferred: string;
                 precipFallback: string;
@@ -56,7 +56,9 @@ export interface WeatherExpandableTranslation {
                 regionAriaLabel: string;
                 emojiVocabulary: string;
                 lucideIconMode: string;
-                emojiDefault: string;
+                iconDefault: string;
+                emojiOptIn: string;
+                srOnlyMetricLabels: string;
                 fahrenheitConversion: string;
                 kelvinConversion: string;
                 forecastUnitConversion: string;
@@ -103,7 +105,7 @@ export const weatherExpandableEn: WeatherExpandableTranslation = {
         },
         composition: {
             title: `Composition`,
-            body: `Purely presentational: the consumer owns the fetch (no internal effects, no API calls). Built on the Radix Collapsible primitive — controlled via open + onOpenChange, or uncontrolled via defaultOpen. Override every translatable string via the strings prop; the German defaults mirror the omniviv reference (Trocken / Regen / Bewölkung / Sichtweite / …).`
+            body: `Purely presentational: the consumer owns the fetch (no internal effects, no API calls). Built on the Radix Collapsible primitive — controlled via open + onOpenChange, or uncontrolled via defaultOpen. Override every translatable string via the strings prop; the English defaults match the rest of the library's default locale (Dry / Rain / Cloud cover / Visibility / …).`
         },
         examples: {
             title: `Examples`,
@@ -135,9 +137,9 @@ export const weatherExpandableEn: WeatherExpandableTranslation = {
             statements: {
                 placeholderNoData: `Renders the header with placeholder when no data is provided.`,
                 temperatureRounded: `Renders the temperature rounded to an integer with the °C unit.`,
-                emojiForIcon: `Renders the matching emoji for the icon key.`,
-                emojiFallback: `Falls back to the thermometer emoji for unknown icon keys.`,
-                conditionGerman: `Translates the condition key into German by default.`,
+                emojiForIcon: `Renders the matching emoji for the icon key in emoji mode.`,
+                emojiFallback: `Falls back to the thermometer emoji for unknown icon keys in emoji mode.`,
+                conditionEnglish: `Translates the condition key into English by default.`,
                 conditionOverride: `Overrides condition labels via the strings prop.`,
                 precip60Preferred: `Prefers precipitation_60 over precipitation for the header chip.`,
                 precipFallback: `Falls back to precipitation when precipitation_60 is missing.`,
@@ -153,7 +155,7 @@ export const weatherExpandableEn: WeatherExpandableTranslation = {
                 firesOnOpenChange: `Fires onOpenChange when the disclosure toggles.`,
                 controllableOpen: `Is fully controllable via open + onOpenChange.`,
                 defaultOpen: `defaultOpen renders the body on first paint.`,
-                disclosureAriaLabel: `Disclosure button advertises the right aria-label per state.`,
+                disclosureAriaLabel: `Disclosure button appends the state label as sr-only context without replacing the header.`,
                 disabledWhenEmpty: `Disables the disclosure when there is no body content (no extras / no forecast / no attribution).`,
                 chevronHiddenWhenDisabled: `Hides the chevron when the disclosure is disabled (header-only mode).`,
                 enabledWithAttributionOnly: `Enables the disclosure when only attribution is set (still something to reveal).`,
@@ -161,7 +163,9 @@ export const weatherExpandableEn: WeatherExpandableTranslation = {
                 regionAriaLabel: `Region carries the translated aria-label.`,
                 emojiVocabulary: `resolveWeatherEmoji exposes the full vocabulary mapping (port parity).`,
                 lucideIconMode: `Renders a monochrome lucide icon when glyphStyle="icon".`,
-                emojiDefault: `Keeps emoji rendering when glyphStyle is omitted.`,
+                iconDefault: `Defaults to a monochrome lucide icon when glyphStyle is omitted (lucide-only rule).`,
+                emojiOptIn: `Still renders emoji glyphs when glyphStyle="emoji" is explicitly opted into.`,
+                srOnlyMetricLabels: `Carries a screen-reader dimension label on each metric so numbers are not ambiguous.`,
                 fahrenheitConversion: `Converts to Fahrenheit when temperatureUnit="fahrenheit".`,
                 kelvinConversion: `Converts to Kelvin when temperatureUnit="kelvin".`,
                 forecastUnitConversion: `Forecast min/max follow the selected temperatureUnit.`
@@ -214,7 +218,7 @@ export const weatherExpandableDe: WeatherExpandableTranslation = {
         },
         composition: {
             title: `Komposition`,
-            body: `Rein präsentational: der Konsument besitzt den Fetch (keine internen Effects, keine API-Calls). Aufbauend auf dem Radix-Collapsible-Primitive — kontrolliert via open + onOpenChange, ansonsten unkontrolliert via defaultOpen. Jeden übersetzbaren String via strings-Prop ersetzbar; die deutschen Defaults spiegeln die omniviv-Referenz (Trocken / Regen / Bewölkung / Sichtweite / …).`
+            body: `Rein präsentational: der Konsument besitzt den Fetch (keine internen Effects, keine API-Calls). Aufbauend auf dem Radix-Collapsible-Primitive — kontrolliert via open + onOpenChange, ansonsten unkontrolliert via defaultOpen. Jeden übersetzbaren String via strings-Prop ersetzbar; die englischen Defaults entsprechen der Standard-Locale der Library (Dry / Rain / Cloud cover / Visibility / …).`
         },
         examples: {
             title: `Beispiele`,
@@ -246,9 +250,9 @@ export const weatherExpandableDe: WeatherExpandableTranslation = {
             statements: {
                 placeholderNoData: `Rendert den Header mit Placeholder ohne data-Prop.`,
                 temperatureRounded: `Rendert die Temperatur auf Ganzzahl gerundet mit °C-Suffix.`,
-                emojiForIcon: `Rendert das passende Emoji für den icon-Key.`,
-                emojiFallback: `Fällt für unbekannte icon-Keys auf das Thermometer-Emoji zurück.`,
-                conditionGerman: `Übersetzt den condition-Key standardmäßig ins Deutsche.`,
+                emojiForIcon: `Rendert im Emoji-Modus das passende Emoji für den icon-Key.`,
+                emojiFallback: `Fällt im Emoji-Modus für unbekannte icon-Keys auf das Thermometer-Emoji zurück.`,
+                conditionEnglish: `Übersetzt den condition-Key standardmäßig ins Englische.`,
                 conditionOverride: `Überschreibt Condition-Labels via strings-Prop.`,
                 precip60Preferred: `Bevorzugt precipitation_60 vor precipitation für den Header-Chip.`,
                 precipFallback: `Fällt auf precipitation zurück, wenn precipitation_60 fehlt.`,
@@ -264,7 +268,7 @@ export const weatherExpandableDe: WeatherExpandableTranslation = {
                 firesOnOpenChange: `Feuert onOpenChange beim Toggle der Disclosure.`,
                 controllableOpen: `Voll kontrollierbar via open + onOpenChange.`,
                 defaultOpen: `defaultOpen rendert den Body sofort beim ersten Paint.`,
-                disclosureAriaLabel: `Disclosure-Button setzt das richtige aria-label pro Zustand.`,
+                disclosureAriaLabel: `Disclosure-Button hängt das Zustands-Label als sr-only-Kontext an, ohne den Header zu ersetzen.`,
                 disabledWhenEmpty: `Deaktiviert die Disclosure, wenn es keinen Body-Inhalt gibt (keine Extras / keine Vorhersage / keine Attribution).`,
                 chevronHiddenWhenDisabled: `Blendet das Chevron aus, wenn die Disclosure deaktiviert ist (Header-Only-Modus).`,
                 enabledWithAttributionOnly: `Aktiviert die Disclosure, wenn nur attribution gesetzt ist (es gibt noch etwas aufzuklappen).`,
@@ -272,7 +276,9 @@ export const weatherExpandableDe: WeatherExpandableTranslation = {
                 regionAriaLabel: `Region trägt das übersetzte aria-label.`,
                 emojiVocabulary: `resolveWeatherEmoji liefert die volle Vokabular-Map (Port-Parität).`,
                 lucideIconMode: `Rendert ein monochromes Lucide-Icon, wenn glyphStyle="icon".`,
-                emojiDefault: `Behält die Emoji-Darstellung, wenn glyphStyle weggelassen wird.`,
+                iconDefault: `Nutzt standardmäßig ein monochromes Lucide-Icon, wenn glyphStyle weggelassen wird (Lucide-only-Regel).`,
+                emojiOptIn: `Rendert weiterhin Emoji-Glyphen, wenn glyphStyle="emoji" ausdrücklich gewählt wird.`,
+                srOnlyMetricLabels: `Trägt an jeder Metrik ein Screenreader-Dimensionslabel, damit Zahlen nicht mehrdeutig sind.`,
                 fahrenheitConversion: `Wandelt die Temperatur in Fahrenheit um, wenn temperatureUnit="fahrenheit".`,
                 kelvinConversion: `Wandelt die Temperatur in Kelvin um, wenn temperatureUnit="kelvin".`,
                 forecastUnitConversion: `Min/Max in der Vorhersage folgen der gewählten temperatureUnit.`

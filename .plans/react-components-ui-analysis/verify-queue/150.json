@@ -1,0 +1,16 @@
+{
+ "title": "Invalid ARIA: aria-orientation on the Steps <ol> (and documented as a feature)",
+ "file": "lib/components/ui/steps.tsx:126",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`<ol ... aria-orientation={orientation}>` (steps.tsx:126) — aria-orientation is not an allowed attribute for the implicit `list` role (it is limited to widget roles like tablist/slider/separator), so axe's `aria-allowed-attr` flags it; the mandated e2e accessibility gate will fail on any page with a Steps. steps.md even documents it: \"the list gets aria-orientation\" (steps.md:70-71).",
+ "recommendation": "Keep the styling hook as `data-orientation` only and drop `aria-orientation` from the `<ol>`; update steps.md accordingly.",
+ "source": "visual:ui-primitives",
+ "mergedSources": [
+  "a11y:ui-primitives",
+  "visual:ui-primitives"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 150
+}

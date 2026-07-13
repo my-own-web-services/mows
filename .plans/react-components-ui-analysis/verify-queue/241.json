@@ -1,0 +1,16 @@
+{
+ "title": "Pointer interactions ignore pointercancel and pointerId — a cancelled or second touch leaves sticky drags and corrupts strokes",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:2295",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "The censor overlay registers only `onPointerDown/Move/Up` (ImageEditor.tsx:2295-2297), same for the spot overlay (2333-2335) and both crop layers (2529-2531, 2541-2544) — no `onPointerCancel`/`lostpointercapture` (the viewer pan layer does handle it, 2086). After a pointercancel (touch gesture takeover, pen leaving range), `interactionRef`/`cropInteractionRef` stay set, so the next hover move continues the transform without any button held (handleCropPointerMove acts whenever the ref is non-null, 1830), and a pending brush stroke stays rendered uncommitted. Interactions also store no `pointerId` (interactionRef shape, 982-996): a second finger's pointerdown overwrites the interaction and both pointers' moves feed one handler, appending both fingers' points to a single stroke (1187-1196) — multi-touch painting produces zigzag garbage.",
+ "recommendation": "Record `e.pointerId` in every interaction ref, ignore down/move/up events from other pointerIds while an interaction is active, and add `onPointerCancel` (and `lostpointercapture`) handlers that abort the interaction and clear pending stroke/spot/crop state.",
+ "source": "deep:imageEditor-core",
+ "mergedSources": [
+  "deep:imageEditor-core",
+  "deep:imageEditor-ux"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 241
+}

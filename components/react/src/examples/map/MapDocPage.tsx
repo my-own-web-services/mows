@@ -32,10 +32,12 @@ const ANCHOR = {
 
 const PACKAGE_INSTALL = `add @my-own-web-services/react-components maplibre-gl`;
 
-const USAGE_SNIPPET = `import { Map } from "@my-own-web-services/react-components";
+// Exported as `MowsMap` (not `Map`) so it doesn't shadow the ES `Map`
+// constructor in the importing module.
+const USAGE_SNIPPET = `import { MowsMap } from "@my-own-web-services/react-components";
 
 <div style={{ height: 400 }}>
-    <Map
+    <MowsMap
         projection="globe"
         initialView={{ longitude: 10.45, latitude: 51.16, zoom: 1.5 }}
     />
@@ -45,7 +47,7 @@ const COMPOSITION_SNIPPET = `// Without a mapStyle prop, <Map> subscribes to cur
 // MowsContext — picking a new style in the SettingsPanel reflows every
 // mounted Map. Pass an explicit MowsMapStyle to opt out per instance.
 
-import { Map, type MowsMapStyle } from "@my-own-web-services/react-components";
+import { MowsMap, type MowsMapStyle } from "@my-own-web-services/react-components";
 
 const customStyle: MowsMapStyle = {
     id: "company-dark",
@@ -53,7 +55,7 @@ const customStyle: MowsMapStyle = {
     url: "https://tiles.example.com/dark/style.json"
 };
 
-<Map mapStyle={customStyle} />`;
+<MowsMap mapStyle={customStyle} />`;
 
 const PROPS: PropRow[] = [
     { name: `mapStyle`, type: `MowsMapStyle`, default: `currentMapStyle`, description: `Override the active style for this map. Defaults to the context's currentMapStyle so the SettingsPanel can drive every Map at once.` },
@@ -98,13 +100,14 @@ const TEST_FILE = `lib/components/map/Map.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.lazyLoadsMapbox, testFile: TEST_FILE, testName: `shows a loading skeleton until the lazy chunk resolves`, testLine: 265 },
-    { statement: statements.usesContextStyle, testFile: TEST_FILE, testName: `instantiates a maplibre-gl Map with the context's current style by default`, testLine: 270 },
-    { statement: statements.propOverridesContext, testFile: TEST_FILE, testName: `uses the explicit mapStyle prop over the context value when provided`, testLine: 277 },
-    { statement: statements.appliesAccessToken, testFile: TEST_FILE, testName: `installs a transformRequest that appends the active style's accessToken`, testLine: 289 },
-    { statement: statements.reactsToContextChange, testFile: TEST_FILE, testName: `calls setStyle when the context's current map style changes`, testLine: 304 },
-    { statement: statements.firesOnLoad, testFile: TEST_FILE, testName: `fires onLoad once the underlying map emits "load"`, testLine: 322 },
-    { statement: statements.cleansUpOnUnmount, testFile: TEST_FILE, testName: `calls map.remove() on unmount`, testLine: 344 }
+    { statement: statements.lazyLoadsMapbox, testFile: TEST_FILE, testName: `shows a loading skeleton until the lazy chunk resolves`, testLine: 298 },
+    { statement: statements.usesContextStyle, testFile: TEST_FILE, testName: `instantiates a maplibre-gl Map with the context's current style by default`, testLine: 303 },
+    { statement: statements.propOverridesContext, testFile: TEST_FILE, testName: `uses the explicit mapStyle prop over the context value when provided`, testLine: 310 },
+    { statement: statements.appliesAccessToken, testFile: TEST_FILE, testName: `installs a transformRequest that appends the active style's accessToken`, testLine: 322 },
+    { statement: statements.reactsToContextChange, testFile: TEST_FILE, testName: `calls setStyle when the context's current map style changes`, testLine: 337 },
+    { statement: statements.firesOnLoad, testFile: TEST_FILE, testName: `fires onLoad once the underlying map emits "load"`, testLine: 355 },
+    { statement: statements.cleansUpOnUnmount, testFile: TEST_FILE, testName: `calls map.remove() on unmount`, testLine: 377 },
+    { statement: statements.keyboardStopTracking, testFile: TEST_FILE, testName: `renders a keyboard-accessible stop button that stops the watch while tracking`, testLine: 681 }
 ];
 
 export const MapDocPage = () => {

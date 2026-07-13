@@ -1,0 +1,12 @@
+{
+ "title": "openingHours/types.ts bündelt die komplette opening_hours-Runtime — das \"types\"-Modul ist 749KB (119KB gzip)",
+ "file": "lib/components/dateTime/openingHours/types.ts:1",
+ "severity": "minor",
+ "category": "DEP",
+ "evidence": "`import opening_hours from \"opening_hours\";` steht am Kopf einer Datei namens types.ts, weil `parseOsmOpeningHours` (Zeile 354, `new opening_hours(raw, null)`) dort lebt. Ergebnis: dist/components/dateTime/openingHours/types.js = 749.071 Bytes (enthält verifiziert die gebundelte suncalc/opening_hours-Library) und hängt statisch am Barrel (lib/main.ts:154). Tree-shaking entfernt es bei Nichtnutzung (Button-Szenario bleibt klein), aber jeder Consumer, der die Datei zur Laufzeit für einen Nicht-Typ-Export anfasst — und jeder Dev-Server-Prebundle des Barrels — zahlt 749KB für ein Modul, das laut Name nur Typen enthält.",
+ "recommendation": "Runtime-Helfer (`parseOsmOpeningHours`, Intervall-/Status-Builder) in ein eigenes Modul (z.B. parse.ts) verschieben und types.ts strikt typ-only halten (`import type`), damit die Chunk-Grenze der Semantik entspricht und Typ-Importe garantiert kostenlos bleiben.",
+ "source": "deps-bundle",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 219
+}

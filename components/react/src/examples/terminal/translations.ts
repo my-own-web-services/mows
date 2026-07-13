@@ -36,6 +36,7 @@ export interface TerminalTranslation {
         suspendsAndMounts: string;
         forwardsHandle: string;
         firesOnData: string;
+        forwardsScreenReaderMode: string;
       };
     };
     rtl: { title: string; body: string };
@@ -80,6 +81,7 @@ export const terminalEn: TerminalTranslation = {
         suspendsAndMounts: `Shows the suspense fallback while the xterm chunk resolves, then mounts xterm.`,
         forwardsHandle: `Forwards the imperative handle (write / writeln / clear / focus / fit) through the lazy boundary.`,
         firesOnData: `Invokes onData when xterm reports user input.`,
+        forwardsScreenReaderMode: `Forwards screenReaderMode through the lazy boundary so xterm exposes its ARIA live region to screen readers.`,
       },
     },
     rtl: {
@@ -130,6 +132,7 @@ export const terminalDe: TerminalTranslation = {
         suspendsAndMounts: `Zeigt den Suspense-Fallback, während der xterm-Chunk lädt, und mountet danach xterm.`,
         forwardsHandle: `Reicht das imperative Handle (write / writeln / clear / focus / fit) durch die Lazy-Grenze.`,
         firesOnData: `Ruft onData auf, wenn xterm Nutzereingaben meldet.`,
+        forwardsScreenReaderMode: `Reicht screenReaderMode durch die Lazy-Grenze, damit xterm seine ARIA-Live-Region für Screenreader bereitstellt.`,
       },
     },
     rtl: {

@@ -9,28 +9,32 @@ const writelnMock = vi.fn();
 const clearMock = vi.fn();
 const focusMock = vi.fn();
 const fitMock = vi.fn();
+const renderPropsMock = vi.fn();
 
 vi.mock(`./XtermTerminal`, () => {
-    const Stub = React.forwardRef<TerminalHandle, { onData?: (d: string) => void }>(
-        ({ onData }, ref) => {
-            React.useImperativeHandle(ref, () => ({
-                write: writeMock,
-                writeln: writelnMock,
-                clear: clearMock,
-                focus: focusMock,
-                fit: fitMock
-            }));
-            return (
-                <div data-testid={`xterm-stub`}>
-                    <button
-                        type={`button`}
-                        onClick={() => onData?.(`x`)}
-                        data-testid={`emit-data`}
-                    />
-                </div>
-            );
-        }
-    );
+    const Stub = React.forwardRef<
+        TerminalHandle,
+        { onData?: (d: string) => void; screenReaderMode?: boolean }
+    >((props, ref) => {
+        renderPropsMock(props);
+        const { onData } = props;
+        React.useImperativeHandle(ref, () => ({
+            write: writeMock,
+            writeln: writelnMock,
+            clear: clearMock,
+            focus: focusMock,
+            fit: fitMock
+        }));
+        return (
+            <div data-testid={`xterm-stub`}>
+                <button
+                    type={`button`}
+                    onClick={() => onData?.(`x`)}
+                    data-testid={`emit-data`}
+                />
+            </div>
+        );
+    });
     Stub.displayName = `XtermStub`;
     return { default: Stub };
 });
@@ -70,5 +74,18 @@ describe(`Terminal`, () => {
         const trigger = await screen.findByTestId(`emit-data`);
         act(() => trigger.click());
         expect(onData).toHaveBeenCalledWith(`x`);
+    });
+
+    it(`forwards screenReaderMode through the lazy boundary to xterm`, async () => {
+        renderPropsMock.mockClear();
+        render(<Terminal screenReaderMode />);
+        await waitFor(() => expect(screen.getByTestId(`xterm-stub`)).toBeInTheDocument());
+        // The a11y prop must reach XtermTerminal so it can turn on xterm's
+        // ARIA live region — otherwise terminal output is invisible to screen
+        // readers. This guards the wiring across React.lazy/Suspense.
+        const forwarded = renderPropsMock.mock.calls.some(
+            (c) => c[0].screenReaderMode === true
+        );
+        expect(forwarded).toBe(true);
     });
 });

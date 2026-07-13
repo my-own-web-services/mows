@@ -1,0 +1,12 @@
+{
+ "title": "Emoji names and search corpus are English-only although emojibase-data ships localized datasets",
+ "file": "lib/components/input/emojiPicker/generateEmojiData.mjs:28",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "`const data = require(\"emojibase-data/en/data.json\");` — the generator hardcodes the English CLDR locale, and EmojiPicker surfaces those names to users via `title={entry.name}` and `aria-label={entry.name}` on every cell (EmojiPicker.tsx:228-229). `searchEmojis` matches only the English name+keyword haystack (emojiData.ts:125-145), so a German user typing \"Hund\" or \"Herz\" gets zero results. `node_modules/emojibase-data/de/data.json` exists in the pinned dependency but is unused, and `EmojiPickerStrings` offers no way to inject a localized dataset.",
+ "recommendation": "Generate per-locale name/keyword tables (en + de at minimum, lazy-loaded per active language) or accept a `localizedEntries`/locale prop; at minimum union the active locale's keywords into the search haystack and use localized names for title/aria-label.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 306
+}

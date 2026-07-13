@@ -1,0 +1,12 @@
+{
+ "title": "ShareDialog has no internal scroll — long action lists overflow the dialog",
+ "file": "lib/components/identity/shareDialog/ShareDialog.tsx:375",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "The body is `<div className={`flex flex-col gap-4 py-2`}>` with no overflow handling, inside the base DialogContent which is `flex max-h-[90vh] ... flex-col` without `overflow-y-auto` (ui/dialog.tsx:53). The core modals compensate explicitly (`ModalHandler.tsx:97/111` add `overflow-y-auto`), ShareDialog does not — with a tabs row + a caller-supplied actions list (each with description lines) + effect radios, content taller than 90vh on a short viewport just overflows past the dialog border with the footer unreachable.",
+ "recommendation": "Add `min-h-0 overflow-y-auto` to the body div (line 375) so the header/footer stay pinned and the subject/actions area scrolls, matching the ModalHandler pattern.",
+ "source": "visual:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 116
+}

@@ -1,0 +1,12 @@
+{
+ "title": "CodeViewer fitContent silently clips long lines — no wrap, no scrollbar, no affordance",
+ "file": "lib/components/code/codeViewer/MonacoCodeEditor.tsx:202",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "In fitContent mode `const effectiveWrap = fitContent ? false : wrap;` forces word-wrap off, the wrapper is `overflow-hidden` (line 223), and the scrollbar options hide both bars: `...(fitContent ? { vertical: `hidden`, horizontal: `hidden` } : {})` (lines 275-277). The code comment openly calls it \"the trade we make\", but the user-visible result is that any line wider than the container is cut off with no wrap, no horizontal scroll, and no visual hint that content is missing. Every doc page renders snippets through `<ExpandableCode>` + `<CodeViewer fitContent/>` (per CLAUDE.md), so on narrow viewports (320-768px) typical 80-100 char lines lose their tails invisibly — a direct rule 7 violation (dynamic text needs overflow handling).",
+ "recommendation": "Keep vertical fit but allow horizontal scrolling in fitContent mode (show the horizontal bar only when scrollWidth exceeds the container), or compute the fit height from Monaco's real `getContentHeight()` after mount so word-wrap can stay on. At minimum add a fade-out edge indicating clipped content.",
+ "source": "visual:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 113
+}

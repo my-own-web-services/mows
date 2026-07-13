@@ -1,0 +1,12 @@
+{
+ "title": "MachineMonitor websocket remount key is the constant 'ws-instance' — swapping WebSocket instances is silently a no-op",
+ "file": "lib/components/console/machineMonitor/MachineMonitor.tsx:105",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "`key={props.websocket ? `ws-instance` : (props.url ?? `__idle__`)}` — the component's own comment (lines 95-102) explains that react-vnc captures `url`/`websocket` in refs on first mount with an empty dep array, so 'We remount the inner monitor by keying it on the connection identity (url or the WebSocket reference)'. But for the websocket branch the key is a fixed string, not the reference identity: a consumer replacing WebSocket A with WebSocket B gets no remount, so react-vnc keeps using the captured old (possibly dead) socket — the monitor silently stays on the previous machine or a closed connection.",
+ "recommendation": "Track websocket identity: keep an instance counter or WeakMap<WebSocket, id> (e.g. increment a module-level id per new socket seen via usePrevious/ref comparison) and use that in the key, e.g. `key={props.websocket ? `ws-${socketId}` : (props.url ?? `__idle__`)}`. Add a test that swaps the websocket prop and asserts the inner VncScreen remounted.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 89
+}

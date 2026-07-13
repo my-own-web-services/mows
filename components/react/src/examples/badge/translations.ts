@@ -38,6 +38,7 @@ export interface BadgeTranslation {
         rendersChildren: string;
         defaultVariantClasses: string;
         eachVariantClasses: string;
+        statusContrast: string;
         forwardsClassName: string;
         forwardsAttributes: string;
       };
@@ -92,6 +93,7 @@ export const badgeEn: BadgeTranslation = {
         rendersChildren: `Renders its children inside the badge surface.`,
         defaultVariantClasses: `Applies the default variant classes (bg-primary / text-primary-foreground) when no variant is provided.`,
         eachVariantClasses: `Each variant applies its expected background + foreground tailwind classes (secondary / destructive / outline / success / warning / info / muted).`,
+        statusContrast: `Status variants (success / warning / info) carry a theme-split text shade so their text keeps WCAG AA contrast on the /20 tint in both light and dark mode, rather than a single -500 literal.`,
         forwardsClassName: `Forwards an extra className without dropping the variant classes.`,
         forwardsAttributes: `Forwards arbitrary HTML attributes (e.g. data-*) onto the rendered element.`,
       },
@@ -152,6 +154,7 @@ export const badgeDe: BadgeTranslation = {
         rendersChildren: `Rendert children innerhalb der Badge-Fläche.`,
         defaultVariantClasses: `Wendet ohne variant-Prop die Default-Klassen (bg-primary / text-primary-foreground) an.`,
         eachVariantClasses: `Jede Variante wendet ihre erwarteten Tailwind-Klassen für Hintergrund + Vordergrund an (secondary / destructive / outline / success / warning / info / muted).`,
+        statusContrast: `Status-Varianten (success / warning / info) tragen einen themenabhängig gesplitteten Textfarbton, damit ihr Text auf dem /20-Tint in Hell- und Dunkelmodus den WCAG-AA-Kontrast hält – statt eines einzelnen -500-Literals.`,
         forwardsClassName: `Reicht ein zusätzliches className durch, ohne die Variant-Klassen zu verlieren.`,
         forwardsAttributes: `Reicht beliebige HTML-Attribute (z. B. data-*) ans gerenderte Element durch.`,
       },

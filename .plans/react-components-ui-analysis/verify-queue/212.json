@@ -1,0 +1,12 @@
+{
+ "title": "storagePrefix is unvalidated and the post-login-redirect suffix is duplicated as a divergent literal",
+ "file": "lib/lib/mowsContext/MowsContext.tsx:827",
+ "severity": "minor",
+ "category": "FW",
+ "evidence": "MowsProvider.onSigninCallback builds the key with a hardcoded literal: `const storageKey = `${this.props.storagePrefix}_post_login_redirect_path``, duplicating POST_LOGIN_REDIRECT_PATH_SUFFIX defined at line 254 (used by MowsClientManagerBase at line 371) — a rename of either breaks redirect restore silently (and CLAUDE.md says constants live in lib/lib/constants.ts). Additionally storagePrefix accepts any string including `` (empty), yielding cross-app-colliding keys like `_settings`/`_undoStack` on the same origin; nothing warns, and legacyMigration then DELETES the colliding app's legacy keys (legacyMigration.ts:137-147). CLAUDE.md itself flags 'the library does not validate uniqueness'.",
+ "recommendation": "Use the shared constant in MowsProvider.onSigninCallback, and validate storagePrefix in the MowsProvider/SettingsManager constructor (non-empty, [a-z0-9_-], log.error on violation) as the cheap half of the multi-tenancy story.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 212
+}

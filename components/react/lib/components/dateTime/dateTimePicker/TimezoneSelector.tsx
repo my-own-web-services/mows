@@ -8,6 +8,7 @@ import {
     CommandList
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { getTimezoneOptions } from "@/lib/timezoneUtils";
 import { cn } from "@/lib/utils";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
@@ -35,6 +36,7 @@ const TimezoneSelector = ({
     className
 }: TimezoneSelectorProps) => {
     const [open, setOpen] = React.useState(false);
+    const t = React.useContext(MowsContext)?.t.dateTimePicker;
     const options = React.useMemo(() => getTimezoneOptions(), []);
 
     const selectedOption = React.useMemo(
@@ -64,16 +66,22 @@ const TimezoneSelector = ({
                     <span className={`truncate`}>
                         {selectedOption
                             ? selectedOption.label
-                            : (placeholder ?? `Select timezone...`)}
+                            : (placeholder ??
+                              t?.selectTimezone ??
+                              `Select timezone...`)}
                     </span>
                     <ChevronsUpDownIcon className={`ml-2 h-4 w-4 shrink-0 opacity-50`} />
                 </Button>
             </PopoverTrigger>
             <PopoverContent className={`w-[320px] p-0`} align={`start`}>
                 <Command>
-                    <CommandInput placeholder={`Search timezone...`} />
+                    <CommandInput
+                        placeholder={t?.searchTimezone ?? `Search timezone...`}
+                    />
                     <CommandList>
-                        <CommandEmpty>No timezone found.</CommandEmpty>
+                        <CommandEmpty>
+                            {t?.noTimezoneFound ?? `No timezone found.`}
+                        </CommandEmpty>
                         <CommandGroup>
                             {options.map((opt) => (
                                 <CommandItem

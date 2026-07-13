@@ -1,0 +1,62 @@
+{
+ "component": "lib/components/input/timeline",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 3,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "Touch targets far below 44px across the input group with no documented exemption",
+   "file": "lib/components/input/timeline/Timeline.tsx:959",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "Timeline scrubber rail is `h-2.5` (10px, line 959) with `w-1.5` resize handles widened only to `w-3` (12px, lines 1008/1011-1014); point-event markers are 14px (`h-3.5 w-3.5`, line 350). SearchInput's clear button is `size={\\`icon-xs\\`}` = `size-5` (20px, SearchInput.tsx:81, button.tsx:29). InlineEdit slots are 24px (`SLOT_SIZE = \\`h-6 w-6\\``, InlineEdit.tsx:52), NumberInput steppers `w-7` (28px, NumberInput.tsx:142), ColorCurves channel tabs `h-7 w-9` (28x36px, ColorCurves.tsx:506), StaggeredCheckboxes expand chevron `h-6 w-6` (line 314). Rule 6 requires >=44px or a documented exemption; none of these carry one.",
+   "recommendation": "Extend invisible hit areas (`before:absolute before:-inset-*` pattern) to reach ~44px on the primary affordances — especially the Timeline scrubber/handles and SearchInput clear button — and document exemptions where density is intentional (e.g. desktop-only editor chrome).",
+   "source": "a11y:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 12
+  },
+  {
+   "title": "Timeline uses raw <button> elements for reset-zoom and event markers instead of ui/ primitives",
+   "file": "lib/components/input/timeline/Timeline.tsx:809",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "Reset zoom: `<button type={\\`button\\`} onClick={resetZoom} className={\\`rounded-sm px-2 py-0.5 text-xs ... hover:bg-accent ...\\`}>` (line 809) hand-copies the ghost Button recipe; event range bars (line 649) and point markers (line 682) are also raw `<button>`s. Rule 1 requires interactive controls to come from ui/ primitives; the hand-rolled versions already drifted (focus ring is `ring-2` here vs `ring-1` in ui/button.tsx, different paddings/radii).",
+   "recommendation": "Render reset-zoom via `<Button variant=\"ghost\" size=\"sm\">`; for the absolutely-positioned event markers use `<Button asChild={false} variant=\"ghost\">` with positioning classes, or add a documented exemption comment if the primitive's base styles genuinely cannot be reconciled.",
+   "source": "visual:input",
+   "mergedSources": [
+    "a11y:datetime-settings-actions",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 17
+  },
+  {
+   "title": "Timeline playhead grip is clipped by the track's overflow-hidden",
+   "file": "lib/components/input/timeline/Timeline.tsx:937",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "The grip `<span className={\\`relative h-3 w-3 -translate-y-1 rounded-sm bg-primary shadow ring-2 ring-background\\`} />` is translated 4px upward but lives inside the track div declared `relative h-20 select-none overflow-hidden rounded-md` (line 875). The top third of the 12px grip is cut off, rendering a flat-topped chip instead of the intended handle poking above the track — it reads as a rendering bug and shrinks the already-small drag target.",
+   "recommendation": "Drop the `-translate-y-1` (keep the grip fully inside the track), or move the playhead layer outside the clipping container and clip only the event/grid layers.",
+   "source": "visual:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 18
+  },
+  {
+   "title": "Timeline: uncontrolled view-range re-clamp effect ignores minViewRangeMs changes",
+   "file": "lib/components/input/timeline/Timeline.tsx:452-464",
+   "severity": "info",
+   "category": "REACT",
+   "evidence": "The effect re-clamps `uncontrolledRange` only when `lastFullRangeRef.current` differs from `fullRange`; `minViewRangeMs` is in the dependency array but the guard condition never checks it, so raising `minViewRangeMs` at runtime leaves an existing zoomed-in range narrower than the new minimum until the next gesture.",
+   "recommendation": "Track the last-seen minViewRangeMs alongside fullRange in the ref (or re-clamp unconditionally in the effect — clampRange is idempotent and the setState bails out when the object is unchanged only if identity-preserved, so return `prev` when nothing changed).",
+   "source": "react:input",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 29
+  }
+ ]
+}

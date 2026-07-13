@@ -51,8 +51,8 @@ export interface WeatherExpandableProps {
     readonly onOpenChange?: (open: boolean) => void;
     /**
      * Replace individual translated strings. Anything not overridden
-     * falls back to `DEFAULT_WEATHER_EXPANDABLE_STRINGS` (German,
-     * matching the omniviv reference).
+     * falls back to `DEFAULT_WEATHER_EXPANDABLE_STRINGS` (English,
+     * matching the rest of the library's default locale).
      */
     readonly strings?: Partial<WeatherExpandableStrings>;
     /**
@@ -61,12 +61,13 @@ export interface WeatherExpandableProps {
      */
     readonly locale?: string;
     /**
-     * Choose between the colour-rich Unicode emoji set (`emoji`,
-     * default) and a monochrome `lucide-react` icon set (`icon`). The
-     * mapping covers the same Bright Sky / WMO vocabulary in both
-     * modes — switch this prop and the header + forecast-strip glyphs
-     * follow the surrounding text colour. Useful when the host
-     * application enforces a single stroke style across the UI.
+     * Choose between a monochrome `lucide-react` icon set (`icon`,
+     * default — matches the library's lucide-only icon rule and follows
+     * the surrounding text colour + theme) and the colour-rich Unicode
+     * emoji set (`emoji`, opt-in for omniviv parity). The mapping covers
+     * the same Bright Sky / WMO vocabulary in both modes. Prefer the
+     * default `icon` mode; only opt into `emoji` when platform-specific
+     * colour glyphs are explicitly wanted.
      */
     readonly glyphStyle?: WeatherExpandableGlyphStyle;
     /**
@@ -133,7 +134,7 @@ export const WeatherExpandable = ({
     onOpenChange,
     strings,
     locale = `de-DE`,
-    glyphStyle = `emoji`,
+    glyphStyle = `icon`,
     temperatureUnit,
     className,
     style
@@ -229,9 +230,11 @@ export const WeatherExpandable = ({
                         className={`font-semibold`}
                         data-testid={`weather-expandable-temperature`}
                     >
+                        <span className={`sr-only`}>{`${t.temperatureLabel}: `}</span>
                         {temperatureText}
                     </span>
                     <span className={`text-muted-foreground text-xs`}>
+                        <span className={`sr-only`}>{`${t.conditionLabel}: `}</span>
                         {conditionText}
                     </span>
                 </div>
@@ -246,6 +249,7 @@ export const WeatherExpandable = ({
                         data-testid={`weather-expandable-precipitation`}
                     >
                         <Droplets className={`h-3 w-3`} aria-hidden />
+                        <span className={`sr-only`}>{`${t.precipitationLabel}: `}</span>
                         {`${precipitation.toFixed(1)}${t.precipitationUnit}`}
                     </span>
                 ) : null}
@@ -255,6 +259,7 @@ export const WeatherExpandable = ({
                         data-testid={`weather-expandable-wind`}
                     >
                         <Wind className={`h-3 w-3`} aria-hidden />
+                        <span className={`sr-only`}>{`${t.windLabel}: `}</span>
                         {`${windSpeed.toFixed(0)}${t.windUnit}`}
                     </span>
                 ) : null}
@@ -276,6 +281,7 @@ export const WeatherExpandable = ({
                             data-testid={`weather-expandable-cloud-cover`}
                         >
                             <Cloud className={`h-3 w-3`} aria-hidden />
+                            <span className={`sr-only`}>{`${t.cloudCoverLabel}: `}</span>
                             {`${Math.round(data.cloud_cover)}${t.cloudCoverUnit}`}
                         </span>
                     ) : null}
@@ -286,6 +292,7 @@ export const WeatherExpandable = ({
                             data-testid={`weather-expandable-humidity`}
                         >
                             <Droplets className={`h-3 w-3`} aria-hidden />
+                            <span className={`sr-only`}>{`${t.humidityLabel}: `}</span>
                             {`${Math.round(data.relative_humidity)}${t.humidityUnit}`}
                         </span>
                     ) : null}
@@ -296,6 +303,7 @@ export const WeatherExpandable = ({
                             data-testid={`weather-expandable-visibility`}
                         >
                             <Eye className={`h-3 w-3`} aria-hidden />
+                            <span className={`sr-only`}>{`${t.visibilityLabel}: `}</span>
                             {`${(data.visibility / 1000).toFixed(1)}${t.visibilityUnit}`}
                         </span>
                     ) : null}
@@ -306,6 +314,7 @@ export const WeatherExpandable = ({
                             data-testid={`weather-expandable-pressure`}
                         >
                             <Gauge className={`h-3 w-3`} aria-hidden />
+                            <span className={`sr-only`}>{`${t.pressureLabel}: `}</span>
                             {`${Math.round(data.pressure_msl)}${t.pressureUnit}`}
                         </span>
                     ) : null}
@@ -363,6 +372,9 @@ export const WeatherExpandable = ({
                                                 className={`h-2 w-2`}
                                                 aria-hidden
                                             />
+                                            <span className={`sr-only`}>
+                                                {`${t.precipitationProbabilityLabel}: `}
+                                            </span>
                                             {`${Math.round(day.precipitation_probability)}${t.precipitationProbabilityUnit}`}
                                         </span>
                                     ) : null}

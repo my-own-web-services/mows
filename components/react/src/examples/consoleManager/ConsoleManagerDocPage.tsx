@@ -108,16 +108,20 @@ const TEST_FILE = `lib/components/console/consoleManager/ConsoleManager.test.tsx
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.seedsTabs, testFile: TEST_FILE, testName: `renders one top-level group per seeded initial tab (VSCode model: + per terminal)`, testLine: 41 },
-    { statement: statements.opensNewTab, testFile: TEST_FILE, testName: `+ opens a new top-level group (not a tab in an existing group)`, testLine: 59 },
-    { statement: statements.splitRight, testFile: TEST_FILE, testName: `per-row Split adds a sibling inside the same group (VSCode createTerminal with parentTerminal)`, testLine: 75 },
-    { statement: statements.closesTab, testFile: TEST_FILE, testName: `hover Kill closes the terminal and falls back to a sensible neighbour`, testLine: 151 },
-    { statement: statements.collapseSplit, testFile: TEST_FILE, testName: `closing the last terminal in a group drops the group entirely`, testLine: 172 },
-    { statement: statements.renamesOnDblClick, testFile: TEST_FILE, testName: `double-click → rename → Enter commits the new name`, testLine: 190 },
-    { statement: statements.typePicker, testFile: TEST_FILE, testName: `shows the type-picker chevron when more than one console type is registered`, testLine: 207 },
-    { statement: statements.keepsInactiveMounted, testFile: TEST_FILE, testName: `keeps all group bodies mounted so xterm state survives a group switch`, testLine: 227 },
-    { statement: statements.dragReorder, testFile: TEST_FILE, testName: `drag-reorder: dragging a sibling onto another in the same group rewires the split tree`, testLine: 242 },
-    { statement: statements.dragCrossPane, testFile: TEST_FILE, testName: `drag cross-group: pulling a terminal out of one group into another collapses the empty source group`, testLine: 281 }
+    { statement: statements.seedsTabs, testFile: TEST_FILE, testName: `renders one top-level group per seeded initial tab (VSCode model: + per terminal)`, testLine: 44 },
+    { statement: statements.opensNewTab, testFile: TEST_FILE, testName: `+ opens a new top-level group (not a tab in an existing group)`, testLine: 62 },
+    { statement: statements.splitRight, testFile: TEST_FILE, testName: `per-row Split adds a sibling inside the same group (VSCode createTerminal with parentTerminal)`, testLine: 78 },
+    { statement: statements.closesTab, testFile: TEST_FILE, testName: `hover Kill closes the terminal and falls back to a sensible neighbour`, testLine: 154 },
+    { statement: statements.collapseSplit, testFile: TEST_FILE, testName: `closing the last terminal in a group drops the group entirely`, testLine: 175 },
+    { statement: statements.renamesOnDblClick, testFile: TEST_FILE, testName: `double-click → rename → Enter commits the new name`, testLine: 193 },
+    { statement: statements.typePicker, testFile: TEST_FILE, testName: `shows the type-picker chevron when more than one console type is registered`, testLine: 210 },
+    { statement: statements.keepsInactiveMounted, testFile: TEST_FILE, testName: `keeps all group bodies mounted so xterm state survives a group switch`, testLine: 230 },
+    { statement: statements.dragReorder, testFile: TEST_FILE, testName: `drag-reorder: dragging a sibling onto another in the same group rewires the split tree`, testLine: 245 },
+    { statement: statements.dragCrossPane, testFile: TEST_FILE, testName: `drag cross-group: pulling a terminal out of one group into another collapses the empty source group`, testLine: 284 },
+    { statement: statements.keyboardNav, testFile: TEST_FILE, testName: `applies a roving tabindex and ArrowDown moves the active tab to the next row`, testLine: 313 },
+    { statement: statements.keyboardReorder, testFile: TEST_FILE, testName: `Alt+ArrowDown reorders the focused tab (keyboard alternative to drag)`, testLine: 370 },
+    { statement: statements.bodyIdentity, testFile: TEST_FILE, testName: `splitting a terminal preserves its body DOM node (no remount)`, testLine: 399 },
+    { statement: statements.hydrationSafe, testFile: TEST_FILE, testName: `discards structurally-malformed persisted layouts without crashing the constructor`, testLine: 586 }
 ];
 
 export const ConsoleManagerDocPage = () => {

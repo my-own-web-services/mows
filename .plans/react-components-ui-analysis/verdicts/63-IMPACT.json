@@ -1,0 +1,7 @@
+{
+    "i": 63,
+    "lens": "IMPACT",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified: the role=tab row (ConsoleManager.tsx:813-824) has onClick/onDoubleClick but no tabIndex and no onKeyDown; the tablist (line 1040) adds no keyboard handling and no hotkey integration exists. The Split/Kill container (line 912) is `hidden` (display:none), so its buttons are out of the tab order and group-focus-within can never trigger; the Radix ContextMenuTrigger (line 812) wraps this non-focusable div, so rename/split/kill via menu is also keyboard-unreachable. Only the toolbar New button is focusable. Switching, splitting, killing, and renaming terminals — the component's primary flow as a tab host — are mouse-only, unusable for keyboard and assistive-tech users. Meets the rubric's critical bar."
+}

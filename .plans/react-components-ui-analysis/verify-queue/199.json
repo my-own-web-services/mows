@@ -1,0 +1,12 @@
+{
+ "title": "Pickers fire onValueChange with `undefined` as a popover-close signal",
+ "file": "lib/components/settings/themePicker/ThemePicker.tsx:64",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "ThemePicker: `onOpenChange={(open) => { if (!open) onValueChange?.(); }}` (:64-66); LanguagePicker does the same (:82-84). A handler named onValueChange is invoked with no value when the user merely dismisses the popover — after a selection, the consumer receives onValueChange(theme) AND then onValueChange(undefined) when the popover closes. Any consumer treating the callback as \"the value is now X\" (e.g. persisting it) will clear its state on every dismiss. The `(value?: MowsTheme) => void` signature encodes this but nothing documents the dual meaning.",
+ "recommendation": "Separate the concerns: keep onValueChange strictly for selections and expose the existing onOpenChange (or an onDismiss) for close notifications; update the PrimaryMenu/consumer wiring that relies on the sentinel call.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 199
+}

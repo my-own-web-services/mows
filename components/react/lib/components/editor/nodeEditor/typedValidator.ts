@@ -1,11 +1,22 @@
+import type { Connection } from "@xyflow/react";
 import { portRegistryKey, type PortRegistryRef } from "./PortRegistry";
 import type { PortType } from "./types";
 
+/**
+ * The connection shape React Flow actually hands to `isValidConnection`.
+ *
+ * React Flow's own `Connection` type declares `source`/`target` as non-null
+ * and the handles as `string | null`, but mid-drag every field can still be
+ * absent, and an `Edge` reused as a validation input leaves the handles
+ * `undefined`. Modelling all four as nullable/optional keeps this a genuine
+ * supertype of `Edge | Connection`, so the returned validator satisfies
+ * React Flow's `IsValidConnection<Edge>` prop.
+ */
 export interface TypedConnection {
     readonly source: string | null;
     readonly target: string | null;
-    readonly sourceHandle: string | null;
-    readonly targetHandle: string | null;
+    readonly sourceHandle?: string | null;
+    readonly targetHandle?: string | null;
 }
 
 /**
@@ -21,26 +32,29 @@ export interface TypedConnection {
  */
 export const buildTypedValidator = (
     registry: PortRegistryRef,
-    extra?: (connection: TypedConnection) => boolean
+    extra?: (connection: Connection) => boolean
 ) => (connection: TypedConnection): boolean => {
+    const { source, target, sourceHandle, targetHandle } = connection;
     if (
-        connection.source === null ||
-        connection.target === null ||
-        connection.sourceHandle === null ||
-        connection.targetHandle === null
+        source == null ||
+        target == null ||
+        sourceHandle == null ||
+        targetHandle == null
     ) {
         return false;
     }
     const sourceType: PortType | undefined = registry.current.get(
-        portRegistryKey(connection.source, connection.sourceHandle)
+        portRegistryKey(source, sourceHandle)
     );
     const targetType: PortType | undefined = registry.current.get(
-        portRegistryKey(connection.target, connection.targetHandle)
+        portRegistryKey(target, targetHandle)
     );
     const eitherTyped = sourceType !== undefined || targetType !== undefined;
     if (eitherTyped) {
         if (sourceType === undefined || targetType === undefined) return false;
         if (sourceType !== targetType) return false;
     }
-    return extra ? extra(connection) : true;
+    // All four fields are now narrowed to non-null strings, so this is a
+    // fully-formed React Flow `Connection` for the caller's extra predicate.
+    return extra ? extra({ source, target, sourceHandle, targetHandle }) : true;
 };

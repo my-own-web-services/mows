@@ -1,0 +1,12 @@
+{
+ "title": "localesAreCompliant only checks structure — the `actions` index signature, empty strings, and placeholder-token drift all escape it",
+ "file": "lib/lib/languages/localesAreCompliant.test.ts:22",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "The test relies solely on compile-time widening (`const enUs: BaseTranslation = enUsDefault`) plus a non-empty assertion. Three gaps: (1) `actions: { [key: string]: string }` (languages.ts:175-177) is an index signature, so a new CoreActionId translated in en-US but forgotten in de compiles cleanly and silently falls back at runtime; (2) empty or copy-pasted-English values pass; (3) token parity is unchecked — if de rendered `{anzahl}` instead of `{count}` (scheduler.moreEvents, actionHistory.undoFailed `{error}`, keyboardShortcuts `{searchQuery}`/`{action}`) nothing fails and users see the raw token.",
+ "recommendation": "Type `actions` as `Record<(typeof CoreActionIds)[keyof typeof CoreActionIds], string>`, and extend the test with runtime assertions: deep key-set equality between locales, no empty values, and identical `{token}` sets per key.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 170
+}

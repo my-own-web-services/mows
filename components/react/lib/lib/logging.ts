@@ -8,9 +8,10 @@ interface LogConfig {
 }
 
 export class Logger {
-	static fileFilter: Record<string, LogLevel> = {
-		HotkeyManager: `DEBUG`
-	};
+	// No file-specific filters ship by default — the previous
+	// `HotkeyManager: DEBUG` entry was a leftover dev filter that leaked
+	// per-keypress DEBUG noise into every consumer app's production console.
+	static fileFilter: Record<string, LogLevel> = {};
 
 	static defaultLevel: LogLevel = `ERROR`;
 	enableCallerInfo: boolean = true;
@@ -85,17 +86,33 @@ export class Logger {
     };
 
     private log = (level: LogLevel, color: string, ...args: any[]): void => {
-        const caller = this.getCallerInfo();
-        if (!caller) return;
+        // Fast path: when no file-specific filters are configured the level
+        // gate depends only on `defaultLevel`, so bail BEFORE building a
+        // stack trace. `getCallerInfo` constructs and regex-parses an
+        // `Error().stack` on every call, which is wasted work for a filtered
+        // message (the common case in production, where defaultLevel is ERROR).
+        const hasFileFilters = Object.keys(Logger.fileFilter).length > 0;
+        if (!hasFileFilters && this.logLevels[level] < this.logLevels[Logger.defaultLevel]) {
+            return;
+        }
 
-        if (!this.shouldLog(level, caller.file)) {
+        const caller = this.getCallerInfo();
+
+        // When the stack can't be parsed (non-Chrome stack shape, minified
+        // bundle, Firefox/Safari header differences) `caller` is null. Fall
+        // back to logging WITHOUT caller info against the default-level gate
+        // instead of silently dropping the message — otherwise even
+        // `log.error` could vanish. `shouldLog('', …)` matches no file
+        // pattern and so reduces to the defaultLevel comparison.
+        if (!this.shouldLog(level, caller?.file ?? ``)) {
             return;
         }
 
         const timestamp = this.getTimestamp();
         const styles: string[] = [`color:gray;`, `color:${color};`, `color:gray;`];
 
-        let messagePart = `${timestamp} %c${level.padEnd(5)} %c${caller.file}:${caller.line}: `;
+        const callerLabel = caller ? `${caller.file}:${caller.line}` : `<unknown>`;
+        let messagePart = `${timestamp} %c${level.padEnd(5)} %c${callerLabel}: `;
         args.forEach((arg) => {
             if (typeof arg === `object` && arg !== null) {
                 messagePart += `%c[expand] `;
@@ -110,7 +127,7 @@ export class Logger {
         args.forEach((arg) => {
             if (typeof arg === `object` && arg !== null) console.log(arg);
         });
-        if (caller.stack) {
+        if (caller?.stack) {
             console.log(caller.stack);
         }
         console.groupEnd();

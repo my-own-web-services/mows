@@ -1,0 +1,7 @@
+{
+    "i": 287,
+    "lens": "FACTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified in current code. renderRow is a useCallback whose deps include renderRows, messageById, and setMeasured (Chat.tsx:431-452), all rebuilt on every messages change (Chat.tsx:138-141, 361-365, 181-211), and it is passed as VariableSizeList children (Chat.tsx:493). Installed react-window 1.8.11 renders rows via react.createElement(children, {...}) (dist/index.cjs.js:492, 1376), so children is the component TYPE; a new function identity forces React to unmount/remount every visible row despite the stable itemKey. MessageRow holds isEditing/editValue/reactionPopoverOpen in useState (MessageRow.tsx:140-142) and a ResizeObserver (MessageRow.tsx:158) — remount wipes an in-progress edit draft (plus focus) the moment any message/reaction/receipt update lands, and streaming rebuilds full row DOM per token. Data loss in a primary chat flow: critical stands."
+}

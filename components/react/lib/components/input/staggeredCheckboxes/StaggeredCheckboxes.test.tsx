@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import StaggeredCheckboxes, {
+    buildStateMap,
     collectLeafIds,
     getNodeState,
     type StaggeredCheckboxNode
@@ -180,7 +181,7 @@ describe(`StaggeredCheckboxes`, () => {
         expect(screen.queryByRole(`checkbox`, { name: `Apple` })).toBeNull();
         const fruitsItem = screen
             .getByRole(`checkbox`, { name: `Fruits` })
-            .closest(`[role="treeitem"]`)!;
+            .closest(`.StaggeredCheckboxes-node`)!;
         const expand = within(fruitsItem as HTMLElement).getByRole(`button`, {
             name: `Expand`
         });
@@ -245,5 +246,54 @@ describe(`StaggeredCheckboxes`, () => {
         expect(collectLeafIds(TREE[0]).sort()).toEqual(
             [`apple`, `banana`, `lemon`, `orange`].sort()
         );
+    });
+
+    it(`buildStateMap computes all states in one pass with correct tri-state values`, () => {
+        // None checked — every node unchecked.
+        const noneMap = buildStateMap(TREE, new Set<string>());
+        expect(noneMap.get(`apple`)).toBe(`unchecked`);
+        expect(noneMap.get(`citrus`)).toBe(`unchecked`);
+        expect(noneMap.get(`fruits`)).toBe(`unchecked`);
+
+        // Only apple checked — fruits and its ancestors must be indeterminate.
+        const mixedMap = buildStateMap(TREE, new Set([`apple`]));
+        expect(mixedMap.get(`apple`)).toBe(`checked`);
+        expect(mixedMap.get(`banana`)).toBe(`unchecked`);
+        expect(mixedMap.get(`citrus`)).toBe(`unchecked`);
+        expect(mixedMap.get(`fruits`)).toBe(`indeterminate`);
+        expect(mixedMap.get(`vegetables`)).toBe(`unchecked`);
+
+        // All fruits leaves checked — fruits is fully checked.
+        const allFruitsMap = buildStateMap(
+            TREE,
+            new Set([`apple`, `banana`, `lemon`, `orange`])
+        );
+        expect(allFruitsMap.get(`citrus`)).toBe(`checked`);
+        expect(allFruitsMap.get(`fruits`)).toBe(`checked`);
+        expect(allFruitsMap.get(`vegetables`)).toBe(`unchecked`);
+
+        // All nodes have an entry — no id is missing.
+        expect(noneMap.size).toBe(9);
+    });
+
+    it(`does not fake ARIA tree semantics (no tree/treeitem roles, no doubled state)`, () => {
+        const { container } = render(<Harness initial={new Set([`apple`])} />);
+        // The component previously declared role="tree"/"treeitem" without the
+        // tree keyboard model and duplicated the checkbox/expand state onto the
+        // <li>. State must be announced once, by the real controls.
+        expect(container.querySelector(`[role="tree"]`)).toBeNull();
+        expect(container.querySelector(`[role="treeitem"]`)).toBeNull();
+        // The <li> wrappers carry no aria-checked/aria-expanded of their own.
+        for (const li of container.querySelectorAll(`.StaggeredCheckboxes-node`)) {
+            expect(li).not.toHaveAttribute(`aria-checked`);
+            expect(li).not.toHaveAttribute(`aria-expanded`);
+        }
+        // The indeterminate state still lives on the checkbox itself.
+        const fruits = screen.getByRole(`checkbox`, { name: `Fruits` });
+        expect(fruits).toHaveAttribute(`aria-checked`, `mixed`);
+        // The disclosure button still exposes its expanded state + controls.
+        const expand = screen.getAllByRole(`button`, { name: `Collapse` })[0]!;
+        expect(expand).toHaveAttribute(`aria-expanded`, `true`);
+        expect(expand).toHaveAttribute(`aria-controls`);
     });
 });

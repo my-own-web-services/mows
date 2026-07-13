@@ -1,0 +1,7 @@
+{
+    "i": 274,
+    "lens": "IMPACT",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified: ResourceList.tsx:775-776 has onListKeyDown = async (e) => { e.preventDefault(); ... }, wired at ResourceList.tsx:967-968 to the tabIndex={0} wrapper. Every keydown bubbling from the list is defaultPrevented, including Tab — so a keyboard user who focuses the list cannot Tab (or Shift+Tab) out: a WCAG 2.1.2 Level A keyboard trap on the library's primary list/table surface used by all MOWS apps. It also kills Space/Enter activation of the Radix row checkboxes rendered in rowHandlers/Column.tsx:126/489 and Ctrl+C copy. handleCommonHotkeys (line 769) already does targeted preventDefault, proving the blanket call is unintentional. Primary flow unusable via keyboard = critical."
+}

@@ -14,13 +14,15 @@ import {
     buildOpeningHoursStatus,
     buildOpeningHoursWeek,
     parseOsmOpeningHours,
-    resolveOpeningHoursStrings,
-    type OpeningHoursSchedule,
-    type OpeningHoursStatus,
-    type OpeningHoursStrings,
-    type OpeningHoursTone,
-    type OpeningHoursVariant,
-    type OpeningHoursWeek
+    resolveOpeningHoursStrings
+} from "./parse";
+import type {
+    OpeningHoursSchedule,
+    OpeningHoursStatus,
+    OpeningHoursStrings,
+    OpeningHoursTone,
+    OpeningHoursVariant,
+    OpeningHoursWeek
 } from "./types";
 
 export interface OpeningHoursProps {

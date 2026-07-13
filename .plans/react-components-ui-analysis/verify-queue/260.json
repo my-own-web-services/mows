@@ -1,0 +1,12 @@
+{
+ "title": "AudioContext / volume-boost graph is never closed on unmount despite comment claiming it is",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:225",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "Field doc at line 154-155 states \"The AudioContext is owned by this instance and closed on unmount.\" but componentWillUnmount (lines 225-242) only clears hideTimer, listeners, frameGrabber and the shaka player — `this.audioContext.close()` is never called and audioContext/mediaElementSource/compressorNode/gainNode are never released. Browsers cap concurrent AudioContexts (Chrome ~6 per tab historically); repeated mount/unmount of boosted players exhausts them, after which ensureGainNode fails and volume boost silently stops working, plus the audio hardware stays held.",
+ "recommendation": "In componentWillUnmount: `if (this.audioContext) void this.audioContext.close();` then null out the node references, matching the documented contract.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 260
+}

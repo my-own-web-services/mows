@@ -1,0 +1,16 @@
+{
+ "title": "Canvas is labelled 'Editing menu' — wrong accessible name, duplicated with the sidebar's label",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:2111",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`<canvas ref={canvasRef} ... aria-label={t.imageEdit.editMenuLabel} />` gives the image preview the accessible name \"Editing menu\", and the `<aside ... aria-label={t.imageEdit.editMenuLabel}>` (line 2564) uses the identical string — a screen-reader user hears two different regions both called \"Editing menu\", and the actual image has no meaningful description.",
+ "recommendation": "Add a dedicated `imagePreviewLabel` string (e.g. \"Image preview\") with role=\"img\" on the canvas, and keep editMenuLabel only on the aside.",
+ "source": "deep:imageEditor-ux",
+ "mergedSources": [
+  "deep:imageEditor-core",
+  "deep:imageEditor-ux"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 256
+}

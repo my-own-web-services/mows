@@ -31,6 +31,7 @@ const ANCHOR = {
     usage: `usage`,
     composition: `composition`,
     rtl: `rtl`,
+    density: `density`,
     definedBehaviour: `defined-behaviour`,
     apiReference: `api-reference`
 } as const;
@@ -115,6 +116,7 @@ const buildIndexItems = (t: Strings): PageIndexItem[] => {
         { id: ANCHOR.usage, label: doc.usage.title },
         { id: ANCHOR.composition, label: doc.composition.title },
         { id: ANCHOR.rtl, label: doc.rtl.title },
+        { id: ANCHOR.density, label: doc.density.title },
         { id: ANCHOR.definedBehaviour, label: doc.definedBehaviour.title },
         { id: ANCHOR.apiReference, label: doc.apiReference.title }
     ];
@@ -229,6 +231,8 @@ export const SchedulerDocPage = () => {
                     <ExampleCard example={schedulerExampleById(`default`)} hideHeader />
                 </div>
             </DocSection>
+
+            <DocSection id={ANCHOR.density} title={doc.density.title} description={doc.density.body} />
 
             <DocSection
                 id={ANCHOR.definedBehaviour}

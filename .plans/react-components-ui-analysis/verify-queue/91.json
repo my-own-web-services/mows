@@ -1,0 +1,12 @@
+{
+ "title": "LogView renders and re-filters the entire lines array unvirtualized on every update, with index keys",
+ "file": "lib/components/console/logView/LogView.tsx:82",
+ "severity": "major",
+ "category": "PERF",
+ "evidence": "`const filtered = lowerSearch ? lines.filter((line) => line.toLowerCase().includes(lowerSearch)) : lines;` runs in render (81-84) with no memoization, and `filtered.map((line, i) => (<li key={i} ...>` (127-135) materializes one DOM node per line with no virtualization. A streaming log (the component's purpose — 'The log lines to display, in arrival order') produces a new `lines` array per append, so PureComponent always re-renders, re-lowercases every line while a filter is active, and reconciles the full list per appended line — O(n) work per line, O(n²) over a session. With tens of thousands of lines the tab becomes sluggish; typing in the filter lowercases the whole corpus per keystroke. `key={i}` additionally makes every row 'change' when a filter drops a leading line.",
+ "recommendation": "Virtualize the list (react-window is already a dependency for Chat) or at minimum memoize the filtered array (cache by (lines, lowerSearch)) and precompute lowercase once per line. Key rows by a stable identity (line index in the ORIGINAL array, e.g. keep (originalIndex, text) pairs) instead of the filtered index.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 91
+}

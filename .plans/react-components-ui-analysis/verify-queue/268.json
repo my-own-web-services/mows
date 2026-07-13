@@ -1,0 +1,12 @@
+{
+ "title": "Image360Viewer puts aria-label on a role-less <div> — prohibited ARIA usage, viewer has no accessible name",
+ "file": "lib/components/files/fileViewer/formats/image360Viewer/Image360Viewer.tsx:268",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`<div aria-label={this.props.alt} …>` — WAI-ARIA 1.2 prohibits aria-label on elements with an implicit generic role; axe flags this as `aria-prohibited-attr` and screen readers ignore it, so the panorama has no announced alternative text at all (compare ImageViewer which uses a real `alt`). The project's own e2e quality gate runs axe, so this will fail there too.",
+ "recommendation": "Give the wrapper `role=\"img\"` (or `role=\"application\"` if the interactive canvas warrants it) together with the aria-label, and fall back to a translated default when `alt` is undefined.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 268
+}

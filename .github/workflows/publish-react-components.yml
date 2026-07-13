@@ -94,6 +94,14 @@ jobs:
         working-directory: components/react
         run: pnpm install --frozen-lockfile
 
+      - name: Typecheck
+        # esbuild (vitest) and the dts plugin (noEmitOnError:false) both let
+        # type errors through, so a dedicated `tsc --noEmit` gate is what keeps
+        # a type-broken version — with defective/missing d.ts — from being
+        # published and fanned out to consumers.
+        working-directory: components/react
+        run: pnpm run typecheck
+
       - name: Run tests
         working-directory: components/react
         run: pnpm test

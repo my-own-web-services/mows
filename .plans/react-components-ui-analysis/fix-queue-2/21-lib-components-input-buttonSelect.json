@@ -1,0 +1,57 @@
+{
+ "component": "lib/components/input/buttonSelect",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 4
+ },
+ "findings": [
+  {
+   "title": "ButtonSelect icon-only buttons rely on optional title for their accessible name; generic hardcoded group label",
+   "file": "lib/components/input/buttonSelect/ButtonSelect.tsx:61",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "Each option renders `<Button ... title={option.label} aria-pressed=...>{option.icon}</Button>` (lines 49-65) where `label?: string` is optional (line 8) — with `label` omitted the icon-only button has no accessible name at all, and even when present, `title`-only naming gives no touch/keyboard-visible tooltip. The wrapping group is `aria-label={\\`Button group\\`}` (line 46), a hardcoded, meaningless-to-AT English label with no prop to customize it.",
+   "recommendation": "Make `label` required (used as `aria-label`), and accept a required/encouraged `ariaLabel` prop for the group instead of the literal \"Button group\".",
+   "source": "a11y:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 11
+  },
+  {
+   "title": "ButtonSelect selected state is visually identical to the hover state of unselected options",
+   "file": "lib/components/input/buttonSelect/ButtonSelect.tsx:59",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "Selection is indicated solely by `selectedId === option.id && \\`bg-accent\\``, but the underlying `Button variant=\"outline\"` already applies `hover:bg-accent hover:text-accent-foreground` (ui/button.tsx:16). Hovering any unselected option renders it exactly like the selected one, so the user loses track of the current selection while moving the mouse across the group. Selection is also conveyed by background color alone (no icon/weight/border differentiation), and the icon-only buttons rely on `title={option.label}` with a hardcoded `aria-label=\"Button group\"` (line 46).",
+   "recommendation": "Differentiate selected from hover, e.g. selected = `bg-accent text-accent-foreground` plus a stronger cue that hover does not have (font-weight is banned for resize reasons — use `bg-primary/15 text-primary`, an inset ring `ring-1 ring-inset ring-ring`, or the shadcn toggle-group `data-[state=on]` treatment). Translate the group aria-label.",
+   "source": "visual:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 14
+  },
+  {
+   "title": "Same concept, different prop names: selectedId/selected/value, readOnly/disabled, title/name",
+   "file": "lib/components/input/buttonSelect/ButtonSelect.tsx:16",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "Current selection is `selectedId?: string` on ButtonSelect (:16), `selected?: T` on SearchSelectPicker (:31), `value` on StaggeredCheckboxes (:40) / SearchInput (:12) / the pickers. Non-interactivity is `readOnly` on Chat (types.ts:118), ImageEditor (:264) and MachineMonitor (:39) but `disabled` on the ~15 other inputs (NumberInput.tsx:18, SliderField.tsx:23, InlineEdit.tsx:24, ...). The media display-name is `title?` on AudioPlayer (:104) but required `name` on FileViewer (:17) and `name?` on VideoViewer (:60) — the same file rendered by two viewers needs two prop names.",
+   "recommendation": "Document a naming vocabulary in CLAUDE.md (value/onValueChange for selection, disabled for interactivity, readOnly only where content stays fully visible-but-locked, `name` for file display names) and align the outliers in one break-and-fix pass.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 195
+  },
+  {
+   "title": "No data-testid support; class components swallow all unknown props, blocking test hooks and aria overrides",
+   "file": "lib/components/input/buttonSelect/ButtonSelect.tsx:12",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "grep for `data-testid|dataTestId|testId` across lib/components (excluding ui/ and tests) returns 0 matches. Function components that extend HTMLAttributes (SearchSelectPicker.tsx:28-29, LanguagePicker.tsx:7) forward `...rest`, so `data-testid` works there — but the ~24 class components declare closed prop interfaces with no rest passthrough: ButtonSelectProps (:12-20) is exactly className/style/options/selectedId/onSelectionChange/disabled/size, so a consumer can attach neither `data-testid` nor `id` nor extra aria attributes. Same for ActionDisplay, Avatar, OptionPicker, FileIcon, DateTimeDisplay, LogView, FileViewer, Map, ResourceList. Which components support test selectors is effectively random.",
+   "recommendation": "Decide on one escape hatch — either spread `...rest` (typed as HTMLAttributes of the root element) onto every component root, or add an explicit `data-testid`/`id` prop convention — and apply it uniformly.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 197
+  }
+ ]
+}

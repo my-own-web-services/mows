@@ -1,0 +1,16 @@
+{
+ "title": "Global Ctrl/Cmd+B sidebar shortcut fires while typing and bypasses the library's own hotkey manager",
+ "file": "lib/components/ui/sidebar.tsx:171-184",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`handleKeyDown` checks only `event.key === \\`b\\` && (metaKey || ctrlKey)` and then `preventDefault()` — no `event.target` guard, so pressing Ctrl+B inside a textarea, Monaco editor, or chat composer toggles the sidebar and swallows the editor's bold shortcut. It's also a raw window listener, invisible to the package's HotkeyManager/ActionDisplay discovery surfaces and not remappable via KeyboardShortcutEditor.",
+ "recommendation": "Route the toggle through the library's action/hotkey manager (so it's discoverable and remappable) or at minimum skip events whose target is an editable element (input/textarea/contenteditable/Monaco).",
+ "source": "a11y:ui-primitives",
+ "mergedSources": [
+  "a11y:ui-primitives",
+  "react:ui-primitives"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 142
+}

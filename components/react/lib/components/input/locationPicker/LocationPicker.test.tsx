@@ -23,12 +23,34 @@ interface MapStub {
 }
 const { mapStubs } = vi.hoisted(() => ({ mapStubs: [] as MapStub[] }));
 
+// A faithful stand-in for the subset of the maplibre `Map` API that
+// LocationPicker touches once the map has loaded: `handleMapLoad` registers
+// a `style.load` listener and calls `syncTrack`, which probes
+// `isStyleLoaded()` and (when a track is present) manages a GeoJSON source +
+// line layers. The fake keeps a tiny in-memory source registry so
+// `getSource` round-trips whatever `addSource` recorded, matching the real
+// map closely enough for the picker's code paths.
+const { makeFakeMap } = vi.hoisted(() => ({
+    makeFakeMap: () => {
+        const sources = new Map<string, { setData: (data: unknown) => void }>();
+        return {
+            on: (_event: string, _cb: () => void) => undefined,
+            isStyleLoaded: () => true,
+            getSource: (id: string) => sources.get(id),
+            addSource: (id: string, _source: unknown) => {
+                sources.set(id, { setData: () => undefined });
+            },
+            addLayer: (_layer: { id: string }) => undefined
+        };
+    }
+}));
+
 vi.mock(`@/components/map/Map`, () => {
     const FakeMap = (props: MapStub) => {
         mapStubs.push(props);
         // Fire onLoad asynchronously the same way maplibre would, so
         // the picker's syncMarker path runs.
-        queueMicrotask(() => props.onLoad?.({ /* fake map */ } as unknown));
+        queueMicrotask(() => props.onLoad?.(makeFakeMap() as unknown));
         return <div data-testid={`map-stub`} />;
     };
     return { default: FakeMap };
@@ -246,5 +268,103 @@ describe(`<LocationPicker>`, () => {
             `#ffffff`
         );
         expect(el.querySelector(`svg`)!.getAttribute(`data-map-mode`)).toBe(`dark`);
+    });
+
+    it(`uncontrolled: a map click mounts the pin marker (regression: prevState in componentDidUpdate)`, async () => {
+        // Guards the componentDidUpdate bug where `previous` was read from
+        // `this.state.internal` (already the new value) so `syncMarker` was
+        // never called after an uncontrolled click — the readout updated but
+        // no pin ever appeared.
+        mapStubs.length = 0;
+        markers.length = 0;
+        renderPicker();
+        await flushMarkerAsync();
+        const stub = mapStubs.at(-1)!;
+        act(() => stub.onClick?.({ longitude: 13.4, latitude: 52.5 }));
+        await flushMarkerAsync();
+        expect(markers.length).toBeGreaterThanOrEqual(1);
+        expect(markers[0]!.lngLat).toEqual([13.4, 52.5]);
+        expect(markers[0]!.added).toBe(true);
+    });
+
+    it(`keyboard: typing into the latitude / longitude fields produces a value without touching the map`, async () => {
+        const user = userEvent.setup();
+        mapStubs.length = 0;
+        markers.length = 0;
+        const onChange = vi.fn();
+        renderPicker({ onChange });
+        const lat = screen.getByLabelText(baseEn.locationPicker.latitude);
+        const lng = screen.getByLabelText(baseEn.locationPicker.longitude);
+        await user.click(lat);
+        await user.keyboard(`52.5`);
+        await user.click(lng);
+        await user.keyboard(`13.4`);
+        await user.tab();
+        expect(onChange).toHaveBeenLastCalledWith({ latitude: 52.5, longitude: 13.4 });
+        expect(screen.getByText(/52\.50000, 13\.40000/)).toBeInTheDocument();
+    });
+
+    it(`clearing a coordinate field via keyboard resets the whole selection`, async () => {
+        const user = userEvent.setup();
+        mapStubs.length = 0;
+        markers.length = 0;
+        const onChange = vi.fn();
+        renderPicker({ defaultValue: { longitude: 13.4, latitude: 52.5 }, onChange });
+        const lat = screen.getByLabelText(baseEn.locationPicker.latitude);
+        await user.clear(lat);
+        await user.tab();
+        expect(onChange).toHaveBeenLastCalledWith(null);
+        expect(screen.getByText(baseEn.locationPicker.emptyHint)).toBeInTheDocument();
+    });
+
+    it(`readout is a polite live region that labels the picked coordinates for AT`, () => {
+        mapStubs.length = 0;
+        markers.length = 0;
+        renderPicker();
+        act(() =>
+            mapStubs.at(-1)!.onClick?.({ longitude: 13.4, latitude: 52.5 })
+        );
+        const status = screen.getByRole(`status`);
+        expect(status).toHaveAttribute(`aria-live`, `polite`);
+        expect(
+            screen.getByLabelText(
+                `${baseEn.locationPicker.latitude} 52.50000, ${baseEn.locationPicker.longitude} 13.40000`
+            )
+        ).toBeInTheDocument();
+    });
+
+    it(`two rapid clicks during the mapbox chunk load add exactly one marker (no orphan)`, async () => {
+        mapStubs.length = 0;
+        markers.length = 0;
+        renderPicker();
+        await flushMarkerAsync();
+        const stub = mapStubs.at(-1)!;
+        // Two clicks in quick succession: both syncMarker calls await
+        // loadMapbox with `this.marker === null`. Without the post-await
+        // re-check the second call would construct a second Marker and orphan
+        // the first (added to the map, no handle to remove). With the fix the
+        // second caller reuses the marker via setLngLat.
+        act(() => {
+            stub.onClick?.({ longitude: 1, latitude: 2 });
+            stub.onClick?.({ longitude: 3, latitude: 4 });
+        });
+        await flushMarkerAsync();
+        const added = markers.filter((m) => m.added && !m.removed);
+        expect(added.length).toBe(1);
+        // The surviving marker reflects the latest click.
+        expect(added[0]!.lngLat).toEqual([3, 4]);
+    });
+
+    it(`does not attach a marker after unmount when the chunk resolves late`, async () => {
+        mapStubs.length = 0;
+        markers.length = 0;
+        const { unmount } = renderPicker({ defaultValue: { longitude: 1, latitude: 2 } });
+        // Unmount immediately — before the queued onLoad / loadMapbox await
+        // settles. The destroyed guard must stop syncMarker from adding a
+        // marker to the torn-down map.
+        unmount();
+        await flushMarkerAsync();
+        const added = markers.filter((m) => m.added && !m.removed);
+        expect(added.length).toBe(0);
     });
 });

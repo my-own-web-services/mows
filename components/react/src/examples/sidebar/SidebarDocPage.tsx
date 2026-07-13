@@ -205,67 +205,67 @@ const buildBehaviourEntries = (
         statement: statements.cssVarApplies,
         testFile: TEST_FILE,
         testName: `uses Tailwind v4 var() syntax so width actually applies`,
-        testLine: 90
+        testLine: 96
     },
     {
         statement: statements.seedsDefaultWidth,
         testFile: TEST_FILE,
         testName: `seeds --sidebar-width from defaultWidthPx`,
-        testLine: 99
+        testLine: 105
     },
     {
         statement: statements.rendersHandleWhenResizable,
         testFile: TEST_FILE,
         testName: `renders the resize handle when resizable`,
-        testLine: 104
+        testLine: 110
     },
     {
         statement: statements.noHandleWhenNotResizable,
         testFile: TEST_FILE,
         testName: `does not render the resize handle when resizable is false`,
-        testLine: 109
+        testLine: 115
     },
     {
         statement: statements.dragPersists,
         testFile: TEST_FILE,
         testName: `updates width and persists to cookie on drag`,
-        testLine: 120
+        testLine: 126
     },
     {
         statement: statements.clampsToMax,
         testFile: TEST_FILE,
         testName: `clamps drag to maxWidthPx`,
-        testLine: 127
+        testLine: 133
     },
     {
         statement: statements.clampsToMin,
         testFile: TEST_FILE,
         testName: `clamps drag to minWidthPx`,
-        testLine: 134
+        testLine: 140
     },
     {
         statement: statements.doubleClickReset,
         testFile: TEST_FILE,
         testName: `double-clicking the handle resets to defaultWidthPx`,
-        testLine: 141
+        testLine: 147
     },
     {
         statement: statements.restoresFromCookie,
         testFile: TEST_FILE,
         testName: `restores the persisted width from cookie on mount`,
-        testLine: 156
+        testLine: 162
     },
     {
         statement: statements.reclampsPersisted,
         testFile: TEST_FILE,
         testName: `re-clamps a persisted width that falls outside new bounds`,
-        testLine: 162
+        testLine: 168
     },
     {
         statement: statements.dragsInwardOnRight,
         testFile: TEST_FILE,
         testName: `drags inward when the sidebar is on the right`,
-        testLine: 168
+        testLine: 174
     }
 ];
 

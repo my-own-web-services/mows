@@ -1,0 +1,12 @@
+{
+ "title": "Merged default hotkeys are persisted as user config on every startup — future default changes never reach existing users",
+ "file": "lib/lib/mowsContext/HotkeyManager.tsx:171",
+ "severity": "minor",
+ "category": "FW",
+ "evidence": "mergeWithDefaultHotkeys runs in the constructor and does `this.hotkeyConfig = { ...this.config.defaultHotkeys, ...this.hotkeyConfig }; this.saveHotkeyConfig(...)` — the FULL merged map (defaults included) is written into device.hotkeyConfig on every page load. After first run the stored blob contains every default actionId, and since stored keys win in the spread, any later change to coreDefaultHotkeys or an app's extraDefaultHotkeys for an existing actionId is permanently shadowed for existing users. It also makes 'user explicitly unbound' indistinguishable from 'default', and performs a storage write (whole settings blob, see the write-amplification finding) on a pure read path at every startup.",
+ "recommendation": "Persist only user overrides (diff against defaults) and merge defaults at read time; drop the constructor-time save entirely.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 210
+}

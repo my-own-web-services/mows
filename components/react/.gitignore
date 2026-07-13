@@ -13,6 +13,10 @@ dist-ssr
 dist-site
 *.local
 
+# rollup-plugin-visualizer bundle-analysis report — with `emitFile: false`
+# it is written to the project root (out of dist/) so it is never published
+stats.html
+
 # Editor directories and files
 
 .idea

@@ -1,0 +1,12 @@
+{
+ "title": "GlobalContextMenu: focus is not restored on close — Radix trigger is a transient zero-size aria-hidden span",
+ "file": "lib/components/appShell/globalContextMenu/GlobalContextMenu.tsx:227",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`{this.state.open && (<DropdownMenuTrigger asChild><span aria-hidden style={{ display: `block`, width: 0, height: 0 }} /></DropdownMenuTrigger>)}` — on close Radix returns focus to the trigger, but the trigger is a non-focusable, zero-size, aria-hidden span that unmounts the moment `open` flips to false, so focus falls to `<body>` and the keyboard user loses their place. Additionally `position: { x: event.clientX, y: event.clientY }` (line 201) places the menu at the viewport origin for keyboard-initiated `contextmenu` events (Menu key / Shift+F10 report client coordinates of 0 in several browsers), far away from the focused row that opened it.",
+ "recommendation": "Capture `document.activeElement` when opening and restore focus to it in an `onCloseAutoFocus` handler on DropdownMenuContent (preventDefault + refocus). For keyboard-initiated events (detect `event.button === 0 && event.clientX === 0 && event.clientY === 0` or use the focused element), anchor the menu to `contextTarget.getBoundingClientRect()` instead of the pointer coordinates.",
+ "source": "a11y:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 100
+}

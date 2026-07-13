@@ -1,0 +1,95 @@
+{
+ "component": "lib/components/ui (bundle 1)",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 5,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "DataTable clickable rows are mouse-only — no tabIndex, role, or keyboard handler",
+   "file": "lib/components/ui/data-table.tsx:106-119",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "When `onRowClick` is set, TableRow gets `className={cn(onRowClick && \\`cursor-pointer\\`, ...)}` and `onClick={...}` on a plain `<tr>` — no `tabIndex={0}`, no `role`, no Enter/Space handling, no focus style. This local component (not stock shadcn) violates project rule 1/6: an interactive affordance that keyboard and screen-reader users cannot reach or activate. `onRowContextMenu` likewise has no keyboard route (no ContextMenu key support).",
+   "recommendation": "When `onRowClick` is provided render rows with `tabIndex={0}`, `onKeyDown` (Enter/Space → onRowClick) and a `focus-visible` ring; alternatively document that the first cell must contain a real button/link and enforce it. Add tests for keyboard activation.",
+   "source": "a11y:ui-primitives",
+   "mergedSources": [
+    "a11y:ui-primitives",
+    "visual:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 136
+  },
+  {
+   "title": "DataTable forces TanStack's default 150px width onto every header cell even when column sizing is not configured",
+   "file": "lib/components/ui/data-table.tsx:84",
+   "severity": "info",
+   "category": "FW",
+   "evidence": "`<TableHead key={h.id} style={{ width: h.getSize() }}>` (84) is unconditional; TanStack's `getSize()` returns the default 150 for every column when callers never opt into sizing, so all columns get `width:150px` inline styles — this distorts auto table layout (content-proportional widths are lost) and diverges from the canonical shadcn data-table recipe the header comment (lines 3-4) claims to follow, which sets no width.",
+   "recommendation": "Only set the width style when sizing is actually configured (e.g. `h.column.columnDef.size !== undefined` or `tableOptions?.enableColumnResizing`).",
+   "source": "react:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 162
+  },
+  {
+   "title": "Hardcoded English built-in strings across ui/ primitives bypass the Translation system",
+   "file": "lib/components/ui/dialog.tsx:65",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "Screen-reader-facing strings are hardcoded English in a library whose consumers run in German: dialog.tsx:65 `<span className={\\`sr-only\\`}>Close</span>`; sheet.tsx:69 same; sidebar.tsx:314-315 `<SheetTitle>Sidebar</SheetTitle>`/`Displays the mobile sidebar.`, :445 `Toggle Sidebar`, :461+464 `aria-label`/`title` `Toggle Sidebar`, :410 `title={\\`Drag to resize · double-click to reset\\`}`; command.tsx:32 `<DialogTitle>Command Menu</DialogTitle>`; calendar.tsx:320/338/353-354 `Previous years`/`Next years`/`Close year picker`; data-table.tsx:56 `emptyText = \\`no rows\\`` (also a non-guiding empty state, rule 8). Project rule 4 requires every user-facing string in both en-US and de language files.",
+   "recommendation": "Add a `ui` section to the Translation interface (closeLabel, toggleSidebar, sidebarTitle, commandMenuTitle, previousYears, nextYears, closeYearPicker, dragToResize, noRows) filled in en-US and de, read via the Mows context with a sensible English fallback for provider-less unit tests — the sonner.tsx optional-context pattern already shows how.",
+   "source": "a11y:ui-primitives",
+   "mergedSources": [
+    "a11y:ui-primitives",
+    "react:ui-primitives",
+    "visual:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 137
+  },
+  {
+   "title": "DialogContent drift: no mobile margin (edge-to-edge under 640px) and max-h without scroll handling",
+   "file": "lib/components/ui/dialog.tsx:53",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "Content classes are `... fixed top-[50%] left-[50%] z-50 flex max-h-[90vh] w-full ... rounded-lg border p-6 ... sm:max-w-lg` (dialog.tsx:53). Stock shadcn (same data-slot generation) uses `w-full max-w-[calc(100%-2rem)] ... sm:max-w-lg`; dropping the calc means below 640px the dialog is flush against both viewport edges — rounded corners and border sit off-screen at 320px (rule 10). The locally-added `max-h-[90vh] flex flex-col` has no `overflow-y-auto` companion, so content taller than 90vh is silently clipped unless every consumer adds their own scroll container (rule 7).",
+   "recommendation": "Restore `max-w-[calc(100%-2rem)]` and add `overflow-y-auto` (or an internal scrollable body slot) so long content scrolls instead of clipping.",
+   "source": "visual:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 152
+  },
+  {
+   "title": "Slider double-click reset (resetValue) has no keyboard equivalent",
+   "file": "lib/components/ui/slider.tsx:45-51",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "The locally-added Lightroom-style reset (`handleDoubleClick` → `onValueChange(resetValue ?? defaultValue)`) is only reachable via mouse double-click. A keyboard user must arrow-step back to the neutral value manually (potentially hundreds of presses on fine-grained imageEditor sliders); Radix's Home/End go to min/max, not to the reset value. Rule 6 requires keyboard alternatives for pointer-only gestures.",
+   "recommendation": "Add an onKeyDown on the Root that triggers the same reset for a dedicated key (e.g. Delete/Backspace, matching Lightroom), document it, and cover it in slider.test.tsx alongside the existing double-click test.",
+   "source": "a11y:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 140
+  },
+  {
+   "title": "Slider interactive area is 16px tall with a 16px thumb — no touch-target mitigation",
+   "file": "lib/components/ui/slider.tsx:83",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "Root height is driven solely by the `h-4 w-4` thumb (slider.tsx:83) over an `h-1.5` track (slider.tsx:71) — the entire hit area is 16px tall, far under the 44px target of rule 6, with no `before:` pseudo hit-area extension, no vertical padding, and no documented exemption. The file is already locally modified (px-2, cursor-pointer, double-click reset), so this is not untouched stock.",
+   "recommendation": "Add a transparent hit-area extension (e.g. `py-3` on the Root or `before:absolute before:-inset-y-3 before:-inset-x-2` on the thumb) so the visual stays identical while the touch target reaches ~44px, or document the exemption at the prop-doc level.",
+   "source": "visual:ui-primitives",
+   "mergedSources": [
+    "react:ui-primitives",
+    "visual:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 149
+  }
+ ]
+}

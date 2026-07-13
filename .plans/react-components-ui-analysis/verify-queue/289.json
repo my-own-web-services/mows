@@ -1,0 +1,12 @@
+{
+ "title": "Message list has no list/log semantics and no live region — `role=\"listitem\"` rows are ARIA-orphaned and new messages are silent for screen readers",
+ "file": "lib/components/chat/Chat/Chat.tsx:481",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "MessageRow sets `role={`listitem`}` (MessageRow.tsx:541 and 661) but the VariableSizeList (Chat.tsx:481-494) renders plain divs — no `innerElementType` supplies `role=\"list\"`, so every row violates aria-required-parent (axe failure). There is also no `role=\"log\"`/`aria-live` anywhere around the message stream, so assistive tech is never notified of incoming messages; the only live regions in the whole chat are the Composer's recording/error announcements (Composer.tsx:280-288). TypingIndicator (TypingIndicator.tsx:26-45) likewise appears with no aria-live.",
+ "recommendation": "Pass `innerElementType` to VariableSizeList that renders `role=\"list\"` (or `role=\"log\"` with `aria-live=\"polite\"` on the scroll container), keep `listitem` on rows, and add a visually-hidden polite live region that announces new incoming messages (author + body excerpt) when they arrive — including while the user is scrolled up.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 289
+}

@@ -1,0 +1,81 @@
+{
+ "component": "lib/components/settings (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 6
+ },
+ "findings": [
+  {
+   "title": "LoggingConfig add-filter row uses fixed widths in a non-wrapping flex row — overflows at narrow widths",
+   "file": "lib/components/settings/loggingConfig/LoggingConfig.tsx:138",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`<div className={`flex items-center gap-2`}>` (line 138) holds an `Input className={`flex-1`}`, a `<LogLevelSlider ... className={`w-52`} />` (line 153, fixed 208px) and an Add button with `flex-shrink-0` (line 158). At 320px the fixed 208px slider + button + gaps leave the input with negative space; nothing wraps (rule 10). The slider's five level labels (TRACE…ERROR) also collide inside w-52 at text-xs.",
+   "recommendation": "Stack the row below `sm` (`flex flex-col sm:flex-row sm:items-center`) and let the slider be `w-full sm:w-52`.",
+   "source": "visual:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 50
+  },
+  {
+   "title": "LoggingConfig duplicates global mutable Logger statics into component state and persists via raw localStorage, bypassing SettingsManager",
+   "file": "lib/components/settings/loggingConfig/LoggingConfig.tsx:47",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "Handlers mutate module-global singletons directly and mirror them into state: `Logger.fileFilter[newFilePattern] = newFileLevel; Logger.saveConfig(); this.setState({ fileFilters: { ...Logger.fileFilter }, ... })` (line 47) and `delete Logger.fileFilter[filePattern]` (line 56); state is seeded once in the constructor from `Logger.defaultLevel`/`Logger.fileFilter` (lines 30-32) with no subscription — two instances, or any `Logger.loadConfig()` elsewhere, silently desync. Persistence goes through `Logger.saveConfig()` → `localStorage.setItem(MOWS_LOG_LEVEL_LOCAL_STORAGE_KEY, ...)` (lib/lib/logging.ts:41) under the fixed, unprefixed key `mows_log_level` (lib/lib/constants.ts:1) — outside the SettingsManager unified blob, so logging config is absent from the JSON settings export/import, gets no cross-tab sync, and is shared between all MOWS apps on the same origin despite the `storagePrefix` namespacing contract.",
+   "recommendation": "Route logging config through SettingsManager (a core slot in the unified blob) and read it via useSyncExternalStore/subscribe instead of constructor-copied Logger statics; make Logger consume the slot rather than owning its own localStorage key.",
+   "source": "react:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 54
+  },
+  {
+   "title": "SettingsPanel Suspense fallbacks are blank fixed-height divs instead of skeletons",
+   "file": "lib/components/settings/settingsPanel/SettingsPanel.tsx:350",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`<Suspense fallback={<div className={`h-[140px]`} />}>` (line 350) and `<Suspense fallback={<div className={`h-[400px]`} />}>` (line 544) guard the lazy Monaco `CodeViewer`, which the file itself documents as a ~7 MB chunk (lines 52-58) — a multi-second blank rectangle on slow connections. Rule 8: predictable-layout loading uses skeletons.",
+   "recommendation": "Use the ui/ Skeleton primitive at the same heights (`<Skeleton className=\"h-[140px] w-full\" />`) so the loading state is visibly a loading state.",
+   "source": "visual:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 51
+  },
+  {
+   "title": "SettingsPanel scroll-spy permanently breaks after toggling to JSON view and back (IntersectionObserver bound to stale DOM)",
+   "file": "lib/components/settings/settingsPanel/SettingsPanel.tsx:224",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "The IntersectionObserver effect (`useEffect(() => { const root = scrollContainerRef.current; ... sections.forEach((s) => { const el = root.querySelector(...); if (el) observer.observe(el); }); ... }, [sections]);`) depends only on `sections`, but the observed `<section data-section-id>` elements and the `scrollContainerRef` container only exist while `mode === \\`form\\``. Toggling to the JSON tab unmounts them; toggling back mounts NEW elements, yet the effect never re-runs (sections identity is unchanged), so the observer keeps watching detached nodes. The sidebar's active-section highlight then never updates on scroll again until language/appGroups change.",
+   "recommendation": "Add `mode` to the dependency array (and early-return when `mode !== \\`form\\``), or attach the observer via a ref callback on the scroll container so it re-binds whenever the form-mode DOM remounts.",
+   "source": "react:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 52
+  },
+  {
+   "title": "ThemePicker reads window.matchMedia during render without subscribing — stale \"(dark)/(light)\" system hint",
+   "file": "lib/components/settings/themePicker/ThemePicker.tsx:33",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`const systemTheme = window.matchMedia(\\`(prefers-color-scheme: dark)\\`).matches ? \\`dark\\` : \\`light\\`;` is evaluated in the render body with no `change` listener/useSyncExternalStore. Reading a mutable external source during render is the exact pattern React 19's concurrency contract warns against, and functionally: if the OS theme flips while the picker is open, the \"(dark)\"/\"(light)\" suffix next to the System entry stays wrong until an unrelated re-render.",
+   "recommendation": "Wrap it in useSyncExternalStore (subscribe to `matchMedia(...).addEventListener(\\`change\\`)`) or a small shared useSystemTheme hook so the hint is reactive and render-pure.",
+   "source": "react:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 59
+  },
+  {
+   "title": "Pickers fire onValueChange with `undefined` as a popover-close signal",
+   "file": "lib/components/settings/themePicker/ThemePicker.tsx:64",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "ThemePicker: `onOpenChange={(open) => { if (!open) onValueChange?.(); }}` (:64-66); LanguagePicker does the same (:82-84). A handler named onValueChange is invoked with no value when the user merely dismisses the popover — after a selection, the consumer receives onValueChange(theme) AND then onValueChange(undefined) when the popover closes. Any consumer treating the callback as \"the value is now X\" (e.g. persisting it) will clear its state on every dismiss. The `(value?: MowsTheme) => void` signature encodes this but nothing documents the dual meaning.",
+   "recommendation": "Separate the concerns: keep onValueChange strictly for selections and expose the existing onOpenChange (or an onDismiss) for close notifications; update the PrimaryMenu/consumer wiring that relies on the sentinel call.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 199
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "title": "Waveform claims role=\"slider\" but is not focusable or keyboard operable",
+ "file": "lib/components/files/audioPlayer/Waveform.tsx:187",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "The seek surface is `<div ref={wrapRef} role={`slider`} aria-label={ariaLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={...}>` (lines 185-207) with only onPointerDown/Move/Up handlers — no tabIndex and no onKeyDown. The WAI-ARIA slider pattern requires the slider element to be focusable and respond to arrow keys. A screen-reader user is announced a slider they cannot operate; a keyboard user cannot reach it at all. The AudioPlayer root's ArrowLeft/Right handler (AudioPlayer.tsx:434-469) only fires when the region container itself is focused (`if (e.target !== e.currentTarget) return;`), which does not satisfy the slider element's own contract.",
+ "recommendation": "Give the waveform `tabIndex={0}` (or 0/-1 controlled by `disabled`) plus ArrowLeft/Right/Home/End handling that calls onSeek, and a visible focus-visible ring; alternatively drop role=\"slider\" and render a visually-hidden real seek slider for AT while keeping the waveform as an aria-hidden pointer affordance.",
+ "source": "a11y:files-chat-list-console",
+ "mergedSources": [
+  "a11y:files-chat-list-console",
+  "visual:files-chat-list-console"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 65
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Dialog and Sheet are different shadcn generations — inconsistent scrims and focus styles in the same modal family",
+ "file": "lib/components/ui/sheet.tsx:24",
+ "severity": "info",
+ "category": "UX",
+ "evidence": "SheetOverlay is `bg-black/80` old-style without data-slot (sheet.tsx:24) while DialogOverlay is `bg-black/50` new-style with data-slot (dialog.tsx:31); Sheet's close button uses `focus:ring-2` + `rounded-sm` + h-4 w-4 icon (sheet.tsx:67-68) vs Dialog's `focus:ring-2 ... rounded-xs` + svg-size selectors (dialog.tsx:62). Opening a Sheet dims the app noticeably darker than opening a Dialog, and close affordances render differently — visible inconsistency between sibling overlays (calendar.tsx relies on `[[data-slot=popover-content]_&]` selectors, so missing data-slots in sheet.tsx also breaks that pattern's uniformity).",
+ "recommendation": "Regenerate sheet.tsx to the same shadcn generation as dialog.tsx (data-slot attributes, matching scrim opacity and close-button styling), or consciously align both to one scrim value.",
+ "source": "visual:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 153
+}

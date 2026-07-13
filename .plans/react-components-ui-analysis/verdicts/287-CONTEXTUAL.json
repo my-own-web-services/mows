@@ -1,0 +1,7 @@
+{
+    "i": 287,
+    "lens": "CONTEXTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Empirically confirmed with a throwaway vitest probe: after appending a message OR changing only another message's body, the pre-existing row's DOM node is disconnected (isConnected=false) — every visible row remounts. Mechanism verified in current code: renderRow useCallback (Chat.tsx:374-452) deps on renderRows/messageById/setMeasured, all derived from messages (Chat.tsx:138-141, 361-365, 181-211), and is passed as react-window's children (Chat.tsx:493); react-window 1.8.11 uses children as the element TYPE (node_modules/react-window/dist/index.cjs.js:1376), so a new identity remounts rows despite the stable itemKey. MessageRow holds isEditing/editValue/reactionPopoverOpen locally (MessageRow.tsx:140-142) with no React.memo — an in-progress edit draft is destroyed by any incoming message/reaction/receipt, and streaming rebuilds full row DOM (img/video recreated) per update. No mitigation exists; the stable-itemKey comment (Chat.tsx:367-368) shows identity stability was intended, not deliberate remounting. Data loss in a live-chat flow = critical."
+}

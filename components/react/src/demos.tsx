@@ -15,6 +15,7 @@ import GlobalContextMenuDocPage from "./examples/globalContextMenu/GlobalContext
 import CopyValueButtonDocPage from "./examples/copyValueButton/CopyValueButtonDocPage";
 import ButtonSelectDocPage from "./examples/buttonSelect/ButtonSelectDocPage";
 import ColorCurvesDocPage from "./examples/colorCurves/ColorCurvesDocPage";
+import ImageEditorDocPage from "./examples/imageEditor/ImageEditorDocPage";
 import SettingsPanelDocPage from "./examples/settingsPanel/SettingsPanelDocPage";
 import TerminalDocPage from "./examples/terminal/TerminalDocPage";
 import LogViewDocPage from "./examples/logView/LogViewDocPage";
@@ -30,6 +31,8 @@ import ExpandableSectionDocPage from "./examples/expandableSection/ExpandableSec
 import ShareDialogDocPage from "./examples/shareDialog/ShareDialogDocPage";
 import SearchInputDocPage from "./examples/searchInput/SearchInputDocPage";
 import NumberInputDocPage from "./examples/numberInput/NumberInputDocPage";
+import SliderFieldDocPage from "./examples/sliderField/SliderFieldDocPage";
+import ErrorBoundaryDocPage from "./examples/errorBoundary/ErrorBoundaryDocPage";
 import OptionPickerDocPage from "./examples/optionPicker/OptionPickerDocPage";
 import StaggeredCheckboxesDocPage from "./examples/staggeredCheckboxes/StaggeredCheckboxesDocPage";
 import SearchSelectPickerDocPage from "./examples/searchSelectPicker/SearchSelectPickerDocPage";
@@ -50,6 +53,7 @@ import TimelineDocPage from "./examples/timeline/TimelineDocPage";
 import LoggingConfigDocPage from "./examples/loggingConfig/LoggingConfigDocPage";
 import CommandPaletteDocPage from "./examples/commandPalette/CommandPaletteDocPage";
 import HistoryPanelDocPage from "./examples/historyPanel/HistoryPanelDocPage";
+import DevToolsPanelDocPage from "./examples/devToolsPanel/DevToolsPanelDocPage";
 import ModalHandlerDocPage from "./examples/modalHandler/ModalHandlerDocPage";
 import FileViewerDocPage from "./examples/fileViewer/FileViewerDocPage";
 import Image360ViewerDocPage from "./examples/image360Viewer/Image360ViewerDocPage";
@@ -62,6 +66,7 @@ import DurationDocPage from "./examples/duration/DurationDocPage";
 import SchedulerDocPage from "./examples/scheduler/SchedulerDocPage";
 import KeyComboRecorderDocPage from "./examples/keyComboRecorder/KeyComboRecorderDocPage";
 import NodeEditorDocPage from "./examples/nodeEditor/NodeEditorDocPage";
+import FloorplanEditorDocPage from "./examples/floorplanEditor/FloorplanEditorDocPage";
 import type { Translation } from "./languages";
 import { uiDemos } from "./uiDemos";
 import { registerDemoLinks } from "./componentLinkRegistry";
@@ -96,6 +101,7 @@ export const GROUP_ORDER: ReadonlyArray<DemoGroupKey> = [
     `map`,
     `navigation`,
     `settings`,
+    `utils`,
     `uiPrimitives`
 ];
 
@@ -122,6 +128,7 @@ export const demos: DemoEntry[] = [
     { id: `globalContextMenu`, name: `GlobalContextMenu`, groupKey: `appShell`, render: () => <GlobalContextMenuDocPage /> },
     { id: `modalHandler`, name: `ModalHandler`, groupKey: `appShell`, render: () => <ModalHandlerDocPage /> },
     { id: `historyPanel`, name: `HistoryPanel`, groupKey: `appShell`, render: () => <HistoryPanelDocPage />, searchTags: [`undo`, `redo`, `history`, `audit`, `log`, `ctrl-z`] },
+    { id: `devToolsPanel`, name: `DevToolsPanel`, groupKey: `appShell`, render: () => <DevToolsPanelDocPage />, searchTags: [`developer`, `dev tools`, `tasks`, `api tests`, `debug`, `logging`] },
     { id: `codeViewer`, name: `CodeViewer`, groupKey: `code`, render: () => <CodeViewerDocPage /> },
     {
         id: `codeSnippet`,
@@ -151,6 +158,7 @@ export const demos: DemoEntry[] = [
     { id: `scheduler`, name: `Scheduler`, groupKey: `dateTime`, render: () => <SchedulerDocPage />, searchTags: [`calendar`, `event`, `schedule`, `agenda`, `month`, `week`, `day`, `booking`, `planner`, `appointments`] },
     { id: `timeline`, name: `Timeline`, groupKey: `input`, render: () => <TimelineDocPage />, searchTags: [`scrubber`, `playhead`, `video`, `axis`, `zoom`, `time`] },
     { id: `nodeEditor`, name: `NodeEditor`, groupKey: `editor`, render: () => <NodeEditorDocPage />, searchTags: [`graph`, `flow`, `dag`, `node`, `pipeline`, `react-flow`, `xyflow`, `dataflow`, `visual`] },
+    { id: `floorplanEditor`, name: `FloorplanEditor`, groupKey: `editor`, render: () => <FloorplanEditorDocPage />, searchTags: [`floorplan`, `floor`, `plan`, `wall`, `door`, `window`, `room`, `cad`, `indoor`, `editor`, `grundriss`] },
     {
         id: `audioPlayer`,
         name: `AudioPlayer`,
@@ -185,11 +193,13 @@ export const demos: DemoEntry[] = [
     { id: `searchInput`, name: `SearchInput`, groupKey: `input`, render: () => <SearchInputDocPage /> },
     { id: `buttonSelect`, name: `ButtonSelect`, groupKey: `input`, render: () => <ButtonSelectDocPage /> },
     { id: `colorCurves`, name: `ColorCurves`, groupKey: `input`, render: () => <ColorCurvesDocPage />, searchTags: [`curves`, `tonal`, `lightroom`, `photoshop`, `color`, `colour`, `histogram`, `photo`, `grading`] },
+    { id: `imageEditor`, name: `ImageEditor`, groupKey: `input`, render: () => <ImageEditorDocPage />, searchTags: [`image`, `editor`, `photo`, `crop`, `censor`, `blur`, `heal`, `spot`, `curves`, `straighten`, `lightroom`, `photoshop`] },
     { id: `optionPicker`, name: `OptionPicker`, groupKey: `input`, render: () => <OptionPickerDocPage /> },
     { id: `staggeredCheckboxes`, name: `StaggeredCheckboxes`, groupKey: `input`, render: () => <StaggeredCheckboxesDocPage />, searchTags: [`tree`, `hierarchy`, `tri-state`, `indeterminate`, `checkbox`, `nested`] },
     { id: `copyValueButton`, name: `CopyValueButton`, groupKey: `input`, render: () => <CopyValueButtonDocPage /> },
     { id: `inlineEdit`, name: `InlineEdit`, groupKey: `input`, render: () => <InlineEditDocPage />, searchTags: [`edit`, `rename`, `contenteditable`, `inplace`] },
     { id: `numberInput`, name: `NumberInput`, groupKey: `input`, render: () => <NumberInputDocPage />, searchTags: [`number`, `numeric`, `stepper`] },
+    { id: `sliderField`, name: `SliderField`, groupKey: `input`, render: () => <SliderFieldDocPage />, searchTags: [`slider`, `scrub`, `scrubby`, `lightroom`, `photoshop`, `value`, `range`, `field`] },
     { id: `searchSelectPicker`, name: `SearchSelectPicker`, groupKey: `input`, render: () => <SearchSelectPickerDocPage />, searchTags: [`combobox`, `command`, `autocomplete`] },
     { id: `emojiPicker`, name: `EmojiPicker`, groupKey: `input`, render: () => <EmojiPickerDocPage />, searchTags: [`emoji`, `picker`, `smiley`, `emoticon`, `unicode`, `reactions`, `keyboard`] },
     { id: `locationPicker`, name: `LocationPicker`, groupKey: `input`, render: () => <LocationPickerDocPage />, searchTags: [`map`, `coordinates`, `lat`, `lng`, `geo`, `place`] },
@@ -230,6 +240,13 @@ export const demos: DemoEntry[] = [
         groupKey: `identity`,
         render: () => <ShareDialogDocPage />,
         searchTags: [`share`, `policy`, `subject`, `access`, `authorize`, `permission`]
+    },
+    {
+        id: `errorBoundary`,
+        name: `ErrorBoundary`,
+        groupKey: `utils`,
+        render: () => <ErrorBoundaryDocPage />,
+        searchTags: [`error`, `boundary`, `fallback`, `crash`, `catch`, `recover`, `resilience`, `try again`]
     },
     ...uiDemos.map(
         (entry): DemoEntry => ({

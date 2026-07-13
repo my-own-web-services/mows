@@ -255,13 +255,49 @@ const buildBehaviourEntries = (
         statement: statements.controlled,
         testFile: TEST_FILE,
         testName: `is fully controllable — does not mutate internal state in controlled mode`,
-        testLine: 461
+        testLine: 467
     },
     {
         statement: statements.resetZoom,
         testFile: TEST_FILE,
         testName: `reset-zoom button appears only when zoomed in and restores the full view`,
         testLine: 422
+    },
+    {
+        statement: statements.keyboardPan,
+        testFile: TEST_FILE,
+        testName: `pans the view via keyboard (ArrowRight on the pan slider)`,
+        testLine: 582
+    },
+    {
+        statement: statements.keyboardZoom,
+        testFile: TEST_FILE,
+        testName: `zooms via keyboard on the left/right zoom sliders`,
+        testLine: 629
+    },
+    {
+        statement: statements.keyboardScrub,
+        testFile: TEST_FILE,
+        testName: `scrubs the playhead via keyboard (Arrow / Home / End)`,
+        testLine: 651
+    },
+    {
+        statement: statements.ariaValueText,
+        testFile: TEST_FILE,
+        testName: `exposes human-readable aria-valuetext (not raw epoch ms) and a horizontal playhead`,
+        testLine: 675
+    },
+    {
+        statement: statements.accessibleEventName,
+        testFile: TEST_FILE,
+        testName: `derives an accessible name for titleless / icon-only event buttons`,
+        testLine: 717
+    },
+    {
+        statement: statements.pointerCleanup,
+        testFile: TEST_FILE,
+        testName: `restores body user-select and detaches listeners on pointercancel`,
+        testLine: 755
     }
 ];
 

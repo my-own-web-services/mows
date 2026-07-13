@@ -1,0 +1,12 @@
+{
+ "title": "Touch targets far below minimum: 14px clear-search button, ~30px emoji cells, 32px category tabs",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:325",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "The clear-search control is a raw `<button ... className={\\`text-muted-foreground hover:text-foreground absolute top-1/2 right-4 -translate-y-1/2\\`}>` whose only content is `<X className={\\`h-3.5 w-3.5\\`} />` — a 14x14px hit area with no padding, failing even WCAG 2.5.8 AA (24x24 minimum), let alone the project's 44px rule. Emoji cells compute to ~30px (max-w-[320px] minus px-2 and 8x gap-1 across 9 columns, aspect-square) and category tabs are `h-8` = 32px (line 371). No documented exemption exists for any of them (rule 6).",
+ "recommendation": "Replace the clear button with the ui/ Button (size=\"icon-sm\") or give the raw button a padded >=24px (ideally 44px) hit area; document the dense-grid exemption for cells/tabs in the component doc if 30-32px is a deliberate density trade-off, or add invisible padding to extend hit areas.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 304
+}

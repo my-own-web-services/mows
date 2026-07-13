@@ -39,6 +39,7 @@ export interface CopyValueButtonTranslation {
       statements: {
         rendersLabelWhenProvided: string;
         omitsLabelWhenAbsent: string;
+        accessibleButtonName: string;
         writesClipboardOnClick: string;
         showsCopiedTitleTransient: string;
         firesToastWhenTrue: string;
@@ -102,7 +103,8 @@ export const copyValueButtonEn: CopyValueButtonTranslation = {
       verifiedBy: `verified by`,
       statements: {
         rendersLabelWhenProvided: `Renders the label when one is provided.`,
-        omitsLabelWhenAbsent: `Omits the label when none is provided.`,
+        omitsLabelWhenAbsent: `Omits the visible label when none is provided.`,
+        accessibleButtonName: `Renders a real <button> with an accessible name (aria-label falls back to "Copy") so it is reachable and operable by keyboard and screen readers even without a visible label.`,
         writesClipboardOnClick: `Writes the value to the clipboard on click.`,
         showsCopiedTitleTransient: `Shows the "Copied!" title for ~1.5s after a successful copy, then reverts.`,
         firesToastWhenTrue: `Fires a toast when toastOnCopy is true (default message).`,
@@ -172,7 +174,8 @@ export const copyValueButtonDe: CopyValueButtonTranslation = {
       verifiedBy: `geprüft durch`,
       statements: {
         rendersLabelWhenProvided: `Rendert das Label, wenn eines übergeben wird.`,
-        omitsLabelWhenAbsent: `Lässt das Label weg, wenn keines übergeben wurde.`,
+        omitsLabelWhenAbsent: `Lässt das sichtbare Label weg, wenn keines übergeben wurde.`,
+        accessibleButtonName: `Rendert einen echten <button> mit zugänglichem Namen (aria-label fällt auf "Copy" zurück), sodass er auch ohne sichtbares Label per Tastatur und Screenreader erreich- und bedienbar ist.`,
         writesClipboardOnClick: `Schreibt den Wert beim Klick in die Zwischenablage.`,
         showsCopiedTitleTransient: `Zeigt nach erfolgreichem Kopieren ca. 1,5 s lang den "Copied!"-Titel und setzt ihn dann zurück.`,
         firesToastWhenTrue: `Feuert einen Toast, wenn toastOnCopy true ist (Standardtext).`,

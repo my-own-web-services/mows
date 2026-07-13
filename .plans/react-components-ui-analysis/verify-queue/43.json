@@ -1,0 +1,12 @@
+{
+ "title": "SettingsPanel has no responsive layout — fixed 192px nav + 200px label column break far above 320px",
+ "file": "lib/components/settings/settingsPanel/SettingsPanel.tsx:293",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`<nav className={`flex w-48 shrink-0 flex-col gap-1 border-r pr-3`}` (line 293) is always visible, and every `SettingRow` uses `grid grid-cols-[200px_1fr]` (line 585). Minimum usable width is roughly 192 + 24 (gap-6) + 200 + control ≈ 500-600px with zero breakpoints anywhere in the file. At 320-640px (rule 10 requires 320px) the field column collapses to nothing / overflows. The nav Buttons also inherit `whitespace-nowrap` from ui/button.tsx:8 with no truncate, so dynamic app-group labels overflow the w-48 rail.",
+ "recommendation": "Stack the layout below `sm`: hide or collapse the section nav (e.g. a Select or horizontal scroller) and switch SettingRow to `grid-cols-1 sm:grid-cols-[200px_1fr]`. Add `truncate`/`min-w-0` to nav item labels.",
+ "source": "visual:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 43
+}

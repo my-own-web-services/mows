@@ -1,0 +1,12 @@
+{
+ "title": "scrollToSection always smooth-scrolls — prefers-reduced-motion is ignored by PageIndex and SectionHeading",
+ "file": "lib/components/navigation/pageIndex/PageIndex.tsx:186",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`export const scrollToSection = (id, offset = 80, behavior: ScrollBehavior = `smooth`)` with `window.scrollTo({ top, behavior })` / `c.scrollTo({ top, behavior })`; every TOC click (`handleClick` line 247) and every SectionHeading permalink click (SectionHeading.tsx:49) uses the smooth default with no `matchMedia(\"(prefers-reduced-motion: reduce)\")` check. Rule 9 requires animations to respect prefers-reduced-motion; long smooth scrolls are a known vestibular trigger.",
+ "recommendation": "In `scrollToSection`, resolve the effective behavior once: `const prefersReduced = window.matchMedia(`(prefers-reduced-motion: reduce)`).matches;` and downgrade `smooth` to `auto` when set (callers that explicitly pass `auto` are unaffected).",
+ "source": "a11y:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 110
+}

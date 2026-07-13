@@ -1,0 +1,12 @@
+{
+ "title": "Default storagePrefix is a fixed cross-app key; Chat does not forward the app's storage namespace",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:41",
+ "severity": "info",
+ "category": "API",
+ "evidence": "`const DEFAULT_STORAGE_PREFIX = \\`mows-emoji-picker\\`;` — every app on the same origin that omits `storagePrefix` shares one recents list and skin-tone preference, contrary to the library convention that localStorage namespacing is driven by the per-app `storagePrefix` on `<MowsProvider>` (CLAUDE.md \"App-specific localStorage… never hardcode an app name\"). Composer.tsx:406 mounts the picker without a prefix, so all Chat consumers collide.",
+ "recommendation": "Derive the default prefix from the MowsProvider storagePrefix context (falling back to the constant only outside a provider), and have Composer pass it through.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 315
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Singleton edit-engine worker: a second ImageEditor instance silently corrupts the first one's preview and export",
+ "file": "lib/components/input/imageEditor/editEngineClient.ts:47",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "The client is module-global state: `let worker: Worker | null = null; ... const pending = new Map(...)`, and the worker holds exactly one image (`editEngine.worker.ts:78 let sourceBytes: Uint8Array | null`). Each editor instance only tracks its own upload via a per-instance ref: `workerSourceRef.current = source; // the worker holds this source` (ImageEditor.tsx:615) and gates on `workerSourceRef.current === source` (ImageEditor.tsx:686, 927). If two editors are mounted (a plausible use of a shared library component), the last `setSourceFromElement` wins; instance A's gate still passes (its ref === its own source), so A renders — and worse, EXPORTS via `renderEditedBlobFromWorkerSource` (ImageEditor.tsx:928) — using instance B's cached pixels. Since censor regions are a privacy feature, an export baked over the wrong image is dangerous, not just wrong.",
+ "recommendation": "Make the worker source keyed: give `setSourceFromElement` a returned source token and require `renderPreview`/`renderFull` to pass it, rejecting when the worker's current source token differs (each instance then falls back to its JS path instead of using foreign pixels). Alternatively scope one worker per component instance.",
+ "source": "deep:imageEditor-core",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 237
+}

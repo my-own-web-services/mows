@@ -1,0 +1,33 @@
+{
+ "component": "lib/components/files (bundle 1)",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 2
+ },
+ "findings": [
+  {
+   "title": "FileIcon img alt is hardcoded English and redundant next to visible filenames",
+   "file": "lib/components/files/fileIcon/FileIcon.tsx:53",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`alt={`${fileName} file icon`}` (line 53) hardcodes the English suffix 'file icon' (rule 4), and because FileIcon is virtually always rendered beside the visible file name (lists, trees), screen readers announce the name twice ('report.pdf file icon, report.pdf'). The lucide fallback branch (lines 38-47) conversely renders the `<File>` icon with no aria-hidden/label, so the two branches expose inconsistent semantics.",
+   "recommendation": "Treat the icon as decorative by default (`alt=\"\"` + aria-hidden on the fallback icon) and offer an optional `alt`/labelled mode for standalone use; if a label is kept, source the 'file icon' text from the Translation system.",
+   "source": "a11y:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 74
+  },
+  {
+   "title": "PlaybackRateControl popover defaults to fixed 22rem width — wider than the 320px minimum viewport",
+   "file": "lib/components/files/playbackRateControl/PlaybackRateControl.tsx:113",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`popoverWidth = `22rem`` (line 113) is applied as `style={{ width: popoverWidth }}` on PopoverContent (line 161). 22rem = 352px > 320px, so at the minimum supported width (rule 10) the popover is clipped by the viewport regardless of Radix collision shifting — the slider end and the last preset chips become unreachable. Both AudioPlayer variants render this control in list/table-cell contexts where small screens are expected.",
+   "recommendation": "Cap the inline width with the Radix CSS var, e.g. `style={{ width: popoverWidth, maxWidth: `var(--radix-popover-content-available-width)` }}` (or `max-w-[calc(100vw-1rem)]`), and let the preset row wrap when constrained.",
+   "source": "visual:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 83
+  }
+ ]
+}

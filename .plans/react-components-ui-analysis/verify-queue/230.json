@@ -1,0 +1,12 @@
+{
+ "title": "registryIntegrity 'code shown == code that runs' gate silently skips 10 example registries",
+ "file": "src/examples/harness/registryIntegrity.test.ts:94",
+ "severity": "major",
+ "category": "DOC",
+ "evidence": "`ALL_REGISTRIES` is a hand-maintained import list. Diffing it against src/examples/* directories shows 10 registered example folders missing: collapsible, colorCurves, historyPanel, imageEditor, locationPicker, map, mapStylePicker, scheduler, shareDialog, weatherChip — including the brand-new imageEditor. For these components nothing pins the invariants the suite exists for ('the source shown in the Code tab is the exact source that runs', ?raw resolution, harness-scaffolding stripping), so their doc pages can drift/break without CI noticing. The sibling behaviourEntryIntegrity.test.ts already demonstrates the fix: it auto-discovers all DocPage files by walking the directory.",
+ "recommendation": "Replace the hand-maintained array with auto-discovery (import.meta.glob over src/examples/*/index.ts, or a fs walk like behaviourEntryIntegrity.test.ts) and add an assertion that every example directory is covered, so new components can never bypass the gate.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 230
+}

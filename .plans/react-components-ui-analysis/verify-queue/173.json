@@ -1,0 +1,12 @@
+{
+ "title": "RTL: Chat message layout and PageIndex rail use physical directional utilities that do not mirror under dir=\"rtl\"",
+ "file": "lib/components/chat/Chat/MessageRow.tsx:624",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "MessageRow.tsx:624 positions hover actions with `isMine ? `right-full mr-1` : `left-full ml-1``; line 557 avatar gutter `mr-2 w-8 shrink-0 self-end`; line 342 reply quote `border-l-2`. Flexbox alignment (`justify-end`, line 553) mirrors automatically under dir=\"rtl\" but these physical utilities don't, so bubbles flip while the reply-quote accent bar, avatar margin and hover-action strip stay on the LTR side — half-mirrored layout. Same pattern in PageIndex.tsx:262 (`border-l border-border`) and :279 (`-ml-px border-l-2 … pr-3`). Library-wide there are ~221 physical (`pl-/pr-/ml-/mr-/left-/right-`) vs ~297 logical (`ps-/pe-/ms-/me-/start-/end-`) occurrences — the RTL doc-page requirement (CLAUDE.md section 5) is undermined by this mix.",
+ "recommendation": "Convert direction-relative physical utilities to logical ones (`border-s-2`, `me-2`, `start-full`, `pe-3`) in Chat and PageIndex; add an RTL example/e2e assertion for Chat.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 173
+}

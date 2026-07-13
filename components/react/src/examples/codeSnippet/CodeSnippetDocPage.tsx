@@ -126,37 +126,37 @@ const buildBehaviourEntries = (
         statement: statements.blockFallback,
         testFile: TEST_FILE,
         testName: `renders a <pre> fallback in block mode that shows the raw code`,
-        testLine: 17
+        testLine: 25
     },
     {
         statement: statements.inlineFallback,
         testFile: TEST_FILE,
         testName: `renders a <code> fallback in inline mode`,
-        testLine: 24
+        testLine: 32
     },
     {
         statement: statements.defaultMode,
         testFile: TEST_FILE,
         testName: `defaults to block mode when no mode prop is provided`,
-        testLine: 33
+        testLine: 41
     },
     {
         statement: statements.forwardsClassName,
         testFile: TEST_FILE,
         testName: `forwards className and style to the rendered wrapper`,
-        testLine: 39
+        testLine: 47
     },
     {
         statement: statements.preservesMultiline,
         testFile: TEST_FILE,
         testName: `preserves multi-line code in the block fallback`,
-        testLine: 52
+        testLine: 60
     },
     {
         statement: statements.rendersWithoutProvider,
         testFile: TEST_FILE,
         testName: `renders a snippet without a MowsProvider (theme defaults apply)`,
-        testLine: 59
+        testLine: 67
     }
 ];
 

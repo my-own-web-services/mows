@@ -1,0 +1,12 @@
+{
+ "title": "Wrapper-level onKeyDown has no target guard — hijacks keys from focused control-bar widgets",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:700",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "handleKeyDown on the wrapper div resolves shortcuts and calls `e.preventDefault()` for any bubbled keydown, without checking `e.target` (unlike handleSurfaceClick at line 687-688 which does). Keydowns from ControlBar children bubble up (ControlBar stops propagation only for click/pointerdown, ControlBar.tsx:391-392). Consequences: Space on the focused Mute/Fullscreen Button is intercepted as togglePlay and the preventDefault suppresses the button's native Space activation; ArrowLeft/ArrowRight on the focused seek/volume Slider thumb triggers both Radix's own value change AND seekBy(±5)/volume delta — a double action; character keys typed inside the portaled quality/captions menus (React portals bubble synthetic events) trigger fullscreen/mute/captions toggles.",
+ "recommendation": "In handleKeyDown, bail out unless `e.target === e.currentTarget || e.target === this.videoRef.current` (mirroring handleSurfaceClick), or stopPropagation for keydown at the ControlBar boundary.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 262
+}

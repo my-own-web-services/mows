@@ -1,0 +1,154 @@
+{
+ "component": "lib/lib",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 11,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "localesAreCompliant only checks structure — the `actions` index signature, empty strings, and placeholder-token drift all escape it",
+   "file": "lib/lib/languages/localesAreCompliant.test.ts:22",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "The test relies solely on compile-time widening (`const enUs: BaseTranslation = enUsDefault`) plus a non-empty assertion. Three gaps: (1) `actions: { [key: string]: string }` (languages.ts:175-177) is an index signature, so a new CoreActionId translated in en-US but forgotten in de compiles cleanly and silently falls back at runtime; (2) empty or copy-pasted-English values pass; (3) token parity is unchecked — if de rendered `{anzahl}` instead of `{count}` (scheduler.moreEvents, actionHistory.undoFailed `{error}`, keyboardShortcuts `{searchQuery}`/`{action}`) nothing fails and users see the raw token.",
+   "recommendation": "Type `actions` as `Record<(typeof CoreActionIds)[keyof typeof CoreActionIds], string>`, and extend the test with runtime assertions: deep key-set equality between locales, no empty values, and identical `{token}` sets per key.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 170
+  },
+  {
+   "title": "German locale mixes formal Sie and informal du, and undoDropped loses its meaning in translation",
+   "file": "lib/lib/languages/de/default.ts:143",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "Line 143 uses formal register: `Drücken Sie die Tastenkombination, die Sie … möchten.` while the rest of the file is informal — line 284 `Klicke auf „Aufzeichnung starten“ … deiner Tastatur`, line 70 `Deinen Standort anzeigen`. Same product, two registers. Separately, line 195 `undoDropped: 'Nach {n} Versuchen entfernt'` drops the en-US meaning (`Could not undo after {n} attempts; entry removed`) — the German toast never says the undo FAILED, just \"Removed after {n} attempts\", which is cryptic in a failure toast.",
+   "recommendation": "Standardize on one register (the file is overwhelmingly du — change line 143 to `Drücke die Tastenkombination, die du … möchtest.`) and restore the failure semantics: `Rückgängig machen nach {n} Versuchen fehlgeschlagen — Eintrag entfernt`.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 171
+  },
+  {
+   "title": "devPanel + devTools translation sections (40+ keys, both locales) are orphaned — no component consumes them and the devTools modal is never rendered",
+   "file": "lib/lib/languages.ts:212",
+   "severity": "info",
+   "category": "I18N",
+   "evidence": "Grep across lib/ and src/ finds zero consumers of `t.devPanel` or `t.devTools` (all other sections have 1-35 call sites). Related: coreActions.ts:211 `executeAction: () => provider.changeActiveModal(CoreModalTypes.devTools)` but ModalHandler.tsx:36-102 registers keyboardShortcutEditor/themeSelector/languageSelector/codeThemeSelector/settings/history only — no devTools case, so the OPEN_DEV_TOOLS action (translated, in the palette, in PrimaryMenu as `developerTools`) opens nothing inside this library. The dead keys also embed a concatenation antipattern (`noTasksFound: 'No tasks found matching'` + query appended, `tasksCount: 'tasks'`).",
+   "recommendation": "Either ship the DevTools modal in ModalHandler (and consume the keys), or remove the dead sections and the dangling CoreModalTypes.devTools wiring; if kept, convert count/search keys to `{token}` sentences.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 175
+  },
+  {
+   "title": "The `*` settings subscriber fires on EVERY write, so each action dispatch triggers a full context resync + app-wide re-render",
+   "file": "lib/lib/mowsContext/SettingsManager.ts:347",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "SettingsManager.notify() ends with `this.fireBucket(this.listeners.get(`*`))` — every setCore/setDevice/setApp fires `*` listeners, not just replaceBlob. MowsContext.tsx:456 subscribes syncStateFromBlob to `*` believing otherwise (its comment says \"the JSON tab is the only writer that bypasses set* methods\"). Consequence: every dispatched action appends to the audit log via setDevice('auditLog') → notify → syncStateFromBlob → setState with FRESH object identities (readCodeEditorFromBlob/readToastFromBlob build new objects every call) → new context value → every useMows/contextType consumer in the app re-renders, plus applyThemeClassSynchronously re-runs — on every single action dispatch and on every setTheme/setCodeTheme (which already setState themselves, so they render twice).",
+   "recommendation": "Either stop notify() from firing `*` (reserve `*` for replaceBlob/cross-tab notifyAll), or make syncStateFromBlob bail when derived values are deep-equal to current state before calling setState. Add a test asserting a setDevice('auditLog') write does not re-render context consumers.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 203
+  },
+  {
+   "title": "Monolithic MowsContext value is rebuilt as a fresh object literal on every render — no memoization, no slicing",
+   "file": "lib/lib/mowsContext/MowsContext.tsx:658",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "`const contextValue: MowsContextType = { auth: auth!, ... }` (lines 658-688) creates a new object every render, and ONE context carries theme, language/translation, auth, settings, actions, hotkeys, modal state, map style, toast position and temperature unit. Any state change — e.g. `changeActiveModal` opening the settings dialog (line 487-490), or a temperature-unit flip — invalidates the value identity and re-renders every consumer in the tree (Monaco editors, maps, terminals). The class-first convention makes this worse: `static contextType` allows exactly one context per class, so consumers cannot subscribe to a slice, and there is no selector mechanism.",
+   "recommendation": "Cache the context value as an instance field and rebuild only when contributing state/props actually changed, and/or split rarely-vs-frequently changing concerns into separate contexts (e.g. modal state and translation out of the main object). At minimum, document that changeActiveModal re-renders the whole app today.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 204
+  },
+  {
+   "title": "Audit log persisted inside the single settings blob: whole-blob rewrite per action dispatch, cross-tab re-render storm, last-writer-wins races",
+   "file": "lib/lib/mowsContext/ActionManager.tsx:700",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "auditLogSlot is settingsManager.deviceSlotAdapter('auditLog') (MowsContext.tsx:412), so persistAuditLog → setDevice → persistNow JSON.stringifies the ENTIRE blob — all settings plus up to 500 audit entries with up to 4096-byte payloads each (potentially ~2 MB) — into localStorage on EVERY dispatched action. In every other tab the storage event then fires notifyAll() (SettingsManager.ts:164-179, 350-354), which runs every subscriber including syncStateFromBlob → setState → full context re-render: one action in tab A re-renders the whole app in all sibling tabs. Writes are also whole-blob last-writer-wins from each tab's in-memory copy with no merge, so a theme change in tab A racing an audit append in tab B silently loses one of the two.",
+   "recommendation": "Move the audit log out of the settings blob into its own storage key (it is device-local anyway and explicitly excluded from future sync), or at least debounce audit persistence and diff-check in the storage-event handler before notifying. For the race, re-read + merge the stored blob before persisting, or scope writes per top-level slice.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 205
+  },
+  {
+   "title": "'system' theme never reacts to OS light/dark changes at runtime",
+   "file": "lib/lib/mowsContext/MowsContext.tsx:565",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "Both applyThemeClassSynchronously (line 335) and setTheme (line 566) read `window.matchMedia(`(prefers-color-scheme: dark)`).matches` once and apply a static theme-light/theme-dark class; grep confirms no `matchMedia(...).addEventListener('change', ...)` exists anywhere in lib/. Since defaultThemeId is `system` (line 844), every consumer app by default keeps the stale theme when the OS auto-switches at dusk/dawn until the page is reloaded — a broken dark-mode contract for the whole library.",
+   "recommendation": "When the active theme id is `system`, subscribe to the matchMedia change event in componentDidMount (and clean up on unmount / theme change) and re-apply the theme class on flips.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 209
+  },
+  {
+   "title": "Merged default hotkeys are persisted as user config on every startup — future default changes never reach existing users",
+   "file": "lib/lib/mowsContext/HotkeyManager.tsx:171",
+   "severity": "minor",
+   "category": "FW",
+   "evidence": "mergeWithDefaultHotkeys runs in the constructor and does `this.hotkeyConfig = { ...this.config.defaultHotkeys, ...this.hotkeyConfig }; this.saveHotkeyConfig(...)` — the FULL merged map (defaults included) is written into device.hotkeyConfig on every page load. After first run the stored blob contains every default actionId, and since stored keys win in the spread, any later change to coreDefaultHotkeys or an app's extraDefaultHotkeys for an existing actionId is permanently shadowed for existing users. It also makes 'user explicitly unbound' indistinguishable from 'default', and performs a storage write (whole settings blob, see the write-amplification finding) on a pure read path at every startup.",
+   "recommendation": "Persist only user overrides (diff against defaults) and merge defaults at read time; drop the constructor-time save entirely.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 210
+  },
+  {
+   "title": "Logging defaults ship HotkeyManager DEBUG noise to production, and unparseable stacks silently drop even ERROR logs",
+   "file": "lib/lib/logging.ts:11",
+   "severity": "minor",
+   "category": "FW",
+   "evidence": "`static fileFilter = { HotkeyManager: `DEBUG` }` is the shipped default while defaultLevel is ERROR — every consumer app logs `Hotkey pressed: ... triggering action ...` groupCollapsed noise for each hotkey press in production. Worse, private log() calls getCallerInfo() BEFORE the level check (line 88: `const caller = this.getCallerInfo(); if (!caller) return;`), so (a) an Error().stack is constructed and regex-parsed on every log call even when filtered out, and (b) if `stackLines[4]` doesn't match the regex (the index is Chrome-stack-specific; Firefox/Safari stacks have no 'Error' header line, minified bundles reshape frames), the log — including log.error — is silently discarded. File filtering also matches minified chunk names in prod, making the filter behaviour unpredictable.",
+   "recommendation": "Remove the HotkeyManager:DEBUG default (it is a leftover dev filter), run shouldLog before getCallerInfo, and fall back to logging WITHOUT caller info when the stack can't be parsed instead of returning.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 211
+  },
+  {
+   "title": "storagePrefix is unvalidated and the post-login-redirect suffix is duplicated as a divergent literal",
+   "file": "lib/lib/mowsContext/MowsContext.tsx:827",
+   "severity": "minor",
+   "category": "FW",
+   "evidence": "MowsProvider.onSigninCallback builds the key with a hardcoded literal: `const storageKey = `${this.props.storagePrefix}_post_login_redirect_path``, duplicating POST_LOGIN_REDIRECT_PATH_SUFFIX defined at line 254 (used by MowsClientManagerBase at line 371) — a rename of either breaks redirect restore silently (and CLAUDE.md says constants live in lib/lib/constants.ts). Additionally storagePrefix accepts any string including `` (empty), yielding cross-app-colliding keys like `_settings`/`_undoStack` on the same origin; nothing warns, and legacyMigration then DELETES the colliding app's legacy keys (legacyMigration.ts:137-147). CLAUDE.md itself flags 'the library does not validate uniqueness'.",
+   "recommendation": "Use the shared constant in MowsProvider.onSigninCallback, and validate storagePrefix in the MowsProvider/SettingsManager constructor (non-empty, [a-z0-9_-], log.error on violation) as the cheap half of the multi-tenancy story.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 212
+  },
+  {
+   "title": "Hotkey conflicts resolve silently by object-key insertion order",
+   "file": "lib/lib/mowsContext/HotkeyManager.tsx:99",
+   "severity": "minor",
+   "category": "FW",
+   "evidence": "getActionByHotkey iterates `for (const actionId in this.hotkeyConfig)` and returns the FIRST action whose keyCombinations includes the combo. When an app's extraDefaultHotkeys or a user rebinding assigns a combo already bound elsewhere (updateHotkey at line 112-118 performs no conflict check), one of the two actions silently never fires, and which one wins depends on merge insertion order ({...defaults, ...stored}) — undebuggable for users of the KeyboardShortcutEditor.",
+   "recommendation": "Detect duplicates in updateHotkey (return/throw a conflict result the shortcut editor can surface) and log.warn once at merge time when two actionIds share a combo.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 213
+  },
+  {
+   "title": "loadThemeCSS appends a new <link> per theme switch — stylesheets accumulate without dedupe or removal",
+   "file": "lib/lib/themes.ts:7",
+   "severity": "minor",
+   "category": "FW",
+   "evidence": "loadThemeCSS unconditionally does `document.createElement(`link`)` + `document.head.appendChild(link)`; nothing in lib/ removes previous theme links or checks whether the href is already present (grep confirms no querySelector/removal). setTheme awaits it for every theme with a url (MowsContext.tsx:577), so toggling between two URL-based themes N times leaves 2N <link> elements in <head>, all permanently applied, with later duplicates winning by cascade order — accumulating memory and making theme CSS precedence order-dependent.",
+   "recommendation": "Track the appended link (or query by a data-mows-theme attribute), resolve immediately when the href is already loaded, and remove the previous theme's link after the new one loads.",
+   "source": "framework-arch",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 214
+  }
+ ]
+}

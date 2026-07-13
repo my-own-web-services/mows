@@ -74,6 +74,10 @@ export const chapterAt = (
     durationSeconds: number
 ): Chapter | null => {
     if (chapters.length === 0) return null;
+    // Before the first chapter starts there is no matching chapter — return
+    // null (matching the doc contract) so hovering the seek bar ahead of the
+    // first chapter shows a bare timestamp, not the final chapter's title.
+    if (time < chapters[0].startTime) return null;
     for (let i = 0; i < chapters.length; i++) {
         const c = chapters[i];
         const end = c.endTime ?? chapters[i + 1]?.startTime ?? durationSeconds;
@@ -108,6 +112,10 @@ export interface VideoViewerStrings {
     readonly unmute: string;
     readonly volume: string;
     readonly seek: string;
+    /** Accessible name for the whole control-bar toolbar (play, volume,
+     * quality, captions, fullscreen…). Distinct from `seek`, which names only
+     * the seek slider. */
+    readonly playerControls: string;
     /** Tooltip prefix on the seek-bar preview, e.g. "Seek to 1:23". The
      * timestamp itself is appended after a single space. */
     readonly seekTo: string;
@@ -121,6 +129,15 @@ export interface VideoViewerStrings {
     readonly exitFullscreen: string;
     readonly errorTitle: string;
     readonly errorRetry: string;
+    /** Shaka playback error detail. Placeholders `{code}` and `{category}`
+     * are substituted with the numeric Shaka error code and category. */
+    readonly errorShaka: string;
+    /** Native `<video>` MediaError detail. Placeholder `{code}` is
+     * substituted with the numeric MediaError code. Only shown when the
+     * browser supplies no message of its own. */
+    readonly errorMedia: string;
+    /** Fallback detail when a playback error carries no structured info. */
+    readonly errorUnknown: string;
     readonly loading: string;
 }
 
@@ -131,6 +148,7 @@ export const DEFAULT_STRINGS: VideoViewerStrings = {
     unmute: `Unmute`,
     volume: `Volume`,
     seek: `Seek`,
+    playerControls: `Player controls`,
     seekTo: `Seek to`,
     quality: `Quality`,
     qualityAuto: `Auto`,
@@ -142,5 +160,8 @@ export const DEFAULT_STRINGS: VideoViewerStrings = {
     exitFullscreen: `Exit fullscreen`,
     errorTitle: `Playback failed`,
     errorRetry: `Retry`,
+    errorShaka: `Shaka error (code {code}, category {category})`,
+    errorMedia: `Media playback failed (code {code})`,
+    errorUnknown: `Unknown playback error`,
     loading: `Loading…`
 };

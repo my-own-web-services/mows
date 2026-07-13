@@ -1,0 +1,18 @@
+{
+ "title": "No prefers-reduced-motion handling anywhere in the library (skeleton pulses, dialog/menu zoom-slide animations)",
+ "file": "lib/components/code/codeViewer/CodeViewer.tsx:70",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "The CodeViewer Suspense fallback is `bg-muted/40 animate-pulse` (line 70) and ui/skeleton.tsx uses `animate-pulse` too; dialogs/dropdowns run `animate-in`/`zoom-in-95`/`slide-in-from-*` unconditionally. `grep -rn \"prefers-reduced-motion|motion-reduce|motion-safe\" lib/` returns zero hits, so none of these respect the user's reduced-motion preference (rule 9 first clause). Doc pages can show many pulsing code skeletons simultaneously.",
+ "recommendation": "Add a global guard in main.css (`@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }`) or apply `motion-reduce:animate-none` to the pulse/enter animations in the shared primitives, then spot-check with the e2e-utils theme/motion audit.",
+ "source": "visual:shell-nav-misc",
+ "mergedSources": [
+  "a11y:ui-primitives",
+  "react:ui-primitives",
+  "visual:shell-nav-misc",
+  "visual:ui-primitives"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 119
+}

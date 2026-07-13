@@ -1,0 +1,12 @@
+{
+ "title": "All control-bar buttons are 32px (size-8 icon-sm) — below the 44px touch-target rule, no documented exemption",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/ControlBar.tsx:473",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "Play, mute, captions, quality, PiP and fullscreen buttons all use `size={`icon-sm`}` which maps to `size-8` (32×32 px, ui/button.tsx:27). Rule 6 requires ≥44px touch targets or a documented exemption; VideoViewer.md contains no exemption (grep for touch/44px/exemption found nothing). The 0.75rem-tall volume slider hit area is similarly small on touch devices.",
+ "recommendation": "Either bump the control bar to `size-9`/44px effective hit areas (e.g. larger padding with same icon size), or document the media-control-bar exemption explicitly in VideoViewer.md and the doc page.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 266
+}

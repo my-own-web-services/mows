@@ -1,0 +1,130 @@
+{
+ "component": "lib/components/files/fileViewer",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 8,
+  "info": 2
+ },
+ "findings": [
+  {
+   "title": "captureCurrentFrame leaks a blob object URL on every drag tick — never revoked",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:492",
+   "severity": "major",
+   "category": "PERF",
+   "evidence": "captureCurrentFrame resolves `uri: URL.createObjectURL(blob)` for each 160×90 JPEG capture. ControlBar's drag-preview effect (ControlBar.tsx:323-330) is keyed on `status.currentTime` and calls `setPreviewThumbnail(frame)` on every timeupdate during a scrub, replacing the previous frame without ever calling URL.revokeObjectURL. A repo-wide grep confirms revokeObjectURL exists only in frameGrabber.ts (which manages its own LRU); the live-capture URLs from VideoViewer are never revoked, so every seek-bar drag accumulates dozens of blob URLs that live until document unload.",
+   "recommendation": "Track the previously displayed live-capture URI in ControlBar (or in VideoViewer) and revoke it when a new frame replaces it and when the preview closes/unmounts. Alternatively have captureCurrentFrame reuse a data URL or revoke the prior blob before resolving the next one.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 259
+  },
+  {
+   "title": "chapterAt returns the LAST chapter for times before the first chapter, contradicting its own doc",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/types.ts:84",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "Doc comment (lines 68-70) says it \"Returns the matching chapter or null when the time falls outside every chapter (e.g. before the first one's start)\". But when `time < chapters[0].startTime` the loop never matches and the function falls through to `return chapters[chapters.length - 1];` — so hovering the seek bar before the first chapter shows the final chapter's title in the SeekPreview tooltip (ControlBar.tsx:459). ControlBar.test.tsx has no test for the before-first-chapter case.",
+   "recommendation": "Return null when `time < chapters[0].startTime` (keep the past-the-end → last-chapter behaviour), and add a test covering hover before the first chapter.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 264
+  },
+  {
+   "title": "Hardcoded English error detail strings rendered in the error overlay bypass translation",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:269",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "handleLoadError builds user-facing text: `` `Shaka error (code ${err.code}, category ${err.category})` `` and `` `Unknown playback error` `` (lines 269-272), which render in the visible error overlay at line 828 (`<p …>{this.state.error}</p>`). Every other user-facing string in the viewer goes through VideoViewerStrings/MowsContext (rule 4: every user-facing string through the Translation system, keys in BOTH en-US and de).",
+   "recommendation": "Add `errorUnknown` / `errorShaka` (with placeholders) to VideoViewerStrings + lib/lib/languages en-US/de, store a structured error in state, and format it with the merged strings at render time.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 265
+  },
+  {
+   "title": "All control-bar buttons are 32px (size-8 icon-sm) — below the 44px touch-target rule, no documented exemption",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/ControlBar.tsx:473",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "Play, mute, captions, quality, PiP and fullscreen buttons all use `size={`icon-sm`}` which maps to `size-8` (32×32 px, ui/button.tsx:27). Rule 6 requires ≥44px touch targets or a documented exemption; VideoViewer.md contains no exemption (grep for touch/44px/exemption found nothing). The 0.75rem-tall volume slider hit area is similarly small on touch devices.",
+   "recommendation": "Either bump the control bar to `size-9`/44px effective hit areas (e.g. larger padding with same icon size), or document the media-control-bar exemption explicitly in VideoViewer.md and the doc page.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 266
+  },
+  {
+   "title": "Image360Viewer puts aria-label on a role-less <div> — prohibited ARIA usage, viewer has no accessible name",
+   "file": "lib/components/files/fileViewer/formats/image360Viewer/Image360Viewer.tsx:268",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`<div aria-label={this.props.alt} …>` — WAI-ARIA 1.2 prohibits aria-label on elements with an implicit generic role; axe flags this as `aria-prohibited-attr` and screen readers ignore it, so the panorama has no announced alternative text at all (compare ImageViewer which uses a real `alt`). The project's own e2e quality gate runs axe, so this will fail there too.",
+   "recommendation": "Give the wrapper `role=\"img\"` (or `role=\"application\"` if the interactive canvas warrants it) together with the aria-label, and fall back to a translated default when `alt` is undefined.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 268
+  },
+  {
+   "title": "ImageViewer has no error or loading state — broken src renders a blank region",
+   "file": "lib/components/files/fileViewer/formats/imageViewer/ImageViewer.tsx:36",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "The `<img>` has no onError handler and no skeleton/placeholder: a 404/unreachable `src` leaves an empty h-full/w-full box with no text, and a slow non-embedded load shows nothing until pixels arrive. Rule 8 requires skeletons for predictable-layout loading and text-based error states; VideoViewer and Image360Viewer both have error/loading affordances, ImageViewer has neither.",
+   "recommendation": "Add an onError → translated inline error state (icon + text, e.g. reuse the FileIcon/AlertTriangle pattern) and a Skeleton shown until onLoad fires when width/height are known.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 269
+  },
+  {
+   "title": "FileViewer fallback renders unbounded dynamic text with no overflow handling",
+   "file": "lib/components/files/fileViewer/FileViewer.tsx:81",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "`return fallback ?? <span>{name}</span>;` — `name` is arbitrary user file-name text rendered inside the h-full/w-full wrapper without truncate/line-clamp/overflow-hidden (rule 7: dynamic text needs overflow handling). A long unbreakable filename overflows the viewer bounds, e.g. inside ResourceList grid cells where FileViewer is designed to be embedded.",
+   "recommendation": "Render the fallback as `<span className=\"block max-w-full truncate\" title={name}>{name}</span>` (plus centering), so consumer layouts can't be broken by long names.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 270
+  },
+  {
+   "title": "Toolbar mislabeled as \"Seek\" and volume tooltip mixes role=\"tooltip\" with aria-hidden",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/ControlBar.tsx:390",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "The whole control surface is `role={`toolbar`} aria-label={t.seek}` — screen readers announce the entire player toolbar (play, volume, quality, fullscreen…) as \"Seek toolbar\". Separately, the volume readout at lines 534-537 sets both `role={`tooltip`}` and `aria-hidden` on the same element — a role on a node explicitly removed from the accessibility tree is contradictory (and there is no aria-describedby wiring), same pattern in SeekPreview.tsx:93-94 where role=\"tooltip\" is never referenced by the slider.",
+   "recommendation": "Add a dedicated `playerControls` string to VideoViewerStrings for the toolbar label; drop role=\"tooltip\" from the aria-hidden volume readout (keep aria-hidden), and either wire SeekPreview via aria-describedby on the slider or mark it aria-hidden and surface the value through the slider's aria-valuetext.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 271
+  },
+  {
+   "title": "Stale volume-scale comments: \"0 – 1.5 (150 %)\" and \"= 66.67 %\" contradict VOLUME_SLIDER_MAX = 4",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/ControlBar.tsx:341",
+   "severity": "info",
+   "category": "DOC",
+   "evidence": "Line 341: \"Volume goes 0 – 1.5 (150 %)\" but `VOLUME_SLIDER_MAX = 4` (line 348, matching VOLUME_CLAMP_MAX=4 in VideoViewer). Line 509: the 100% marker comment says the anchor sits at \"1.0 / VOLUME_SLIDER_MAX of the interior width (= 66.67 %)\" — with max 4 the ratio is 25%, not 66.67%. Both comments describe the earlier 1.5× design and will mislead the next editor of this positioning math.",
+   "recommendation": "Update both comments to the 4.0 max (and derive the percentage from VOLUME_HUNDRED_PCT_RATIO instead of hardcoding it in prose).",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 272
+  },
+  {
+   "title": "Image360Viewer: setState after unmount possible during src swap; FOV/navbar/inertia props silently ignored after mount",
+   "file": "lib/components/files/fileViewer/formats/image360Viewer/Image360Viewer.tsx:215",
+   "severity": "info",
+   "category": "REACT",
+   "evidence": "componentDidUpdate runs `void this.viewer.setPanorama(...).then(clearSwitching).catch(clearSwitching)` where clearSwitching calls this.setState — there is no cancelled/unmounted guard (VideoViewer maintains a `cancelled` flag for exactly this), so a swap resolving after unmount calls setState on a dead instance. Additionally `minFov`, `maxFov`, `navbar`, `defaultZoomLevel` and `smoothTransitions` are read only in componentDidMount (lines 118-154); changing them later is a silent no-op with no doc note on the props, and a failed setPanorama swallows the error with no user-visible error state (rule 8).",
+   "recommendation": "Add an unmounted/cancelled guard around clearSwitching; either apply mutable options in componentDidUpdate via viewer.setOptions() or document the mount-only props in the TSDoc + Image360Viewer.md; surface setPanorama failures as a translated error state instead of only clearing the skeleton.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 273
+  }
+ ]
+}

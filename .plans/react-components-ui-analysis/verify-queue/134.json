@@ -1,0 +1,12 @@
+{
+ "title": "Calendar year-picker overlay has no focus management (focus is dropped to <body>, no trap, no restore)",
+ "file": "lib/components/ui/calendar.tsx:119",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "Opening the picker adds `yearPickerOpen && \\`invisible\\`` to the DayPicker, so the caption year button that had focus becomes visibility:hidden and focus falls back to <body>. The overlay `<div className={\\`bg-popover absolute inset-0 z-10 ...\\`}>` (line 303) is a plain div: no initial focus, no focus trap, no dialog role, and closing it never restores focus to the year button. Escape is handled via a window-capture listener (87-103) rather than the focused subtree.",
+ "recommendation": "Move initial focus to the year grid (or the close button) when the picker opens, restore focus to the caption year button on close, and give the overlay `role=\"dialog\"` + aria-label. Alternatively render the picker in the existing Popover primitive, which provides trap/restore for free.",
+ "source": "a11y:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 134
+}

@@ -1,0 +1,16 @@
+{
+ "title": "TimePicker columns are fake listboxes: 24/60/60 individually tabbable buttons with no roving tabindex, and `disabled` only blocks the pointer, not the keyboard",
+ "file": "lib/components/dateTime/dateTimePicker/TimePicker.tsx:79",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "Each column renders `role={`listbox`}` (line 81) containing up to 60 `<Button role={`option`} aria-selected ...>` children (lines 84-98) that are all in the tab order — with seconds shown that is 144 tab stops between the calendar and whatever follows, and no arrow-key navigation as the listbox role promises. Separately, the disabled state is `disabled && `pointer-events-none opacity-50`` on the wrapper (line 165) while the Buttons never receive the `disabled` prop — so a 'disabled' TimePicker (e.g. DateTimeRangePicker before a date is chosen, line 501/515) is still fully focusable and operable via keyboard.",
+ "recommendation": "Implement roving tabindex per column (one tab stop, ArrowUp/Down to move, Home/End to jump) or drop the listbox/option roles and group semantics; pass `disabled` through to every Button so keyboard and pointer behavior match.",
+ "source": "a11y:datetime-settings-actions",
+ "mergedSources": [
+  "a11y:datetime-settings-actions",
+  "visual:datetime-settings-actions"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 34
+}

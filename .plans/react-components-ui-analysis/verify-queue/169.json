@@ -1,0 +1,12 @@
+{
+ "title": "HistoryPanel formats timestamps with the browser locale instead of the app language",
+ "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:264",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "Line 264 `{new Date(entry.timestamp).toLocaleTimeString()}` — no locale argument, so an app switched to de on an en-US browser shows \"2:30:15 PM\" next to German `t.historyPanel` strings. The component already has full context access (`static contextType = MowsContext`, line 48) and `this.context.currentLanguage` is available; DateTimeDisplay.tsx:28 shows the correct pattern (`Intl.DateTimeFormat(this.context!.currentLanguage?.code, …)`).",
+ "recommendation": "Use `new Intl.DateTimeFormat(this.context?.currentLanguage?.code, { timeStyle: 'medium' })` (memoized per language) as DateTimeDisplay does.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 169
+}

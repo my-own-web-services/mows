@@ -1,0 +1,62 @@
+{
+ "component": "lib/components/ui/steps",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 3,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "Step loading state is invisible to screen readers — aria-hidden SVG carries the progressbar role",
+   "file": "lib/components/ui/steps.tsx:193-199",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "LoadingRing's `<svg aria-hidden ... role={isDeterminate ? \\`progressbar\\` : undefined} aria-valuenow={...}>` is self-contradictory: `aria-hidden` removes the element (and its progressbar semantics) from the accessibility tree, so neither the indeterminate spinner nor the determinate percentage is ever announced. A SR user gets no indication that a step is in flight or how far along it is.",
+   "recommendation": "Keep the SVG `aria-hidden` as pure decoration and add an sr-only text/`role=\"progressbar\"` span (translated, e.g. \"loading, 40%\") next to the indicator, or move the progressbar role+aria-value* to the non-hidden wrapper span at line 308.",
+   "source": "a11y:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 139
+  },
+  {
+   "title": "Invalid ARIA: aria-orientation on the Steps <ol> (and documented as a feature)",
+   "file": "lib/components/ui/steps.tsx:126",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`<ol ... aria-orientation={orientation}>` (steps.tsx:126) — aria-orientation is not an allowed attribute for the implicit `list` role (it is limited to widget roles like tablist/slider/separator), so axe's `aria-allowed-attr` flags it; the mandated e2e accessibility gate will fail on any page with a Steps. steps.md even documents it: \"the list gets aria-orientation\" (steps.md:70-71).",
+   "recommendation": "Keep the styling hook as `data-orientation` only and drop `aria-orientation` from the `<ol>`; update steps.md accordingly.",
+   "source": "visual:ui-primitives",
+   "mergedSources": [
+    "a11y:ui-primitives",
+    "visual:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 150
+  },
+  {
+   "title": "Horizontal Step titles/descriptions have no overflow handling",
+   "file": "lib/components/ui/steps.tsx:321",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "titleNode/descriptionNode are plain spans (`text-sm font-medium`, steps.tsx:321-337) inside `flex flex-col` `<li>`s sized `flex-[0.5]`/`flex-1` (steps.tsx:352-356) with no `min-w-0`, `break-words`, `truncate` or `line-clamp`. Title/description are consumer-supplied dynamic ReactNodes (rule 7); a long unbreakable word inflates its flex item (min-width:auto), destroying the evenly-spaced indicator layout the endAlignment logic carefully computes, and can push the row past the container at narrow widths (rule 10, 320px).",
+   "recommendation": "Add `min-w-0` to the `<li>` and `break-words` (or `line-clamp-2`) to title/description spans; add a long-title case to steps.test.tsx or the overflow e2e.",
+   "source": "visual:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 151
+  },
+  {
+   "title": "Steps context value recreated every render and cloneElement prop injection silently misnumbers wrapped Steps",
+   "file": "lib/components/ui/steps.tsx:123",
+   "severity": "info",
+   "category": "REACT",
+   "evidence": "`<StepsContext.Provider value={{ orientation, current, mode, endAlignment }}>` (123) allocates a new context value per render (low impact here since children are re-cloned anyway at 135-141), and the `React.cloneElement(child, { index, isFirst, isLast })` injection only works for direct `<Step>` children: a Step wrapped in any intermediate component receives the injected props on the wrapper, and the inner Step falls back to `index = 0 / isFirst = false / isLast = false` — wrong number, connectors drawn on both ends — with no dev warning.",
+   "recommendation": "Memoize the context value; either document the direct-children contract with a dev-mode warning for non-Step elements, or derive index/first/last via an item-registration context so wrappers work.",
+   "source": "react:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 161
+  }
+ ]
+}

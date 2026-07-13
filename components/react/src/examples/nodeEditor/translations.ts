@@ -43,6 +43,7 @@ export interface NodeEditorTranslation {
       };
     };
     rtl: { title: string; body: string };
+    accessibility: { title: string; body: string };
     apiReference: { title: string; intro: string };
   };
 }
@@ -93,6 +94,10 @@ export const nodeEditorEn: NodeEditorTranslation = {
     rtl: {
       title: `RTL`,
       body: `The graph canvas itself is direction-agnostic — coordinates are absolute. Custom node renderers should respect direction in their text content if needed.`,
+    },
+    accessibility: {
+      title: `Accessibility`,
+      body: `Creating an edge by dragging between two handles is a pointer-only gesture inherited from @xyflow/react; there is currently no built-in keyboard gesture to draw a connection. Panning, zooming, node selection and node movement remain reachable through the Controls buttons and focused-node arrow-key movement. Because the graph is fully controlled — nodes, edges and onConnect all flow through your state — an app that needs a keyboard-accessible way to wire nodes should drive edge creation programmatically (e.g. a "connect selected ports" command that calls the same handler as onConnect). Wiring a first-class keyboard connect flow into the handles themselves is a tracked limitation.`,
     },
     apiReference: {
       title: `API Reference`,
@@ -147,6 +152,10 @@ export const nodeEditorDe: NodeEditorTranslation = {
     rtl: {
       title: `RTL`,
       body: `Die Graph-Leinwand selbst ist richtungs-agnostisch — Koordinaten sind absolut. Eigene Knoten-Renderer sollten Schreibrichtung bei Bedarf in ihren Textinhalten berücksichtigen.`,
+    },
+    accessibility: {
+      title: `Barrierefreiheit`,
+      body: `Das Ziehen einer Kante zwischen zwei Anschlüssen ist eine reine Zeiger-Geste, die von @xyflow/react geerbt wird; es gibt derzeit keine eingebaute Tastatur-Geste, um eine Verbindung zu zeichnen. Verschieben, Zoomen, Knotenauswahl und Knotenbewegung bleiben über die Controls-Schaltflächen sowie die Pfeiltasten-Bewegung des fokussierten Knotens erreichbar. Da der Graph vollständig kontrolliert ist — Knoten, Kanten und onConnect laufen alle über deinen State —, sollte eine App, die eine tastaturzugängliche Möglichkeit zum Verdrahten von Knoten benötigt, das Erstellen von Kanten programmatisch ansteuern (z. B. ein Befehl "ausgewählte Ports verbinden", der denselben Handler wie onConnect aufruft). Ein vollwertiger Tastatur-Verbindungsfluss in den Anschlüssen selbst ist eine bekannte Einschränkung.`,
     },
     apiReference: {
       title: `API-Referenz`,

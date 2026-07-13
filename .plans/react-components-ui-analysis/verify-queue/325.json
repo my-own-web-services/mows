@@ -1,0 +1,12 @@
+{
+ "title": "clippedStart/clippedEnd are computed, documented and tested but never rendered — events cut off by minHour/maxHour look identical to events that start/end at the boundary",
+ "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:428",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "eventLayout.ts:118-119 produces `clippedStart: rawStart < windowStart, clippedEnd: rawEnd > windowEnd` (with doc comment \"True when the event is clipped…\" and dedicated tests at eventLayout.test.ts:64-70), but the only consumer destructures `({ event, topPct, heightPct, leftPct, widthPct })` (:428) and drops both flags. In the BusinessHours mode (minHour 7) an event running 06:00–09:00 renders exactly like a 07:00–09:00 event — the displayed start time text is the only hint, and it is truncated first on narrow columns.",
+ "recommendation": "Render an affordance when clipped (e.g. remove the top/bottom rounding and add a jagged/gradient edge or a lucide ChevronUp/ChevronDown glyph), or delete the flags from PositionedEvent if the product decision is to not show clipping.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 325
+}

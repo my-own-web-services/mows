@@ -1,0 +1,12 @@
+{
+ "title": "CommandPalette and PrimaryMenu re-register their action handler in componentDidUpdate on every update, spamming log.warn",
+ "file": "lib/components/appShell/commandPalette/CommandPalette.tsx:47",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`componentDidUpdate = (_prevProps) => { ...; this.registerActionHandler(); }` (CommandPalette.tsx:47-51) and the identical pattern in PrimaryMenu.tsx:77-79. ActionManager.registerActionHandler hits the duplicate branch every time: `if (existingActionHandler) { log.warn(\"Action handler already registered for action: ...\"); return; }` (ActionManager.tsx:1103-1107). Both components are mounted app-wide and re-render on every MowsContext change (theme, language, modal open/close) and on their own state changes (PrimaryMenu re-registers each time the menu opens/closes), so the console fills with warnings for a registration that is intentionally idempotent.",
+ "recommendation": "Register once in componentDidMount only (the handler closes over `this`, so it never goes stale) and drop the componentDidUpdate call. If re-registration after a context swap is genuinely needed, guard it by comparing the actionManager identity against the one registered with.",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 126
+}

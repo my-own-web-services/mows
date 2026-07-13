@@ -1,0 +1,12 @@
+{
+ "title": "Documented quota-exceeded recovery (evict 50%, disable, toast) is dead code — SettingsManager swallows the error first",
+ "file": "lib/lib/mowsContext/ActionManager.tsx:702",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "persistAuditLog's `catch (error) { if (isQuotaError(error)) { ...drop oldest 50%... } }` can never run in the production wiring: the slot's set() is SettingsManager.setDevice, whose persistNow (SettingsManager.ts:330-338) catches ALL storage errors itself (`log.warn` + optional onPersistError) and never rethrows — and MowsContext constructs SettingsManager without onPersistError (MowsContext.tsx:381-384). CLAUDE.md's failure-semantics table (\"Storage quota exceeded → Drop oldest 50% ... disable persistence and toast\") is therefore untrue; once quota is hit, EVERY settings write (theme, language, app settings, audit) silently becomes memory-only, surfaced only by a console warn that the ERROR-level default filter of logging.ts suppresses (warn < error threshold? warn IS below ERROR default, so it is filtered out).",
+ "recommendation": "Make persistNow rethrow quota errors to slot callers (or pass onPersistError from MowsContext into a shared quota-recovery path). Add a test wiring ActionManager through a real SettingsManager with a quota-throwing storage fake and assert the eviction + toast actually fire.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 206
+}

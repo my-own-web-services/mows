@@ -175,13 +175,13 @@ const buildBehaviourEntries = (
     {
         statement: statements.rendersChannelButtons,
         testFile: TEST_FILE,
-        testName: `renders one channel tab per RGB/R/G/B channel`,
+        testName: `renders one channel radio per RGB/R/G/B channel`,
         testLine: 51
     },
     {
         statement: statements.channelClickSwitches,
         testFile: TEST_FILE,
-        testName: `clicking a channel tab switches the active channel`,
+        testName: `clicking a channel radio switches the active channel`,
         testLine: 67
     },
     {
@@ -203,16 +203,22 @@ const buildBehaviourEntries = (
         testLine: 124
     },
     {
+        statement: statements.addPointButtonInserts,
+        testFile: TEST_FILE,
+        testName: `Add point button inserts a control point and focuses it (keyboard path)`,
+        testLine: 162
+    },
+    {
         statement: statements.deleteRemovesPoint,
         testFile: TEST_FILE,
         testName: `pressing Delete on a focused non-endpoint point removes it`,
-        testLine: 162
+        testLine: 177
     },
     {
         statement: statements.disabledPreventsInput,
         testFile: TEST_FILE,
         testName: `disabled prop hides pointer interaction and disables the action buttons`,
-        testLine: 191
+        testLine: 206
     }
 ];
 

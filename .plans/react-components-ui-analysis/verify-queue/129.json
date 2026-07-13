@@ -1,0 +1,12 @@
+{
+ "title": "Shiki init failure leaves CodeViewer permanently blank: no .catch on the ready promise, and rejected promises are cached forever",
+ "file": "lib/components/code/codeViewer/MonacoCodeEditor.tsx:123",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`ensureShikiMonacoReady(monaco).then(() => { if (!cancelled) setShikiReady(true); })` has no `.catch` — if the oniguruma/grammar dynamic imports fail (flaky network, CSP), the rejection is unhandled and `shikiReady` stays false, so `{shikiReady && <Editor .../>}` renders an empty bordered box forever with no error state or retry. Worse, the failure is sticky for the whole session: `shikiBridge.ts:74` (`if (monacoReadyPromise) return monacoReadyPromise`) and `shikiHighlighter.ts:151` cache the rejected promise and return it to every subsequent caller (same pattern in `mapboxModule.ts:28`, though Map at least surfaces an error state).",
+ "recommendation": "Add a `.catch` that flips the viewer into a visible error/plain-text fallback, and reset the module-level promise caches on rejection (`monacoReadyPromise = null` in a catch) so a transient failure doesn't poison every future CodeViewer/Map mount until reload.",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 129
+}

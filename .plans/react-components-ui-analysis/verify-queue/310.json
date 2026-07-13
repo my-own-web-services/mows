@@ -1,0 +1,12 @@
+{
+ "title": "onClose/Escape only works from the search input, contradicting the prop's documented contract",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:200",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "types.ts:41-42 documents `onClose` as \"invoked when the user hits Escape inside the picker\", but the only Escape handler is `handleSearchKeyDown` attached to the search input (lines 200-209, 319). With `hideSearch`, or with focus on a grid cell / category tab / skin-tone trigger, Escape does nothing standalone (in Chat it only works because the Radix Popover independently dismisses).",
+ "recommendation": "Move the Escape handling to an onKeyDown on the picker root (clear query first if non-empty and search visible, else call onClose), and fix the doc comment. Add a test for Escape from a grid cell.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 310
+}

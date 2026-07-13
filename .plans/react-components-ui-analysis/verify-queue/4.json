@@ -1,0 +1,16 @@
+{
+ "title": "SearchSelectPicker popover trigger is a non-focusable clickable <div> — keyboard users cannot open the picker in the default popover mode",
+ "file": "lib/components/input/searchSelectPicker/SearchSelectPicker.tsx:196",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`<PopoverTrigger asChild><div {...triggerProps} ... className={\\`flex w-full cursor-pointer ...\\`}>` (lines 196-214). Radix `asChild` merges `onClick`/`aria-haspopup`/`aria-expanded` onto the child but does NOT add `role`, `tabIndex`, or keydown handling (those come from the native `<button>` it normally renders). The code comment (lines 22-27) justifies the div for `DropdownMenuItem asChild` composition, but the component's own documented default usage is standalone popover mode (src/examples/searchSelectPicker/Popover.tsx renders it bare) — there the trigger is unreachable and unopenable by keyboard and has no role. Violates rules 1 and 6. Additionally the only name/description is the `title` attribute (line 209).",
+ "recommendation": "Render a real ui/ Button (or add `role=\"button\" tabIndex={0}` + Enter/Space keydown) when the component is not slotted into a menu item — e.g. accept an `asMenuItem` prop or detect via props, and keep the div passthrough only for the menu-item composition path.",
+ "source": "a11y:input",
+ "mergedSources": [
+  "a11y:input",
+  "visual:input"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 4
+}

@@ -49,8 +49,8 @@ on cold start.
 ## Examples
 
 The blocks below are kept in sync with the docs — every example lives in
-`src/examples/fileIcon/<Mode>.tsx` and is rendered through `<ExamplePage>`
-on the FileIcon page.
+`src/examples/fileIcon/<Mode>.tsx` and is rendered through
+`<ExampleCard>` inside the FileIcon `<DocPage>`.
 
 ### Common file types — `Default`
 

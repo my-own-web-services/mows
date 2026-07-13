@@ -30,6 +30,17 @@ export interface TerminalProps {
     readonly onReady?: (handle: TerminalHandle) => void;
     /** Default font size in px. Default: 13. */
     readonly fontSize?: number;
+    /**
+     * Enable xterm.js screen-reader mode. When on, xterm maintains an ARIA
+     * live region mirroring terminal output so assistive technology can read
+     * it — without this, xterm renders to canvas only and its output is
+     * completely invisible to screen readers. It is off by default because it
+     * carries a throughput cost on high-volume streams (matching xterm's own
+     * default); turn it on for interactive shells, or wire it to the user's
+     * accessibility preference. Applied live, so toggling it does not tear
+     * down the terminal. Default: false.
+     */
+    readonly screenReaderMode?: boolean;
 }
 
 // xterm.js + its CSS are large (~250 KB minified). Splitting the actual

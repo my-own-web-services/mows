@@ -8,6 +8,14 @@ interface LogLevelSliderProps {
     value: LogLevel;
     onChange: (level: LogLevel) => void;
     className?: string;
+    /**
+     * id of the visible label that names this slider. Forwarded to the
+     * slider thumb (`role="slider"`) as `aria-labelledby` so screen readers
+     * announce e.g. "Default Log Level" rather than an unnamed slider.
+     */
+    ariaLabelledBy?: string;
+    /** Explicit accessible name, used when there is no visible label to point at. */
+    ariaLabel?: string;
 }
 
 export default class LogLevelSlider extends PureComponent<LogLevelSliderProps> {
@@ -42,7 +50,7 @@ export default class LogLevelSlider extends PureComponent<LogLevelSliderProps> {
     };
 
     render = () => {
-        const { value, className } = this.props;
+        const { value, className, ariaLabelledBy, ariaLabel } = this.props;
         const selectedIndex = this.getLevelIndex(value);
 
         return (
@@ -53,6 +61,14 @@ export default class LogLevelSlider extends PureComponent<LogLevelSliderProps> {
                     min={0}
                     max={4}
                     step={1}
+                    aria-labelledby={ariaLabelledBy}
+                    // Fall back to an explicit name only when no visible label
+                    // is wired up, so we never emit both (which would make the
+                    // labelledby reference dead weight).
+                    aria-label={ariaLabelledBy ? undefined : ariaLabel}
+                    // Announce the mapped level name instead of the numeric
+                    // index the slider is really driven by.
+                    aria-valuetext={value}
                 />
                 <div className={`flex justify-between px-1 pt-1 text-xs`}>
                     {this.logLevels.map((level, index) => (

@@ -1,0 +1,7 @@
+{
+  "i": 202,
+  "lens": "FACTUAL",
+  "isReal": true,
+  "adjustedSeverity": "major",
+  "reasoning": "Verified in current code. HotkeyManager.tsx:79 attaches document.addEventListener('keydown', anonymous closure) inside the constructor; the class has no destroy()/removeEventListener and no stored handler field (whole file 1-254). MowsContext.tsx:417 constructs it in the component constructor, and componentWillUnmount (480-485) only calls settingsManager.destroy() — hotkeyManager is never cleaned up. React StrictMode double-invokes class constructors in dev, so two listeners attach and every hotkey dispatches twice; provider unmount/remount (tests, HMR, embedded apps) accumulates live listeners dispatching into dead managers. Side effect in a constructor is exactly the anti-pattern StrictMode surfaces. Major: real double-dispatch dev defect plus genuine listener leak."
+}

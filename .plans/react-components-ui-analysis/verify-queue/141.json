@@ -1,0 +1,12 @@
+{
+ "title": "Touch targets well below 44px on locally-added variants with no documented exemption",
+ "file": "lib/components/ui/button.tsx:29",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "Locally-added `\"icon-xs\": \\`size-5\\`` (20px) button variant; slider.tsx Root collapses to the 16px thumb height (`h-4 w-4` thumb, no min-height on the track row); checkbox.tsx:14 `h-4 w-4` (16px); switch.tsx:12 `h-5 w-9` (20px tall). Sidebar action buttons are `w-5` with an `after:-inset-2` expansion that only reaches ~36px and only below md. Project rule 6 demands >=44px or a documented exemption — none of these documents one, and the sliders ship in the touch-centric imageEditor.",
+ "recommendation": "Give Slider a `min-h-11` (44px) interactive row (visuals unchanged, Radix hit-testing spans the Root), add an `after:` inset hit-area to icon-xs buttons/checkbox/switch (or document the density exemption for pointer-only surfaces in CLAUDE.md), and extend the mobile inset on sidebar actions to reach 44px.",
+ "source": "a11y:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 141
+}

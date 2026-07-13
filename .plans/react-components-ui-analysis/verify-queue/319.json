@@ -1,0 +1,12 @@
+{
+ "title": "Drag session never handles pointercancel — an interrupted touch drag sticks, and the next tap commits the stale move",
+ "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:269",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "The drag effect registers only `window.addEventListener('pointermove', onMove)` and `('pointerup', onUp)` (:269-274). When the browser cancels the pointer stream (device rotation, browser UI gesture, palm rejection, tab switch mid-drag) `pointercancel` fires instead of `pointerup`, so `drag` stays non-null: the ring-2 ghost keeps rendering, and because `movedRef.current` is already true, the very next pointerup anywhere in the window runs `onItemMove?.(d.event, d.preview)` — committing a reschedule from the abandoned drag. There is also no Escape-to-cancel while dragging.",
+ "recommendation": "Add a `pointercancel` listener that clears the drag without committing (setDrag(null), movedRef=false), and a keydown handler that aborts on Escape. Prefer `setPointerCapture` on the dragged element so move/up/cancel are reliably delivered.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 319
+}

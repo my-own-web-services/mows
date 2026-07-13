@@ -1,0 +1,12 @@
+{
+ "title": "NodeEditor: connections can only be created by mouse drag — no keyboard alternative or documented exemption",
+ "file": "lib/components/editor/nodeEditor/TypedHandle.tsx:36",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`return <Handle id={id} {...rest} data-port-type={portType} />;` — ports are xyflow `<Handle>`s whose only connect gesture is pointer drag (`drag-to-connect from any handle`, NodeEditor.tsx:26). Neither TypedHandle, TypedNode, nor NodeEditorImpl adds any keyboard path (no focusable handles, no connect-mode command, no exposed API surface for it), and no exemption is documented in the component docs. Rule 6 / the review dimension explicitly require keyboard alternatives to drag interactions.",
+ "recommendation": "Add a keyboard connect flow (e.g. focusable handles: Enter starts a pending connection, arrow/Tab to a compatible target handle — the PortRegistry already knows compatibility — Enter completes, Escape cancels), or expose an imperative `connect()` affordance consumers can wire to their own UI, and document the current limitation in NodeEditor's DocPage as an explicit exemption until then.",
+ "source": "a11y:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 102
+}

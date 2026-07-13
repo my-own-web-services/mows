@@ -1,0 +1,12 @@
+{
+ "title": "Disabled Slider is visually indistinguishable and can still be reset by double-click",
+ "file": "lib/components/ui/slider.tsx:83",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "The thumb classes `disabled:pointer-events-none disabled:opacity-50` (slider.tsx:83) are dead: SliderPrimitive.Thumb renders a `<span role=\"slider\">`, and the `:disabled` pseudo-class only matches form elements — Radix exposes disabled via `data-disabled`. So a disabled slider renders at full opacity with the root's unconditional `cursor-pointer` (slider.tsx:65) — indistinguishable from an enabled one. Worse, the local double-click reset (`handleDoubleClick`, slider.tsx:45-51) never checks `props.disabled`, so double-clicking a disabled controlled slider still calls `onValueChange` and changes the value.",
+ "recommendation": "Switch to `data-[disabled]:opacity-50 data-[disabled]:pointer-events-none` on the thumb (or `data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed` on the Root, matching current shadcn), and early-return in handleDoubleClick when disabled. Add a test asserting no onValueChange on double-click while disabled.",
+ "source": "visual:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 148
+}

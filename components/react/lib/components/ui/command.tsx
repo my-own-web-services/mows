@@ -8,28 +8,44 @@ import { Search } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
+import { MowsContext } from "@/lib/mowsContext/MowsContext"
 
 const Command = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive>
->(({ className, ...props }, ref) => (
-  <CommandPrimitive
-    ref={ref}
-    className={cn(
-      `flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground`,
-      className
-    )}
-    {...props}
-  />
-))
+>(({ className, label, ...props }, ref) => {
+  // cmdk always wires the `CommandInput`'s `aria-labelledby` to its
+  // (visually-hidden) `<label>` element. Without a `label` that element is
+  // empty, so the role="combobox" input ends up with no accessible name and a
+  // placeholder is not a substitute (it drops out of the a11y tree once the
+  // user types). Default a translated label whenever the caller omits one.
+  // Read the lib translation optionally so this primitive still works
+  // context-free (fallback to English).
+  const mows = React.useContext(MowsContext)
+  const resolvedLabel = label ?? mows?.t?.command.searchLabel ?? `Search`
+  return (
+    <CommandPrimitive
+      ref={ref}
+      label={resolvedLabel}
+      className={cn(
+        `flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground`,
+        className
+      )}
+      {...props}
+    />
+  )
+})
 Command.displayName = CommandPrimitive.displayName
 
 const CommandDialog = ({ children, ...props }: DialogProps) => {
+  // Optional lib translation; provider-free fallback for unit tests.
+  const mows = React.useContext(MowsContext)
+  const menuTitle = mows?.t?.command.menuTitle ?? `Command Menu`
   return (
     <Dialog {...props}>
       <DialogContent className={`max-w-[700px] overflow-hidden p-0`} aria-describedby={undefined}>
         <VisuallyHidden>
-          <DialogTitle>Command Menu</DialogTitle>
+          <DialogTitle>{menuTitle}</DialogTitle>
         </VisuallyHidden>
         <Command className={`[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5`}>
           {children}

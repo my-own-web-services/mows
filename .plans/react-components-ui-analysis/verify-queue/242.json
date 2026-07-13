@@ -1,0 +1,12 @@
+{
+ "title": "readNum treats a missing localStorage key as 0 — brush/spot feather defaults are silently 0 on first use",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:150",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "`const v = Number(localStorage.getItem(key)); return Number.isFinite(v) && v >= min && v <= max ? v : fallback;` (ImageEditor.tsx:150-157). `localStorage.getItem` returns null when absent and `Number(null) === 0`, which passes the range check for every setting whose min is 0: `brushFeather` (min 0, fallback DEFAULT_BRUSH_FEATHER=0.4, line 352) and `spotFeather` (min 0, fallback 0.5, line 420) initialise to 0 instead of their documented defaults — every fresh profile gets a hard-edged censor brush and hard-edged heals, and the persist effects immediately write the wrong 0 back (353-366, 430-436), making it permanent. This contradicts the '#168 only the very first use falls back' design comment.",
+ "recommendation": "Read the raw string first and return `fallback` when it is null/empty: `const raw = localStorage.getItem(key); if (raw == null || raw === \"\") return fallback; const v = Number(raw); ...`. Add a unit test for the first-use path.",
+ "source": "deep:imageEditor-core",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 242
+}

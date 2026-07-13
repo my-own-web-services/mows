@@ -1,0 +1,12 @@
+{
+ "title": "'system' theme never reacts to OS light/dark changes at runtime",
+ "file": "lib/lib/mowsContext/MowsContext.tsx:565",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "Both applyThemeClassSynchronously (line 335) and setTheme (line 566) read `window.matchMedia(`(prefers-color-scheme: dark)`).matches` once and apply a static theme-light/theme-dark class; grep confirms no `matchMedia(...).addEventListener('change', ...)` exists anywhere in lib/. Since defaultThemeId is `system` (line 844), every consumer app by default keeps the stale theme when the OS auto-switches at dusk/dawn until the page is reloaded — a broken dark-mode contract for the whole library.",
+ "recommendation": "When the active theme id is `system`, subscribe to the matchMedia change event in componentDidMount (and clean up on unmount / theme change) and re-apply the theme class on flips.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 209
+}

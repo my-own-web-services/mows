@@ -1,0 +1,16 @@
+{
+ "title": "InlineEdit affordance buttons activate on mousedown only and stay invisible when keyboard-focused",
+ "file": "lib/components/input/inlineEdit/InlineEdit.tsx:261",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "All three buttons use `onMouseDown={(e) => {e.preventDefault(); ...}}` with no `onClick` (pencil 261-264, save 285-288, cancel 306-309), so Enter/Space on a focused button does nothing — they are focusable (`tabIndex={showPencil ? 0 : -1}` line 257) but keyboard-inert. Worse, the pencil is `opacity-0 group-hover/inline-edit:opacity-100` (lines 271-273) with no `focus-visible:opacity-100`, so a keyboard user tabs onto a fully invisible, non-functional button (rule 6: visible focus indicator). Save/Cancel have Escape/Enter equivalents on the textbox, but the pencil is the advertised entry affordance.",
+ "recommendation": "Add `onClick` handlers (keep `onMouseDown` preventDefault only to preserve editor focus), and add `focus-visible:opacity-100` to the pencil so keyboard focus reveals it.",
+ "source": "a11y:input",
+ "mergedSources": [
+  "a11y:input",
+  "visual:input"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 5
+}

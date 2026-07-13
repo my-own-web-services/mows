@@ -1,5 +1,6 @@
 import {
     ChevronDown,
+    ChevronUp,
     Plus,
     SplitSquareHorizontal,
     Trash2,
@@ -10,9 +11,11 @@ import {
     createRef,
     type CSSProperties,
     type DragEvent,
+    type KeyboardEvent as ReactKeyboardEvent,
     type ReactNode,
     type RefObject
 } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
     ContextMenu,
@@ -33,6 +36,7 @@ import {
     ResizablePanel,
     ResizablePanelGroup
 } from "@/components/ui/resizable";
+import type { Translation } from "@/lib/languages";
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { cn } from "@/lib/utils";
 
@@ -181,6 +185,12 @@ interface State {
 const genId = (prefix: string): string =>
     `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 
+// Stable DOM ids that wire the WAI-ARIA tabs pattern together: each tab
+// row's `id` is referenced by its group pane's `aria-labelledby`, and each
+// tab row's `aria-controls` points at its group pane's `id` (A11Y).
+const tabDomId = (tabId: string): string => `console-tab-${tabId}`;
+const paneDomId = (groupId: string): string => `console-pane-${groupId}`;
+
 // ---------------------------------------------------------------------
 // Layout helpers — pure tree transformations.
 // ---------------------------------------------------------------------
@@ -323,14 +333,24 @@ interface PersistedState {
     readonly tabs: { readonly [tabId: string]: Tab };
 }
 
-// We deliberately don't namespace by `MowsContext.storagePrefix` here:
-// `static contextType` only guarantees `this.context` from
-// `componentDidMount` onwards, and hydrating in the constructor (so the
-// first render already has the right tabs) needs a key we can compute
-// from props alone. Callers that share an origin between MOWS apps
-// should embed their app name in `persistenceKey`.
-const buildStorageKey = (persistenceKey: string): string =>
-    `mows:console:${persistenceKey}`;
+// Namespacing strategy (REACT-97):
+//   • The constructor hydrates before `static contextType` is available
+//     (`this.context` is only guaranteed from `componentDidMount`), so the
+//     very first render can only key off props. It uses the legacy,
+//     un-prefixed key so an existing persisted layout still hydrates on the
+//     first paint.
+//   • On mount we learn `MowsContext.storagePrefix` and migrate the value
+//     to a per-app key `${storagePrefix}:console:${persistenceKey}`,
+//     deleting the legacy key. Every subsequent read/write uses the
+//     prefixed key. This stops two MOWS apps that share an origin and a
+//     `persistenceKey` from reading each other's console layouts, matching
+//     the `storagePrefix` isolation the rest of the library enforces.
+const LEGACY_STORAGE_PREFIX = `mows`;
+
+const buildStorageKey = (
+    persistenceKey: string,
+    storagePrefix: string = LEGACY_STORAGE_PREFIX
+): string => `${storagePrefix}:console:${persistenceKey}`;
 
 const serializeState = (state: State): PersistedState => ({
     groups: state.groups,
@@ -341,25 +361,55 @@ const serializeState = (state: State): PersistedState => ({
 // Drop any layout slot whose tabId no longer exists, and collapse
 // resulting one-armed splits. Returns null when the whole subtree
 // disappears so the caller can prune the parent.
+//
+// The input comes straight from `JSON.parse` of a persisted (and
+// therefore fully untrusted — schema drift, hand-editing, a different
+// app version) value, so every node is validated structurally before
+// its fields are read. Anything that isn't a well-formed terminal or
+// split node collapses to `null` instead of throwing (REACT-88).
 const pruneLayout = (
-    node: LayoutNode,
+    node: unknown,
     validTabIds: ReadonlySet<string>
 ): LayoutNode | null => {
-    if (node.kind === `terminal`) {
-        return validTabIds.has(node.tabId) ? node : null;
+    if (!node || typeof node !== `object`) return null;
+    const candidate = node as {
+        kind?: unknown;
+        tabId?: unknown;
+        id?: unknown;
+        direction?: unknown;
+        children?: unknown;
+    };
+    if (candidate.kind === `terminal`) {
+        return typeof candidate.tabId === `string` &&
+            validTabIds.has(candidate.tabId)
+            ? { kind: `terminal`, tabId: candidate.tabId }
+            : null;
     }
-    const left = pruneLayout(node.children[0], validTabIds);
-    const right = pruneLayout(node.children[1], validTabIds);
-    if (left && right) {
-        return { ...node, children: [left, right] };
+    if (candidate.kind === `split`) {
+        if (!Array.isArray(candidate.children) || candidate.children.length !== 2) {
+            return null;
+        }
+        const left = pruneLayout(candidate.children[0], validTabIds);
+        const right = pruneLayout(candidate.children[1], validTabIds);
+        if (left && right) {
+            const direction =
+                candidate.direction === `vertical` ? `vertical` : `horizontal`;
+            const id =
+                typeof candidate.id === `string` ? candidate.id : genId(`split`);
+            return { kind: `split`, id, direction, children: [left, right] };
+        }
+        return left ?? right ?? null;
     }
-    return left ?? right ?? null;
+    return null;
 };
 
-const hydrateFromStorage = (props: ConsoleManagerProps): State | null => {
+const hydrateFromStorage = (
+    props: ConsoleManagerProps,
+    storagePrefix?: string
+): State | null => {
     if (!props.persistenceKey) return null;
     if (typeof window === `undefined`) return null;
-    const key = buildStorageKey(props.persistenceKey);
+    const key = buildStorageKey(props.persistenceKey, storagePrefix);
     let raw: string | null = null;
     try {
         raw = window.localStorage.getItem(key);
@@ -367,42 +417,73 @@ const hydrateFromStorage = (props: ConsoleManagerProps): State | null => {
         return null;
     }
     if (!raw) return null;
-    let parsed: PersistedState;
+    // Everything below runs on fully untrusted, possibly schema-drifted
+    // JSON. A single malformed node used to throw a TypeError inside the
+    // constructor, which crashes the whole React tree — and because the
+    // bad value stayed in localStorage it crash-looped on every reload
+    // (REACT-88). Wrap the entire hydrate body: on any failure we drop
+    // the corrupt key and fall back to `initialTabs` so the next mount
+    // starts clean.
     try {
-        parsed = JSON.parse(raw) as PersistedState;
+        const parsed = JSON.parse(raw) as Partial<PersistedState> | null;
+        if (!parsed || typeof parsed !== `object`) return null;
+        const knownTypeIds = new Set(props.types.map((t) => t.id));
+        const validTabs: Record<string, Tab> = {};
+        const rawTabs =
+            parsed.tabs && typeof parsed.tabs === `object` ? parsed.tabs : {};
+        for (const [tabId, tab] of Object.entries(rawTabs)) {
+            if (!tab || typeof tab !== `object`) continue;
+            if (typeof tab.typeId !== `string` || typeof tab.name !== `string`) {
+                continue;
+            }
+            if (!knownTypeIds.has(tab.typeId)) continue;
+            validTabs[tabId] = { id: tabId, typeId: tab.typeId, name: tab.name };
+        }
+        const validTabIds = new Set(Object.keys(validTabs));
+        const groups: Group[] = [];
+        const rawGroups = Array.isArray(parsed.groups) ? parsed.groups : [];
+        for (const group of rawGroups) {
+            if (!group || typeof group !== `object`) continue;
+            const pruned = pruneLayout(group.layout, validTabIds);
+            if (pruned) {
+                groups.push({
+                    id: typeof group.id === `string` ? group.id : genId(`grp`),
+                    layout: pruned
+                });
+            }
+        }
+        if (groups.length === 0) return null;
+        const activeTabId =
+            typeof parsed.activeTabId === `string` &&
+            validTabIds.has(parsed.activeTabId)
+                ? parsed.activeTabId
+                : groupTerminals(groups[0])[0]?.tabId ?? null;
+        return {
+            groups,
+            activeTabId,
+            tabs: validTabs,
+            renamingTabId: null,
+            dropIndicator: null
+        };
     } catch {
+        // Corrupt / incompatible persisted value — drop it so the next
+        // mount starts clean instead of crash-looping.
+        try {
+            window.localStorage.removeItem(key);
+        } catch {
+            /* storage disabled — nothing else we can do. */
+        }
         return null;
     }
-    const knownTypeIds = new Set(props.types.map((t) => t.id));
-    const validTabs: Record<string, Tab> = {};
-    for (const [tabId, tab] of Object.entries(parsed.tabs ?? {})) {
-        if (!tab || typeof tab !== `object`) continue;
-        if (!knownTypeIds.has(tab.typeId)) continue;
-        validTabs[tabId] = { id: tabId, typeId: tab.typeId, name: tab.name };
-    }
-    const validTabIds = new Set(Object.keys(validTabs));
-    const groups: Group[] = [];
-    for (const group of parsed.groups ?? []) {
-        const pruned = pruneLayout(group.layout, validTabIds);
-        if (pruned) groups.push({ id: group.id, layout: pruned });
-    }
-    if (groups.length === 0) return null;
-    const activeTabId =
-        parsed.activeTabId && validTabIds.has(parsed.activeTabId)
-            ? parsed.activeTabId
-            : groupTerminals(groups[0])[0]?.tabId ?? null;
-    return {
-        groups,
-        activeTabId,
-        tabs: validTabs,
-        renamingTabId: null,
-        dropIndicator: null
-    };
 };
 
-const writeToStorage = (state: State, persistenceKey: string): void => {
+const writeToStorage = (
+    state: State,
+    persistenceKey: string,
+    storagePrefix?: string
+): void => {
     if (typeof window === `undefined`) return;
-    const key = buildStorageKey(persistenceKey);
+    const key = buildStorageKey(persistenceKey, storagePrefix);
     try {
         if (state.groups.length === 0) {
             window.localStorage.removeItem(key);
@@ -425,8 +506,107 @@ export default class ConsoleManager extends PureComponent<
     private renameInputRef: RefObject<HTMLInputElement | null> =
         createRef<HTMLInputElement | null>();
 
+    /** The tab list container — used to move roving focus between rows. */
+    private tabListRef: RefObject<HTMLDivElement | null> =
+        createRef<HTMLDivElement | null>();
+
     /** In-flight drag mirror — the DataTransfer is read-only until drop. */
     private dragPayload: DragPayload | null = null;
+
+    // -----------------------------------------------------------------
+    // Persistent terminal bodies (REACT-86).
+    //
+    // Each terminal body is rendered exactly once, via a React portal,
+    // into a *stable* host `<div>` that this component owns for the tab's
+    // whole lifetime (`bodyHosts`). The portal container never changes,
+    // so React never unmounts the body. To show the body in the right
+    // place, we imperatively `appendChild` that stable host into whatever
+    // slot mount-point the current layout renders (`slotRefCallbacks`).
+    // Splitting, closing a sibling, or moving a tab across groups only
+    // re-parents the host in the DOM — a move that preserves the entire
+    // subtree — instead of remounting it. That keeps xterm scrollback and
+    // websocket sessions alive, which is the component's core promise.
+    // -----------------------------------------------------------------
+
+    /** Stable per-tab portal container. Created lazily, reused forever. */
+    private bodyHosts = new Map<string, HTMLDivElement>();
+
+    /**
+     * Memoised terminal body ReactNodes (REACT-87). `ConsoleType.render`
+     * documents a factory contract — "called once per terminal instance" —
+     * so a consumer may allocate per-terminal resources (a WebSocket, an
+     * xterm instance) directly inside `render`. We therefore call it exactly
+     * once per tab lifetime and cache the returned node here; every
+     * subsequent ConsoleManager re-render (drag-over, rename keystroke,
+     * activation) reuses the cached node instead of re-invoking the factory.
+     * Entries are dropped in `pruneBodyHosts` when their tab closes.
+     */
+    private renderedBodies = new Map<string, ReactNode>();
+
+    /** Memoised, identity-stable slot ref callbacks (one per tab id). */
+    private slotRefCallbacks = new Map<
+        string,
+        (el: HTMLDivElement | null) => void
+    >();
+
+    private getBodyHost = (tabId: string): HTMLDivElement | null => {
+        if (typeof document === `undefined`) return null;
+        let host = this.bodyHosts.get(tabId);
+        if (!host) {
+            host = document.createElement(`div`);
+            host.style.width = `100%`;
+            host.style.height = `100%`;
+            host.setAttribute(`data-console-body`, tabId);
+            this.bodyHosts.set(tabId, host);
+        }
+        return host;
+    };
+
+    /**
+     * Identity-stable callback ref for a slot mount-point. When the
+     * layout re-renders a leaf at a new tree position, React unmounts the
+     * old mount-point (calls this with `null`) and mounts the new one
+     * (calls this with the element). We re-parent the stable host into
+     * the live mount-point — never recreating the body.
+     */
+    private getSlotRef = (
+        tabId: string
+    ): ((el: HTMLDivElement | null) => void) => {
+        let cb = this.slotRefCallbacks.get(tabId);
+        if (!cb) {
+            cb = (el: HTMLDivElement | null): void => {
+                if (!el) return;
+                const host = this.getBodyHost(tabId);
+                if (host && host.parentElement !== el) {
+                    el.appendChild(host);
+                }
+            };
+            this.slotRefCallbacks.set(tabId, cb);
+        }
+        return cb;
+    };
+
+    /** Drop hosts + cached callbacks for tabs that no longer exist. */
+    private pruneBodyHosts = (): void => {
+        const live = this.state.tabs;
+        for (const tabId of [...this.bodyHosts.keys()]) {
+            if (!live[tabId]) {
+                const host = this.bodyHosts.get(tabId);
+                host?.parentElement?.removeChild(host);
+                this.bodyHosts.delete(tabId);
+                this.slotRefCallbacks.delete(tabId);
+                this.renderedBodies.delete(tabId);
+            }
+        }
+    };
+
+    /**
+     * The `storagePrefix` used for every persistence read/write. The
+     * constructor can't see the context yet, so it starts undefined
+     * (legacy `mows:` key); `componentDidMount` fills it in from
+     * `MowsContext.storagePrefix` and migrates the legacy key (REACT-97).
+     */
+    private effectiveStoragePrefix: string | undefined = undefined;
 
     constructor(props: ConsoleManagerProps) {
         super(props);
@@ -434,13 +614,52 @@ export default class ConsoleManager extends PureComponent<
     }
 
     componentDidMount = () => {
+        const key = this.props.persistenceKey;
+        if (!key) return;
+        // Now that the context is available, switch persistence to the
+        // per-app prefixed key and migrate any value written under the
+        // legacy un-prefixed key (REACT-97).
+        const prefix = this.context?.storagePrefix;
+        if (prefix && prefix !== LEGACY_STORAGE_PREFIX) {
+            this.effectiveStoragePrefix = prefix;
+            this.migrateLegacyStorageKey(key, prefix);
+        }
         // Persist the *seeded* state on first mount — without this the
         // initial `initialTabs` layout never reaches localStorage, so
         // a page reload regenerates fresh tab ids (different
         // `tabId`s) and any sessionId-keyed backend (tmux, etc.)
         // can't reattach to the original sessions.
-        if (this.props.persistenceKey) {
-            writeToStorage(this.state, this.props.persistenceKey);
+        writeToStorage(this.state, key, this.effectiveStoragePrefix);
+    };
+
+    /**
+     * One-shot move of a persisted layout from the legacy un-prefixed key
+     * to the per-app prefixed key. If both exist the prefixed key wins
+     * (it's the app's own namespace); the legacy key is always removed so
+     * a sibling app on the same origin can't read it (REACT-97).
+     */
+    private migrateLegacyStorageKey = (
+        persistenceKey: string,
+        prefix: string
+    ): void => {
+        if (typeof window === `undefined`) return;
+        const legacyKey = buildStorageKey(persistenceKey);
+        const prefixedKey = buildStorageKey(persistenceKey, prefix);
+        if (legacyKey === prefixedKey) return;
+        try {
+            const legacyValue = window.localStorage.getItem(legacyKey);
+            if (legacyValue !== null) {
+                if (window.localStorage.getItem(prefixedKey) === null) {
+                    window.localStorage.setItem(prefixedKey, legacyValue);
+                    // Re-hydrate from the migrated value so the mounted
+                    // tree matches what future reloads will read.
+                    const migrated = hydrateFromStorage(this.props, prefix);
+                    if (migrated) this.setState(migrated);
+                }
+                window.localStorage.removeItem(legacyKey);
+            }
+        } catch {
+            // Storage disabled — nothing to migrate.
         }
     };
 
@@ -448,6 +667,9 @@ export default class ConsoleManager extends PureComponent<
         _prevProps: ConsoleManagerProps,
         prevState: State
     ) => {
+        if (prevState.tabs !== this.state.tabs) {
+            this.pruneBodyHosts();
+        }
         const key = this.props.persistenceKey;
         if (!key) return;
         if (
@@ -455,9 +677,32 @@ export default class ConsoleManager extends PureComponent<
             prevState.tabs !== this.state.tabs ||
             prevState.activeTabId !== this.state.activeTabId
         ) {
-            writeToStorage(this.state, key);
+            writeToStorage(this.state, key, this.effectiveStoragePrefix);
         }
     };
+
+    /**
+     * The translated `consoleManager` label section. ConsoleManager is
+     * the most-rendered surface in the doc-page harness and several tests
+     * stub the component without a MowsProvider, so we fall back to English
+     * defaults when no context is present — the no-context branch still
+     * renders something a user can operate instead of throwing.
+     */
+    private cmLabels = (): Translation[`consoleManager`] =>
+        this.context?.t.consoleManager ?? {
+            split: `Split`,
+            kill: `Kill`,
+            rename: `Rename`,
+            splitTerminal: `Split Terminal`,
+            killTerminal: `Kill Terminal`,
+            moveUp: `Move Up`,
+            moveDown: `Move Down`,
+            newConsole: `New {label}`,
+            openNewConsoleOfType: `Open new console of a specific type`,
+            noTerminals: `No terminals`,
+            noTerminalsOpen: `No terminals open — press + to start one.`,
+            renameTerminal: `Terminal name`
+        };
 
     private getType = (typeId: string): ConsoleType | undefined =>
         this.props.types.find((t) => t.id === typeId);
@@ -745,9 +990,120 @@ export default class ConsoleManager extends PureComponent<
     };
 
     // -----------------------------------------------------------------
+    // Keyboard operability: WAI-ARIA tabs pattern with roving tabindex
+    // (A11Y-63) plus a keyboard alternative to drag reordering (A11Y-64).
+    // -----------------------------------------------------------------
+
+    /** Visual (top-to-bottom) order of every tab id across all groups. */
+    private orderedTabIds = (): string[] =>
+        this.state.groups.flatMap((g) =>
+            groupTerminals(g).map((slot) => slot.tabId)
+        );
+
+    /** The single tab that sits in the page tab-order (roving tabindex). */
+    private rovingTabId = (): string | null =>
+        this.state.activeTabId ?? this.orderedTabIds()[0] ?? null;
+
+    private focusTab = (tabId: string): void => {
+        const el = this.tabListRef.current?.querySelector<HTMLElement>(
+            `[data-tab-id="${tabId}"]`
+        );
+        el?.focus();
+    };
+
+    private activateAndFocus = (tabId: string): void => {
+        this.setState({ activeTabId: tabId }, () => this.focusTab(tabId));
+    };
+
+    /**
+     * Reorder the focused tab one step in the flat list via keyboard —
+     * the a11y-complete alternative to drag reordering (A11Y-64). Moving
+     * past a group boundary moves the tab into the neighbour's group,
+     * mirroring a cross-group drag.
+     */
+    private moveTabByKeyboard = (tabId: string, direction: -1 | 1): void => {
+        const order = this.orderedTabIds();
+        const idx = order.indexOf(tabId);
+        const neighbourIdx = idx + direction;
+        if (idx < 0 || neighbourIdx < 0 || neighbourIdx >= order.length) return;
+        const targetTabId = order[neighbourIdx];
+        this.moveTab(
+            { tabId },
+            targetTabId,
+            direction === 1 ? `after` : `before`
+        );
+        // moveTab makes the moved tab active; restore keyboard focus to it
+        // once the reordered row has re-rendered at its new position.
+        requestAnimationFrame(() => this.focusTab(tabId));
+    };
+
+    private handleTabKeyDown = (
+        event: ReactKeyboardEvent<HTMLDivElement>,
+        tabId: string
+    ): void => {
+        // While renaming, the inline <Input> owns the keyboard.
+        if (this.state.renamingTabId) return;
+        const order = this.orderedTabIds();
+        const idx = order.indexOf(tabId);
+        switch (event.key) {
+            case `ArrowDown`:
+            case `ArrowUp`: {
+                event.preventDefault();
+                const direction = event.key === `ArrowDown` ? 1 : -1;
+                if (event.altKey) {
+                    this.moveTabByKeyboard(tabId, direction);
+                } else if (order.length > 0) {
+                    const next =
+                        order[(idx + direction + order.length) % order.length];
+                    if (next) this.activateAndFocus(next);
+                }
+                break;
+            }
+            case `Home`: {
+                event.preventDefault();
+                const first = order[0];
+                if (first) this.activateAndFocus(first);
+                break;
+            }
+            case `End`: {
+                event.preventDefault();
+                const last = order[order.length - 1];
+                if (last) this.activateAndFocus(last);
+                break;
+            }
+            case `Enter`:
+            case ` `: {
+                event.preventDefault();
+                this.setActiveTab(tabId);
+                break;
+            }
+            case `F2`: {
+                event.preventDefault();
+                this.startRenameTab(tabId);
+                break;
+            }
+            case `Delete`: {
+                event.preventDefault();
+                this.closeTerminal(tabId);
+                break;
+            }
+            default:
+                break;
+        }
+    };
+
+    // -----------------------------------------------------------------
     // Rendering.
     // -----------------------------------------------------------------
 
+    /**
+     * Render the split-tree *skeleton*. Terminal leaves render an empty
+     * mount-point div only — the actual body is portaled into a stable
+     * host that `getSlotRef` re-parents here (REACT-86). The mount-point
+     * keeps the slot's positioning/activation wiring; it never owns the
+     * body React subtree, so a split/close/move that rebuilds this
+     * skeleton can never remount a terminal.
+     */
     private renderGroupContent = (node: LayoutNode): ReactNode => {
         if (node.kind === `terminal`) {
             const tab = this.state.tabs[node.tabId];
@@ -760,11 +1116,10 @@ export default class ConsoleManager extends PureComponent<
                     data-active-slot={
                         this.state.activeTabId === node.tabId ? `true` : `false`
                     }
+                    ref={this.getSlotRef(node.tabId)}
                     onMouseDownCapture={() => this.setActiveTab(node.tabId)}
                     className={`relative h-full min-h-0 w-full min-w-0 overflow-hidden bg-background`}
-                >
-                    {type.render({ tabId: node.tabId })}
-                </div>
+                />
             );
         }
         return (
@@ -782,8 +1137,10 @@ export default class ConsoleManager extends PureComponent<
 
     private renderTabRow = (
         tab: Tab,
+        groupId: string,
         groupIndexAmongTerminals: number,
-        groupTerminalsCount: number
+        groupTerminalsCount: number,
+        isRovingTarget: boolean
     ): ReactNode => {
         const type = this.getType(tab.typeId);
         const Icon = type?.icon;
@@ -795,24 +1152,23 @@ export default class ConsoleManager extends PureComponent<
         const showAfter =
             indicator?.tabId === tab.id && indicator.position === `after`;
         const prefix = groupPrefix(groupIndexAmongTerminals, groupTerminalsCount);
-        // Optional-chain the context: ConsoleManager is the most-rendered
-        // surface in the doc-page harness and several tests stub the
-        // component without a MowsProvider. Fall back to English defaults
-        // so the no-context branch still renders something a user can
-        // operate, instead of throwing.
-        const cmLabels = this.context?.t.consoleManager ?? {
-            split: `Split`,
-            kill: `Kill`,
-            rename: `Rename`,
-            splitTerminal: `Split Terminal`,
-            killTerminal: `Kill Terminal`
-        };
+        const cmLabels = this.cmLabels();
+        const order = this.orderedTabIds();
+        const posInList = order.indexOf(tab.id);
+        const canMoveUp = posInList > 0;
+        const canMoveDown = posInList >= 0 && posInList < order.length - 1;
         return (
             <ContextMenu key={tab.id}>
                 <ContextMenuTrigger asChild>
                     <div
                         role={`tab`}
+                        id={tabDomId(tab.id)}
                         aria-selected={isActive}
+                        aria-controls={paneDomId(groupId)}
+                        // Roving tabindex (WAI-ARIA tabs): exactly one row
+                        // is in the page tab order; ArrowUp/Down move focus
+                        // between rows (A11Y-63).
+                        tabIndex={isRovingTarget ? 0 : -1}
                         data-tab-id={tab.id}
                         data-active={isActive ? `true` : `false`}
                         draggable={!renaming}
@@ -822,6 +1178,7 @@ export default class ConsoleManager extends PureComponent<
                         onDrop={this.handleDrop}
                         onClick={() => this.setActiveTab(tab.id)}
                         onDoubleClick={() => this.startRenameTab(tab.id)}
+                        onKeyDown={(e) => this.handleTabKeyDown(e, tab.id)}
                         className={cn(
                             // Compact 22 px row, mirrors VSCode's
                             // `.terminal-tabs-entry` layout. The
@@ -829,6 +1186,7 @@ export default class ConsoleManager extends PureComponent<
                             // `before:` pseudo (left edge, 1 px).
                             `group/console-row relative flex h-[22px] min-w-0 cursor-pointer items-center gap-1.5 px-2 text-xs leading-[22px] text-sidebar-foreground/85 select-none`,
                             `hover:bg-sidebar-accent/40 hover:text-sidebar-foreground`,
+                            `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset`,
                             isActive &&
                                 `bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-primary before:content-['']`
                         )}
@@ -870,10 +1228,14 @@ export default class ConsoleManager extends PureComponent<
                             <Input
                                 ref={this.renameInputRef}
                                 defaultValue={tab.name}
+                                aria-label={cmLabels.renameTerminal}
                                 onBlur={(e) =>
                                     this.commitRename(tab.id, e.currentTarget.value)
                                 }
                                 onKeyDown={(e) => {
+                                    // Keep the row's roving-tabindex handler
+                                    // from also acting on these keys.
+                                    e.stopPropagation();
                                     if (e.key === `Enter`) {
                                         e.preventDefault();
                                         this.commitRename(
@@ -908,13 +1270,27 @@ export default class ConsoleManager extends PureComponent<
                          * then Kill, exact order from
                          * terminalTabsList.ts#fillActionBar).
                          */}
+                        {/*
+                         * The action bar is always rendered (never
+                         * `display:none`) and only faded via opacity, so
+                         * it can receive pointer/focus and the
+                         * `group-focus-within` reveal actually fires when
+                         * the row is keyboard-focused (A11Y-63). The
+                         * reserved width is constant regardless of
+                         * hover/active state, so revealing it never
+                         * resizes the row. The buttons carry
+                         * `tabIndex={-1}` so they stay out of the roving
+                         * tab order — keyboard users reach the same
+                         * actions via Delete / F2 / the context menu.
+                         */}
                         <div
-                            className={`ml-auto hidden shrink-0 items-center gap-0.5 group-hover/console-row:flex group-focus-within/console-row:flex`}
+                            className={`ml-auto flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/console-row:opacity-100 group-focus-within/console-row:opacity-100`}
                         >
                             <Button
                                 type={`button`}
                                 variant={`ghost`}
                                 size={`icon-xs`}
+                                tabIndex={-1}
                                 aria-label={`${cmLabels.split} ${tab.name}`}
                                 title={`${cmLabels.split} ${tab.name}`}
                                 onClick={(e) => {
@@ -932,6 +1308,7 @@ export default class ConsoleManager extends PureComponent<
                                 type={`button`}
                                 variant={`ghost`}
                                 size={`icon-xs`}
+                                tabIndex={-1}
                                 aria-label={`${cmLabels.kill} ${tab.name}`}
                                 title={`${cmLabels.kill} ${tab.name}`}
                                 onClick={(e) => {
@@ -963,6 +1340,26 @@ export default class ConsoleManager extends PureComponent<
                         {cmLabels.splitTerminal}
                     </ContextMenuItem>
                     <ContextMenuSeparator />
+                    {/* Menu path for reordering — the pointer alternative
+                     * to Alt+ArrowUp/Down for users who can't drag
+                     * (A11Y-64). */}
+                    <ContextMenuItem
+                        disabled={!canMoveUp}
+                        onSelect={() => this.moveTabByKeyboard(tab.id, -1)}
+                        className={`cursor-pointer`}
+                    >
+                        <ChevronUp className={`size-3.5`} aria-hidden />
+                        {cmLabels.moveUp}
+                    </ContextMenuItem>
+                    <ContextMenuItem
+                        disabled={!canMoveDown}
+                        onSelect={() => this.moveTabByKeyboard(tab.id, 1)}
+                        className={`cursor-pointer`}
+                    >
+                        <ChevronDown className={`size-3.5`} aria-hidden />
+                        {cmLabels.moveDown}
+                    </ContextMenuItem>
+                    <ContextMenuSeparator />
                     <ContextMenuItem
                         onSelect={() => this.closeTerminal(tab.id)}
                         className={`cursor-pointer text-destructive focus:text-destructive`}
@@ -980,6 +1377,8 @@ export default class ConsoleManager extends PureComponent<
         if (types.length === 0) return null;
         const defaultType = this.getDefaultType();
         if (!defaultType) return null;
+        const cmLabels = this.cmLabels();
+        const newLabel = cmLabels.newConsole.replace(`{label}`, defaultType.label);
         return (
             <div
                 className={`flex h-8 shrink-0 items-center justify-end gap-0.5 border-b border-sidebar-border px-1.5`}
@@ -988,8 +1387,8 @@ export default class ConsoleManager extends PureComponent<
                     type={`button`}
                     size={`icon`}
                     variant={`ghost`}
-                    aria-label={`New ${defaultType.label}`}
-                    title={`New ${defaultType.label}`}
+                    aria-label={newLabel}
+                    title={newLabel}
                     onClick={() => this.openNewGroup(defaultType.id)}
                     className={cn(`size-6`, types.length > 1 && `rounded-r-none`)}
                 >
@@ -1002,7 +1401,7 @@ export default class ConsoleManager extends PureComponent<
                                 type={`button`}
                                 size={`icon`}
                                 variant={`ghost`}
-                                aria-label={`Open new console of a specific type`}
+                                aria-label={cmLabels.openNewConsoleOfType}
                                 className={`size-6 rounded-l-none border-l border-sidebar-border/60`}
                             >
                                 <ChevronDown className={`size-3`} aria-hidden />
@@ -1034,8 +1433,12 @@ export default class ConsoleManager extends PureComponent<
         );
     };
 
-    private renderTabList = (): ReactNode => (
+    private renderTabList = (): ReactNode => {
+        const rovingId = this.rovingTabId();
+        const cmLabels = this.cmLabels();
+        return (
         <div
+            ref={this.tabListRef}
             data-console-tab-list={``}
             role={`tablist`}
             aria-orientation={`vertical`}
@@ -1047,7 +1450,7 @@ export default class ConsoleManager extends PureComponent<
                     <div
                         className={`flex flex-1 items-center justify-center px-3 text-xs text-sidebar-foreground/50 select-none`}
                     >
-                        No terminals
+                        {cmLabels.noTerminals}
                     </div>
                 ) : (
                     this.state.groups.map((group, groupIdx) => {
@@ -1067,8 +1470,10 @@ export default class ConsoleManager extends PureComponent<
                                     if (!tab) return null;
                                     return this.renderTabRow(
                                         tab,
+                                        group.id,
                                         i,
-                                        terminals.length
+                                        terminals.length,
+                                        tab.id === rovingId
                                     );
                                 })}
                             </div>
@@ -1077,7 +1482,32 @@ export default class ConsoleManager extends PureComponent<
                 )}
             </div>
         </div>
-    );
+        );
+    };
+
+    /**
+     * Render every terminal body exactly once into its stable per-tab
+     * host via a portal (REACT-86). Keyed by tab id so React reconciles
+     * bodies by identity — never remounting them — no matter how the
+     * layout skeleton or tab order changes underneath.
+     */
+    private renderTerminalBodies = (): ReactNode => {
+        if (typeof document === `undefined`) return null;
+        return Object.values(this.state.tabs).map((tab) => {
+            const type = this.getType(tab.typeId);
+            if (!type) return null;
+            const host = this.getBodyHost(tab.id);
+            if (!host) return null;
+            // Invoke the render factory exactly once per tab lifetime and
+            // reuse the cached node on every subsequent pass (REACT-87).
+            let body = this.renderedBodies.get(tab.id);
+            if (!this.renderedBodies.has(tab.id)) {
+                body = type.render({ tabId: tab.id });
+                this.renderedBodies.set(tab.id, body);
+            }
+            return createPortal(body, host, tab.id);
+        });
+    };
 
     private renderContentArea = (): ReactNode => {
         const { groups, activeTabId } = this.state;
@@ -1090,7 +1520,7 @@ export default class ConsoleManager extends PureComponent<
                 <div
                     className={`flex h-full w-full items-center justify-center text-xs text-muted-foreground select-none`}
                 >
-                    No terminals open — press + to start one.
+                    {this.cmLabels().noTerminalsOpen}
                 </div>
             );
         }
@@ -1099,19 +1529,32 @@ export default class ConsoleManager extends PureComponent<
         // switches.
         return (
             <div className={`relative h-full w-full`}>
-                {groups.map((group) => (
-                    <div
-                        key={group.id}
-                        data-console-group-pane={group.id}
-                        aria-hidden={group.id !== activeGroupId}
-                        className={cn(
-                            `absolute inset-0`,
-                            group.id === activeGroupId ? `visible` : `invisible`
-                        )}
-                    >
-                        {this.renderGroupContent(group.layout)}
-                    </div>
-                ))}
+                {this.renderTerminalBodies()}
+                {groups.map((group) => {
+                    // Associate the pane with every tab that lives in it, so
+                    // AT can move from a tab to its terminal pane and back
+                    // (WAI-ARIA tabs pattern). Split siblings share one pane,
+                    // so `aria-labelledby` lists all their tab ids.
+                    const labelledBy = groupTerminals(group)
+                        .map((slot) => tabDomId(slot.tabId))
+                        .join(` `);
+                    return (
+                        <div
+                            key={group.id}
+                            id={paneDomId(group.id)}
+                            role={`tabpanel`}
+                            aria-labelledby={labelledBy || undefined}
+                            data-console-group-pane={group.id}
+                            aria-hidden={group.id !== activeGroupId}
+                            className={cn(
+                                `absolute inset-0`,
+                                group.id === activeGroupId ? `visible` : `invisible`
+                            )}
+                        >
+                            {this.renderGroupContent(group.layout)}
+                        </div>
+                    );
+                })}
             </div>
         );
     };

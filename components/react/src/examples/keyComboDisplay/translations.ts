@@ -38,6 +38,7 @@ export interface KeyComboDisplayTranslation {
         modifiersTranslated: string;
         iconForUniversal: string;
         arrowupIcon: string;
+        iconLabelledForSr: string;
         plusSeparator: string;
         escapeWord: string;
       };
@@ -86,6 +87,7 @@ export const keyComboDisplayEn: KeyComboDisplayTranslation = {
         modifiersTranslated: `Renders modifiers as translated words on non-Mac platforms.`,
         iconForUniversal: `Renders an icon for universal-icon keys (e.g. Enter).`,
         arrowupIcon: `Renders arrowup as an icon, not text.`,
+        iconLabelledForSr: `Gives every icon-only keycap a visually-hidden text alternative so screen readers can read the key name.`,
         plusSeparator: `Splits compound combos with a "+" separator between kbds.`,
         escapeWord: `Renders escape as a translated word.`,
       },
@@ -140,6 +142,7 @@ export const keyComboDisplayDe: KeyComboDisplayTranslation = {
         modifiersTranslated: `Rendert Modifier auf Nicht-Mac als übersetzte Wörter.`,
         iconForUniversal: `Rendert universelle Tasten (z. B. Enter) als Icon.`,
         arrowupIcon: `Rendert arrowup als Icon, nicht als Text.`,
+        iconLabelledForSr: `Gibt jedem reinen Icon-Keycap eine visuell verborgene Textalternative, damit Screenreader den Tastennamen vorlesen können.`,
         plusSeparator: `Trennt zusammengesetzte Kombinationen mit einem "+" zwischen den kbds.`,
         escapeWord: `Rendert escape als übersetztes Wort.`,
       },

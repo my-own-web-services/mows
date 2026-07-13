@@ -1,0 +1,16 @@
+{
+ "title": "Box-drawing characters (┌ ├ └) used as split-group icons instead of lucide icons",
+ "file": "lib/components/console/consoleManager/ConsoleManager.tsx:257",
+ "severity": "info",
+ "category": "RULES",
+ "evidence": "`groupPrefix` returns the literal strings `┌ ` / `├ ` / `└ ` (lines 257-262), rendered as a visual tree indicator in each tab row (lines 855-861). Project rule 5 forbids ASCII/Unicode symbols as icons (lucide-react only). Mitigations: the span is aria-hidden, and the choice is deliberately documented as VSCode source parity (header comment lines 43-45) — reporting because the rule allows no exemption as written.",
+ "recommendation": "Either replace with a CSS-drawn tree indent/border (or lucide CornerDownRight-style glyphs), or record an explicit documented exemption for VSCode terminal-list parity in ConsoleManager.md so the rule violation is intentional and auditable.",
+ "source": "a11y:files-chat-list-console",
+ "mergedSources": [
+  "a11y:files-chat-list-console",
+  "visual:files-chat-list-console"
+ ],
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 76
+}

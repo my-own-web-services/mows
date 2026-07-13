@@ -77,7 +77,7 @@ const PRIMARY_MENU_PROPS: PropRow[] = [
         name: `loading`,
         type: `boolean`,
         default: `false`,
-        description: `Render nothing while the app is still resolving auth state.`
+        description: `Render skeleton placeholders while the app is still resolving auth state, preserving the resting layout so nothing shifts on load.`
     },
     {
         name: `showSwitchUser`,
@@ -144,49 +144,61 @@ const buildBehaviourEntries = (
         statement: statements.loginVisibleWhenAuthConfigured,
         testFile: TEST_FILE,
         testName: `renders the Login item when auth is configured and the user is not signed in`,
-        testLine: 79
+        testLine: 87
     },
     {
         statement: statements.loginHiddenWhenAuthNotConfigured,
         testFile: TEST_FILE,
         testName: `hides the Login item when auth is not configured`,
-        testLine: 86
+        testLine: 94
     },
     {
         statement: statements.providerWithoutOidcYieldsNoAuth,
         testFile: TEST_FILE,
         testName: `real MowsProvider mounted without an oidc prop yields authConfigured=false`,
-        testLine: 93
+        testLine: 101
     },
     {
         statement: statements.dropsLeadingSeparator,
         testFile: TEST_FILE,
         testName: `drops the leading separator when there is no auth section above it`,
-        testLine: 115
+        testLine: 123
     },
     {
         statement: statements.keepsSeparatorWithLogin,
         testFile: TEST_FILE,
         testName: `keeps the separator when the Login item is visible`,
-        testLine: 152
+        testLine: 160
     },
     {
         statement: statements.inlineRendersFullWidth,
         testFile: TEST_FILE,
         testName: `inline variant renders trigger full-width without fixed positioning and shows the user name when logged in`,
-        testLine: 175
+        testLine: 183
     },
     {
         statement: statements.inlineLoggedOutMenuIcon,
         testFile: TEST_FILE,
         testName: `inline variant renders the menu icon (no text label) + chevron when logged out`,
-        testLine: 188
+        testLine: 196
     },
     {
         statement: statements.staleSessionTreatedAsLoggedOut,
         testFile: TEST_FILE,
         testName: `treats an authenticated session as logged out when auth is not configured`,
-        testLine: 246
+        testLine: 273
+    },
+    {
+        statement: statements.loadingRendersSkeleton,
+        testFile: TEST_FILE,
+        testName: `renders a skeleton placeholder instead of nothing while loading=true (fixed variant)`,
+        testLine: 289
+    },
+    {
+        statement: statements.devToolsItemOpensModal,
+        testFile: TEST_FILE,
+        testName: `renders the Developer Tools item and opens the devTools modal on click`,
+        testLine: 345
     }
 ];
 

@@ -1,0 +1,12 @@
+{
+ "title": "pickLanguage crashes when the app-supplied languages list lacks en-US, and region-tagged codes never match browser variants",
+ "file": "lib/lib/mowsContext/MowsContext.tsx:313",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "MowsContext.tsx:322 ends with `languages.find((l) => l.code === `en-US`)!` — a non-null assertion. `languages` is a public prop (MowsProviderProps, default baseLanguages) with no documented en-US requirement; an app shipping only `[{ code: 'de', … }]` with a French browser gets `undefined`, and line 548-549 (`const nextLanguage = pickLanguage(…); if (nextLanguage.code !== …)`) throws a TypeError at mount/settings-sync. Additionally the fallback `l.code === browserCode.split(`-`)[0]` only matches languages registered with a bare subtag: a language registered as `de-DE` never matches browser `de` or `de-AT`. The exported `getBrowserLanguage` in lib/lib/languages.ts:316-332 duplicates the same logic (including the `!`) and has zero callers in lib/ or src/ — dead, divergent copy of the same flawed algorithm.",
+ "recommendation": "Fall back to `languages[0]` (or throw a descriptive config error) instead of asserting en-US exists; match on language subtags both ways (compare `code.split('-')[0]`). Delete or reuse the dead `getBrowserLanguage` export so there is one implementation.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 166
+}

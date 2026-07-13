@@ -1,0 +1,12 @@
+{
+ "title": "ExpandableSection aria-label override hides the visible header from the trigger's accessible name",
+ "file": "lib/components/navigation/expandableSection/ExpandableSection.tsx:152",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`aria-label={disabled ? undefined : isOpen ? collapseLabel : expandLabel}` on the CollapsibleTrigger. `aria-label` REPLACES the button's content as its accessible name, so when a consumer passes labels (WeatherExpandable passes `expandLabel`/`collapseLabel`), a screen-reader user tabbing to the header hears only \"Expand weather\" and loses the actual header content (temperature, condition, precipitation readouts). It also duplicates state that Radix already exposes via `aria-expanded`, and the visible header text is absent from the name (WCAG 2.5.3).",
+ "recommendation": "Drop the swapping aria-label and let the header content name the button (Radix's `aria-expanded` already announces open/collapsed). If extra context is desired, append sr-only text after the header instead of replacing the name.",
+ "source": "a11y:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 109
+}

@@ -1,0 +1,12 @@
+{
+ "title": "LanguagePicker declares a `value` prop and silently ignores it",
+ "file": "lib/components/settings/languagePicker/LanguagePicker.tsx:8",
+ "severity": "major",
+ "category": "API",
+ "evidence": "Props declare `readonly value?: string;` (line 8) but the implementation destructures it away: `value: _value, ...rest` (line 27) and instead renders `selected={currentLanguage ?? undefined}` from `useMows()`. A consumer passing `value=\"de\"` expecting a controlled selection gets a silent no-op — the prop exists in the type surface but has zero effect. No other picker (ThemePicker, MapStylePicker, CodeThemePicker) declares `value` at all.",
+ "recommendation": "Remove the `value` prop from LanguagePickerProps (the destructure-and-drop is only there to keep it out of `...rest`), or actually implement controlled selection. A typed prop that does nothing is worse than no prop.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 187
+}

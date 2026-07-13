@@ -21,12 +21,15 @@ import type { RegisteredExample } from "./types";
 const stubContext = (): MowsContextType =>
     ({
         t: {
+            ui: { close: `Close` },
             example: {
                 examples: {
                     _harness: {
                         codeTab: `Code`,
                         stateTab: `State`,
-                        noStateReported: `no state reported`
+                        noStateReported: `no state reported`,
+                        enlarge: `Enlarge`,
+                        enlargedNote: `Shown in the enlarged view.`
                     },
                     fixture: {
                         title: `Title from translations`,
@@ -83,6 +86,30 @@ describe(`ExampleCard`, () => {
         renderCard(wrap(NoStateExample));
         await user.click(screen.getByRole(`tab`, { name: `State` }));
         expect(await screen.findByText(/no state reported/i)).toBeInTheDocument();
+    });
+
+    it(`opens the enlarge dialog without emitting a Radix missing-description warning`, async () => {
+        const user = userEvent.setup();
+        const warnSpy = vi.spyOn(console, `warn`).mockImplementation(() => undefined);
+        const errorSpy = vi.spyOn(console, `error`).mockImplementation(() => undefined);
+
+        renderCard(wrap(NoStateExample));
+        await user.click(screen.getByRole(`button`, { name: `Enlarge` }));
+
+        // The enlarged example renders inside a labelled dialog…
+        expect(await screen.findByRole(`dialog`)).toBeInTheDocument();
+        // …and the in-card preview shows the enlarged-note placeholder.
+        expect(screen.getByText(`Shown in the enlarged view.`)).toBeInTheDocument();
+
+        // aria-describedby={undefined} suppresses Radix's Description warning.
+        const combined = [...warnSpy.mock.calls, ...errorSpy.mock.calls]
+            .flat()
+            .map(String)
+            .join(` `);
+        expect(combined).not.toMatch(/DialogContent.*aria-describedby|Missing.*Description/i);
+
+        warnSpy.mockRestore();
+        errorSpy.mockRestore();
     });
 
     it(`reflects the example's reported state and updates after interaction`, async () => {

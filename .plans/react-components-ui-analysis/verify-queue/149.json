@@ -1,0 +1,16 @@
+{
+ "title": "Slider interactive area is 16px tall with a 16px thumb — no touch-target mitigation",
+ "file": "lib/components/ui/slider.tsx:83",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "Root height is driven solely by the `h-4 w-4` thumb (slider.tsx:83) over an `h-1.5` track (slider.tsx:71) — the entire hit area is 16px tall, far under the 44px target of rule 6, with no `before:` pseudo hit-area extension, no vertical padding, and no documented exemption. The file is already locally modified (px-2, cursor-pointer, double-click reset), so this is not untouched stock.",
+ "recommendation": "Add a transparent hit-area extension (e.g. `py-3` on the Root or `before:absolute before:-inset-y-3 before:-inset-x-2` on the thumb) so the visual stays identical while the touch target reaches ~44px, or document the exemption at the prop-doc level.",
+ "source": "visual:ui-primitives",
+ "mergedSources": [
+  "react:ui-primitives",
+  "visual:ui-primitives"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 149
+}

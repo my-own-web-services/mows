@@ -77,6 +77,12 @@ const FILE_ICON_PROPS: PropRow[] = [
         type: `CSSProperties`,
         default: `—`,
         description: `Extra inline styles on the wrapper.`
+    },
+    {
+        name: `alt`,
+        type: `string`,
+        default: `undefined`,
+        description: `Accessible label for the icon. When omitted the icon is decorative (alt="" + aria-hidden on the fallback) — the correct default when a visible file name is shown nearby. Provide a value only when the icon is the sole label for the file.`
     }
 ];
 
@@ -132,31 +138,31 @@ const buildBehaviourEntries = (
         statement: statements.exactName,
         testFile: TEST_FILE,
         testName: `prefers an exact file-name match over extension`,
-        testLine: 27
+        testLine: 35
     },
     {
         statement: statements.defaultFallback,
         testFile: TEST_FILE,
         testName: `renders the default file icon for unknown extensions`,
-        testLine: 38
+        testLine: 50
     },
     {
         statement: statements.sizeForwarded,
         testFile: TEST_FILE,
         testName: `forwards the size prop to the rendered image`,
-        testLine: 46
+        testLine: 61
     },
     {
         statement: statements.rerendersOnFileName,
         testFile: TEST_FILE,
         testName: `re-resolves when fileName changes`,
-        testLine: 53
+        testLine: 71
     },
     {
         statement: statements.lucideFallback,
         testFile: TEST_FILE,
         testName: `switches to the lucide fallback when the image load fails`,
-        testLine: 62
+        testLine: 85
     }
 ];
 

@@ -17,9 +17,16 @@ import {
     TerminalSquare,
     User,
     Workflow,
+    Wrench,
     type LucideIcon
 } from "lucide-react";
-import { createRef, type CSSProperties, PureComponent } from "react";
+import {
+    createRef,
+    type CSSProperties,
+    PureComponent,
+    type ReactNode,
+    useEffect
+} from "react";
 import CommandPalette from "../lib/components/appShell/commandPalette/CommandPalette";
 import GlobalContextMenu from "../lib/components/appShell/globalContextMenu/GlobalContextMenu";
 import ModalHandler from "../lib/components/appShell/modalHandler/ModalHandler";
@@ -42,7 +49,9 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
-    SidebarProvider
+    SidebarProvider,
+    SidebarTrigger,
+    useSidebar
 } from "../lib/components/ui/sidebar";
 import { Toaster } from "../lib/components/ui/sonner";
 import { MowsContext } from "../lib/lib/mowsContext/MowsContext";
@@ -124,7 +133,8 @@ const GROUP_ICONS: Record<DemoGroupKey, LucideIcon> = {
     map: MapIcon,
     navigation: ListTree,
     settings: Settings,
-    uiPrimitives: Boxes
+    uiPrimitives: Boxes,
+    utils: Wrench
 };
 
 // URLs use the demo's PascalCase `name` as the path segment so the address
@@ -164,6 +174,107 @@ const pathForSelection = (selection: Selection): string => {
     }
     const demo = demos.find((demo) => demo.id === selection.id);
     return pathForDemoName(demo ? demo.name : selection.id);
+};
+
+interface AppShellProps {
+    readonly className?: string;
+    readonly style?: CSSProperties;
+    readonly sidebarBody: ReactNode;
+    readonly mainContent: ReactNode;
+    /** Stable key of the active selection; changing it closes the mobile drawer. */
+    readonly selectionKey: string;
+    readonly openSidebarLabel: string;
+}
+
+/**
+ * Responsive shell around the docs sidebar + content.
+ *
+ * - md and up: a draggable two-panel layout (`ResizablePanelGroup`) with the
+ *   sidebar rendered inline (`collapsible="none"`) — the desktop docs
+ *   experience.
+ * - below md: the sidebar collapses into the primitive's built-in off-canvas
+ *   Sheet, opened via a `<SidebarTrigger>` in a slim top bar, so it never
+ *   permanently eats horizontal space on phones/tablets (rule 10). Navigating
+ *   to a new page closes the drawer.
+ *
+ * Rendered inside `<SidebarProvider>` so it can read `isMobile` /
+ * `setOpenMobile` from `useSidebar()`.
+ */
+const AppShell = ({
+    className,
+    style,
+    sidebarBody,
+    mainContent,
+    selectionKey,
+    openSidebarLabel
+}: AppShellProps) => {
+    const { isMobile, setOpenMobile } = useSidebar();
+
+    // Close the off-canvas drawer whenever the selected page changes so
+    // tapping a sidebar link doesn't leave the menu covering the content.
+    useEffect(() => {
+        setOpenMobile(false);
+    }, [selectionKey, setOpenMobile]);
+
+    return (
+        <div
+            style={style}
+            className={cn(
+                `App flex h-screen w-full bg-background text-foreground`,
+                className
+            )}
+        >
+            {isMobile ? (
+                <>
+                    {/* `collapsible="offcanvas"` renders as a Sheet on mobile —
+                        hidden until the trigger opens it, so the menu never
+                        permanently consumes screen width. */}
+                    <Sidebar collapsible={`offcanvas`}>{sidebarBody}</Sidebar>
+                    <SidebarInset className={`h-full min-w-0`}>
+                        <header
+                            className={`flex h-12 shrink-0 items-center gap-2 border-b border-border px-2`}
+                        >
+                            <SidebarTrigger aria-label={openSidebarLabel} />
+                        </header>
+                        <div className={`min-h-0 flex-1`}>{mainContent}</div>
+                    </SidebarInset>
+                </>
+            ) : (
+                <ResizablePanelGroup
+                    direction={`horizontal`}
+                    autoSaveId={`mows-components-example-sidebar`}
+                    className={`min-h-0 flex-1`}
+                >
+                    <ResizablePanel
+                        id={`sidebar`}
+                        order={1}
+                        defaultSize={20}
+                        minSize={12}
+                        maxSize={40}
+                        className={`flex min-w-0 flex-col`}
+                    >
+                        <Sidebar
+                            collapsible={`none`}
+                            className={`h-full w-full min-w-0`}
+                        >
+                            {sidebarBody}
+                        </Sidebar>
+                    </ResizablePanel>
+                    <ResizableHandle />
+                    <ResizablePanel id={`content`} order={2} minSize={40}>
+                        <SidebarInset className={`h-full min-w-0`}>
+                            {mainContent}
+                        </SidebarInset>
+                    </ResizablePanel>
+                </ResizablePanelGroup>
+            )}
+
+            <CommandPalette />
+            <ModalHandler />
+            <GlobalContextMenu />
+            <Toaster />
+        </div>
+    );
 };
 
 export default class App extends PureComponent<AppProps, AppState> {
@@ -401,275 +512,252 @@ export default class App extends PureComponent<AppProps, AppState> {
             );
         };
 
-        return (
-            <SidebarProvider>
-                <div
-                    style={this.props.style}
-                    className={cn(
-                        `App flex h-screen w-full bg-background text-foreground`,
-                        this.props.className
-                    )}
-                >
-                    {/*
-                     * Sidebar + content live in a ResizablePanelGroup so the
-                     * sidebar width can be dragged. `react-resizable-panels`
-                     * autosaves the layout to localStorage under the id below.
-                     */}
-                    <ResizablePanelGroup
-                        direction={`horizontal`}
-                        autoSaveId={`mows-components-example-sidebar`}
-                        className={`min-h-0 flex-1`}
+        // Layout-agnostic sidebar body — `AppShell` mounts it inside a
+        // draggable panel on desktop and inside the off-canvas Sheet on
+        // mobile, so it must not assume either wrapper.
+        const sidebarBody = (
+            <>
+                <SidebarHeader>
+                    <div
+                        className={`flex items-center gap-2 px-1 pb-1 text-sm font-semibold`}
                     >
-                        <ResizablePanel
-                            id={`sidebar`}
-                            order={1}
-                            defaultSize={20}
-                            minSize={12}
-                            maxSize={40}
-                            className={`flex min-w-0 flex-col`}
-                        >
-                            <Sidebar
-                                collapsible={`none`}
-                                className={`h-full w-full min-w-0`}
-                            >
-                                <SidebarHeader>
-                                    <div
-                                        className={`flex items-center gap-2 px-1 pb-1 text-sm font-semibold`}
+                        <img
+                            src={`${DEMO_PATH_PREFIX}apps_logo.svg`}
+                            alt={`MOWS Apps logo`}
+                            className={`h-6 w-6 shrink-0`}
+                        />
+                        <span className={`truncate`}>
+                            MOWS React Components
+                        </span>
+                    </div>
+                    {/* Guides nav. Lives above the search so it
+                        always stays reachable even while the
+                        user is filtering the component list. */}
+                    <SidebarMenu>
+                        {guides.map((guide) => {
+                            const sel: Selection = {
+                                kind: `guide`,
+                                id: guide.id
+                            };
+                            const isActive =
+                                isGuide &&
+                                this.state.selected.id === guide.id;
+                            const Icon = guide.icon;
+                            return (
+                                <SidebarMenuItem key={guide.id}>
+                                    <SidebarMenuButton
+                                        asChild
+                                        isActive={isActive}
                                     >
-                                        <img
-                                            src={`${DEMO_PATH_PREFIX}apps_logo.svg`}
-                                            alt={`MOWS Apps logo`}
-                                            className={`h-6 w-6 shrink-0`}
-                                        />
-                                        <span className={`truncate`}>
-                                            MOWS React Components
-                                        </span>
-                                    </div>
-                                    {/* Guides nav. Lives above the search so it
-                                        always stays reachable even while the
-                                        user is filtering the component list. */}
-                                    <SidebarMenu>
-                                        {guides.map((guide) => {
-                                            const sel: Selection = {
-                                                kind: `guide`,
-                                                id: guide.id
-                                            };
-                                            const isActive =
-                                                isGuide &&
-                                                this.state.selected.id === guide.id;
-                                            const Icon = guide.icon;
-                                            return (
-                                                <SidebarMenuItem key={guide.id}>
-                                                    <SidebarMenuButton
-                                                        asChild
-                                                        isActive={isActive}
-                                                    >
-                                                        <a
-                                                            href={pathForSelection(sel)}
-                                                            onClick={(event) => {
-                                                                if (
-                                                                    event.metaKey ||
-                                                                    event.ctrlKey ||
-                                                                    event.shiftKey ||
-                                                                    event.altKey ||
-                                                                    event.button !== 0
-                                                                ) {
-                                                                    return;
-                                                                }
-                                                                event.preventDefault();
-                                                                this.select(sel);
-                                                            }}
-                                                        >
-                                                            <Icon
-                                                                className={`h-3.5 w-3.5`}
-                                                                aria-hidden
-                                                            />
-                                                            <span>
-                                                                {guide.label(
-                                                                    this.context!.t
-                                                                )}
-                                                            </span>
-                                                        </a>
-                                                    </SidebarMenuButton>
-                                                </SidebarMenuItem>
-                                            );
-                                        })}
-                                    </SidebarMenu>
-                                    <SearchInput
-                                        value={this.state.search}
-                                        onValueChange={this.setSearch}
-                                        placeholder={t.sidebar.searchPlaceholder}
-                                        aria-label={t.sidebar.searchAriaLabel}
-                                        clearAriaLabel={t.sidebar.searchClearAriaLabel}
+                                        <a
+                                            href={pathForSelection(sel)}
+                                            onClick={(event) => {
+                                                if (
+                                                    event.metaKey ||
+                                                    event.ctrlKey ||
+                                                    event.shiftKey ||
+                                                    event.altKey ||
+                                                    event.button !== 0
+                                                ) {
+                                                    return;
+                                                }
+                                                event.preventDefault();
+                                                this.select(sel);
+                                            }}
+                                        >
+                                            <Icon
+                                                className={`h-3.5 w-3.5`}
+                                                aria-hidden
+                                            />
+                                            <span>
+                                                {guide.label(
+                                                    this.context!.t
+                                                )}
+                                            </span>
+                                        </a>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            );
+                        })}
+                    </SidebarMenu>
+                    <SearchInput
+                        value={this.state.search}
+                        onValueChange={this.setSearch}
+                        placeholder={t.sidebar.searchPlaceholder}
+                        aria-label={t.sidebar.searchAriaLabel}
+                        clearAriaLabel={t.sidebar.searchClearAriaLabel}
+                    />
+                </SidebarHeader>
+                <SidebarContent>
+                    {!hasAnyResults && (
+                        <p className={`px-4 py-4 text-sm text-muted-foreground`}>
+                            {t.sidebar.noMatches}
+                        </p>
+                    )}
+                    {favoriteDemos.length > 0 && (
+                        <SidebarGroup key={`__favorites__`}>
+                            <SidebarGroupLabel
+                                className={`flex items-center gap-2 uppercase`}
+                            >
+                                <Star
+                                    className={`h-3.5 w-3.5 fill-current text-primary`}
+                                    aria-hidden
+                                />
+                                <span>{t.sidebar.favorites}</span>
+                            </SidebarGroupLabel>
+                            <SidebarGroupContent>
+                                <SidebarMenu>
+                                    {favoriteDemos.map(renderMenuItem)}
+                                </SidebarMenu>
+                            </SidebarGroupContent>
+                        </SidebarGroup>
+                    )}
+                    {grouped.map(([groupKey, items]) => {
+                        const Icon = GROUP_ICONS[groupKey];
+                        return (
+                            <SidebarGroup key={groupKey}>
+                                <SidebarGroupLabel
+                                    className={`flex items-center gap-2 uppercase`}
+                                >
+                                    <Icon
+                                        className={`h-3.5 w-3.5`}
+                                        aria-hidden
                                     />
-                                </SidebarHeader>
-                                <SidebarContent>
-                                    {!hasAnyResults && (
-                                        <p className={`px-4 py-4 text-sm text-muted-foreground`}>
-                                            {t.sidebar.noMatches}
-                                        </p>
-                                    )}
-                                    {favoriteDemos.length > 0 && (
-                                        <SidebarGroup key={`__favorites__`}>
-                                            <SidebarGroupLabel
-                                                className={`flex items-center gap-2 uppercase`}
+                                    <span>{t.sidebar.groups[groupKey]}</span>
+                                </SidebarGroupLabel>
+                                <SidebarGroupContent>
+                                    <SidebarMenu>
+                                        {items.map(renderMenuItem)}
+                                    </SidebarMenu>
+                                </SidebarGroupContent>
+                            </SidebarGroup>
+                        );
+                    })}
+                </SidebarContent>
+                {/* Inline PrimaryMenu brings its own top
+                    divider + edge-to-edge padding so it
+                    sits flush as the sidebar's bottom bar. */}
+                <PrimaryMenu
+                    variant={`inline`}
+                    user={{ displayName: `Demo User`, id: `demo-user-id` }}
+                />
+            </>
+        );
+
+        // Layout-agnostic scrollable content column.
+        const mainContent = (
+            <ScrollArea className={`h-full`} viewportRef={this.viewportRef}>
+                <div className={`mx-auto max-w-6xl px-6 pt-12 pb-6`}>
+                    {isGuide && selectedGuide ? (
+                        <>
+                            <div className={`mb-10`}>
+                                <h2
+                                    className={`text-4xl font-semibold tracking-tight`}
+                                >
+                                    {selectedGuide.label(this.context!.t)}
+                                </h2>
+                                <p
+                                    className={`mt-3 flex items-center gap-1.5 text-xs uppercase text-muted-foreground`}
+                                >
+                                    <BookOpen
+                                        className={`h-3.5 w-3.5`}
+                                        aria-hidden
+                                    />
+                                    <span>{t.sidebar.guidesLabel}</span>
+                                </p>
+                            </div>
+                            {selectedGuide.render()}
+                        </>
+                    ) : (
+                        <>
+                            <div className={`mb-10`}>
+                                <div
+                                    className={`flex items-center gap-3`}
+                                >
+                                    <h2
+                                        className={`text-4xl font-semibold tracking-tight`}
+                                    >
+                                        {selected.name}
+                                    </h2>
+                                    {(() => {
+                                        const isFav = this.state.favorites.has(
+                                            selected.id
+                                        );
+                                        const label = isFav
+                                            ? t.sidebar.removeFromFavoritesAriaLabel
+                                            : t.sidebar.addToFavoritesAriaLabel;
+                                        // Plain icon-only button — no <Button variant>
+                                        // wrapper so there's no hover background or
+                                        // ring chip around the star. Sized to read
+                                        // alongside the 4xl heading.
+                                        return (
+                                            <button
+                                                type={`button`}
+                                                onClick={() =>
+                                                    this.toggleFavorite(
+                                                        selected.id
+                                                    )
+                                                }
+                                                aria-pressed={isFav}
+                                                aria-label={label}
+                                                title={label}
+                                                className={cn(
+                                                    `inline-flex cursor-pointer items-center justify-center bg-transparent p-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-sm`,
+                                                    isFav
+                                                        ? `text-primary hover:text-primary/80`
+                                                        : `text-muted-foreground hover:text-foreground`
+                                                )}
                                             >
                                                 <Star
-                                                    className={`h-3.5 w-3.5 fill-current text-primary`}
+                                                    className={cn(
+                                                        `size-6`,
+                                                        isFav && `fill-current`
+                                                    )}
                                                     aria-hidden
                                                 />
-                                                <span>{t.sidebar.favorites}</span>
-                                            </SidebarGroupLabel>
-                                            <SidebarGroupContent>
-                                                <SidebarMenu>
-                                                    {favoriteDemos.map(renderMenuItem)}
-                                                </SidebarMenu>
-                                            </SidebarGroupContent>
-                                        </SidebarGroup>
-                                    )}
-                                    {grouped.map(([groupKey, items]) => {
-                                        const Icon = GROUP_ICONS[groupKey];
-                                        return (
-                                            <SidebarGroup key={groupKey}>
-                                                <SidebarGroupLabel
-                                                    className={`flex items-center gap-2 uppercase`}
-                                                >
-                                                    <Icon
-                                                        className={`h-3.5 w-3.5`}
-                                                        aria-hidden
-                                                    />
-                                                    <span>{t.sidebar.groups[groupKey]}</span>
-                                                </SidebarGroupLabel>
-                                                <SidebarGroupContent>
-                                                    <SidebarMenu>
-                                                        {items.map(renderMenuItem)}
-                                                    </SidebarMenu>
-                                                </SidebarGroupContent>
-                                            </SidebarGroup>
+                                            </button>
                                         );
-                                    })}
-                                </SidebarContent>
-                                {/* Inline PrimaryMenu brings its own top
-                                    divider + edge-to-edge padding so it
-                                    sits flush as the sidebar's bottom bar. */}
-                                <PrimaryMenu
-                                    variant={`inline`}
-                                    user={{ displayName: `Demo User`, id: `demo-user-id` }}
-                                />
-                            </Sidebar>
-                        </ResizablePanel>
-                        <ResizableHandle />
-                        <ResizablePanel id={`content`} order={2} minSize={40}>
-                            <SidebarInset className={`h-full min-w-0`}>
-                                <ScrollArea className={`h-full`} viewportRef={this.viewportRef}>
-                                    <div className={`mx-auto max-w-6xl px-6 pt-12 pb-6`}>
-                                        {isGuide && selectedGuide ? (
-                                            <>
-                                                <div className={`mb-10`}>
-                                                    <h2
-                                                        className={`text-4xl font-semibold tracking-tight`}
-                                                    >
-                                                        {selectedGuide.label(this.context!.t)}
-                                                    </h2>
-                                                    <p
-                                                        className={`mt-3 flex items-center gap-1.5 text-xs uppercase text-muted-foreground`}
-                                                    >
-                                                        <BookOpen
-                                                            className={`h-3.5 w-3.5`}
-                                                            aria-hidden
-                                                        />
-                                                        <span>{t.sidebar.guidesLabel}</span>
-                                                    </p>
-                                                </div>
-                                                {selectedGuide.render()}
-                                            </>
-                                        ) : (
-                                            <>
-                                                <div className={`mb-10`}>
-                                                    <div
-                                                        className={`flex items-center gap-3`}
-                                                    >
-                                                        <h2
-                                                            className={`text-4xl font-semibold tracking-tight`}
-                                                        >
-                                                            {selected.name}
-                                                        </h2>
-                                                        {(() => {
-                                                            const isFav = this.state.favorites.has(
-                                                                selected.id
-                                                            );
-                                                            const label = isFav
-                                                                ? t.sidebar.removeFromFavoritesAriaLabel
-                                                                : t.sidebar.addToFavoritesAriaLabel;
-                                                            // Plain icon-only button — no <Button variant>
-                                                            // wrapper so there's no hover background or
-                                                            // ring chip around the star. Sized to read
-                                                            // alongside the 4xl heading.
-                                                            return (
-                                                                <button
-                                                                    type={`button`}
-                                                                    onClick={() =>
-                                                                        this.toggleFavorite(
-                                                                            selected.id
-                                                                        )
-                                                                    }
-                                                                    aria-pressed={isFav}
-                                                                    aria-label={label}
-                                                                    title={label}
-                                                                    className={cn(
-                                                                        `inline-flex cursor-pointer items-center justify-center bg-transparent p-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-sm`,
-                                                                        isFav
-                                                                            ? `text-primary hover:text-primary/80`
-                                                                            : `text-muted-foreground hover:text-foreground`
-                                                                    )}
-                                                                >
-                                                                    <Star
-                                                                        className={cn(
-                                                                            `size-6`,
-                                                                            isFav && `fill-current`
-                                                                        )}
-                                                                        aria-hidden
-                                                                    />
-                                                                </button>
-                                                            );
-                                                        })()}
-                                                    </div>
-                                                    {(() => {
-                                                        const CategoryIcon =
-                                                            GROUP_ICONS[selected.groupKey];
-                                                        return (
-                                                            <p
-                                                                className={`mt-3 flex items-center gap-1.5 text-xs uppercase text-muted-foreground`}
-                                                            >
-                                                                <CategoryIcon
-                                                                    className={`h-3.5 w-3.5`}
-                                                                    aria-hidden
-                                                                />
-                                                                <span>
-                                                                    {
-                                                                        t.sidebar.groups[
-                                                                            selected.groupKey
-                                                                        ]
-                                                                    }
-                                                                </span>
-                                                            </p>
-                                                        );
-                                                    })()}
-                                                </div>
-                                                {selected.render()}
-                                            </>
-                                        )}
-                                    </div>
-                                </ScrollArea>
-                            </SidebarInset>
-                        </ResizablePanel>
-                    </ResizablePanelGroup>
-
-                    <CommandPalette />
-                    <ModalHandler />
-                    <GlobalContextMenu />
-                    <Toaster />
+                                    })()}
+                                </div>
+                                {(() => {
+                                    const CategoryIcon =
+                                        GROUP_ICONS[selected.groupKey];
+                                    return (
+                                        <p
+                                            className={`mt-3 flex items-center gap-1.5 text-xs uppercase text-muted-foreground`}
+                                        >
+                                            <CategoryIcon
+                                                className={`h-3.5 w-3.5`}
+                                                aria-hidden
+                                            />
+                                            <span>
+                                                {
+                                                    t.sidebar.groups[
+                                                        selected.groupKey
+                                                    ]
+                                                }
+                                            </span>
+                                        </p>
+                                    );
+                                })()}
+                            </div>
+                            {selected.render()}
+                        </>
+                    )}
                 </div>
+            </ScrollArea>
+        );
+
+        return (
+            <SidebarProvider>
+                <AppShell
+                    className={this.props.className}
+                    style={this.props.style}
+                    sidebarBody={sidebarBody}
+                    mainContent={mainContent}
+                    selectionKey={`${this.state.selected.kind}:${this.state.selected.id}`}
+                    openSidebarLabel={t.sidebar.openSidebarAriaLabel}
+                />
             </SidebarProvider>
         );
     };

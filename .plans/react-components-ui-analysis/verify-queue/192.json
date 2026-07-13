@@ -1,0 +1,12 @@
+{
+ "title": "Library exports a component named `Map`, shadowing the ES built-in",
+ "file": "lib/main.ts:395",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "`export { default as Map, type MapProps, type MapView } from \"./components/map/Map\";` — any consumer file doing `import { Map } from \"@my-own-web-services/react-components\"` shadows the global `Map` constructor for the whole module; a later `new Map<string, T>()` in the same file becomes a TS error (or a runtime attempt to construct a React class). Consumers are forced into `import { Map as MowsMap }` renames, undocumented.",
+ "recommendation": "Rename the export to something unambiguous (`MapView` is taken — e.g. `GeoMap` or `MowsMap`) or at least document the rename-on-import requirement in the Map doc page. Break-and-fix is explicitly allowed for this package.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 192
+}

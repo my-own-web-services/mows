@@ -151,4 +151,72 @@ describe(`ButtonSelect`, () => {
         expect(buttonGroup).toHaveAttribute(`role`, `group`);
         expect(buttonGroup).toHaveAttribute(`aria-label`, `Button group`);
     });
+
+    it(`marks the selected option with the primary highlight, not the accent hover style`, () => {
+        const onSelectionChange = vi.fn();
+        render(
+            <ButtonSelect
+                options={mockOptions}
+                selectedId={`folder`}
+                onSelectionChange={onSelectionChange}
+            />
+        );
+
+        const selectedButton = screen.getByTitle(`Folder View`);
+        // Selected uses the primary token so it stays distinct from the
+        // accent-coloured hover of a merely hovered, unselected option.
+        expect(selectedButton).toHaveClass(`bg-primary`);
+        expect(selectedButton).not.toHaveClass(`bg-accent`);
+
+        const nonSelectedButton = screen.getByTitle(`File View`);
+        expect(nonSelectedButton).not.toHaveClass(`bg-primary`);
+    });
+
+    it(`exposes each option label as the button accessible name`, () => {
+        const onSelectionChange = vi.fn();
+        render(
+            <ButtonSelect
+                options={mockOptions}
+                selectedId={`folder`}
+                onSelectionChange={onSelectionChange}
+            />
+        );
+
+        // The icon-only buttons get their accessible name from label via
+        // aria-label, so they are reachable by role + name.
+        expect(screen.getByRole(`button`, { name: `Folder View` })).toBeInTheDocument();
+        expect(screen.getByRole(`button`, { name: `File View` })).toBeInTheDocument();
+    });
+
+    it(`uses the ariaLabel prop as the group accessible name`, () => {
+        const onSelectionChange = vi.fn();
+        const { container } = render(
+            <ButtonSelect
+                options={mockOptions}
+                selectedId={`folder`}
+                onSelectionChange={onSelectionChange}
+                ariaLabel={`View mode`}
+            />
+        );
+
+        const buttonGroup = container.querySelector(`.ButtonSelect`);
+        expect(buttonGroup).toHaveAttribute(`aria-label`, `View mode`);
+    });
+
+    it(`forwards data-testid and id onto the group wrapper`, () => {
+        const onSelectionChange = vi.fn();
+        render(
+            <ButtonSelect
+                options={mockOptions}
+                selectedId={`folder`}
+                onSelectionChange={onSelectionChange}
+                data-testid={`view-switch`}
+                id={`view-switch-id`}
+            />
+        );
+
+        const buttonGroup = screen.getByTestId(`view-switch`);
+        expect(buttonGroup).toHaveClass(`ButtonSelect`);
+        expect(buttonGroup).toHaveAttribute(`id`, `view-switch-id`);
+    });
 });

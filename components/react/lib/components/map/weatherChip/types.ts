@@ -106,6 +106,12 @@ export interface WeatherChipStrings {
     readonly windUnit: string;
     /** Unit suffix for humidity (default `%`). */
     readonly humidityUnit: string;
+    /** Screen-reader dimension label for the precipitation metric. */
+    readonly precipitationLabel: string;
+    /** Screen-reader dimension label for the wind metric. */
+    readonly windLabel: string;
+    /** Screen-reader dimension label for the humidity metric. */
+    readonly humidityLabel: string;
 }
 
 export const DEFAULT_WEATHER_CHIP_STRINGS: WeatherChipStrings = {
@@ -126,7 +132,10 @@ export const DEFAULT_WEATHER_CHIP_STRINGS: WeatherChipStrings = {
     temperatureUnit: `°C`,
     precipitationUnit: ` mm`,
     windUnit: ` km/h`,
-    humidityUnit: `%`
+    humidityUnit: `%`,
+    precipitationLabel: `Precipitation`,
+    windLabel: `Wind`,
+    humidityLabel: `Humidity`
 };
 
 /**

@@ -1,0 +1,12 @@
+{
+ "title": "Date/time text input: invalid or out-of-order input is silently reverted with no error feedback",
+ "file": "lib/components/dateTime/dateTimePicker/useDateTimePicker.ts:122",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`confirmInput` on parse failure does `} else { syncInputFromDate(date); }` (useDateTimePicker.ts:122-124) — the user's typed text is discarded and replaced by the previous value with zero explanation. The range hook repeats this (useDateTimeRangePicker.ts:146-149, 174-177) and even swallows the semantic validation `if (range.from && finalDate < range.from) { setEndInputValue(formatDate(range.to)); ... return; }` (lines 165-169): typing an end date before the start silently discards it. Rule 8 requires error states as text.",
+ "recommendation": "Surface a translated inline error (below the input, `text-destructive` text) when parsing fails or end < start, and keep the user's typed text in the field so they can correct it instead of retyping.",
+ "source": "visual:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 44
+}

@@ -34,13 +34,19 @@ export interface ExpandableSectionProps {
      */
     readonly disabled?: boolean;
     /**
-     * Accessible label for the disclosure when collapsed. Surfaced as
-     * the trigger's `aria-label`.
+     * Supplementary context for the disclosure while collapsed. Rendered
+     * as visually-hidden (`sr-only`) text APPENDED to the visible header
+     * inside the trigger — it augments the accessible name rather than
+     * replacing it, so the header content (temperature, condition, …)
+     * stays in the button's name (WCAG 2.5.3). Radix already announces
+     * open/collapsed via `aria-expanded`, so this is only for extra
+     * context ("weather details"), not the state.
      */
     readonly expandLabel?: string;
     /**
-     * Accessible label for the disclosure when expanded. Surfaced as
-     * the trigger's `aria-label`.
+     * Supplementary context for the disclosure while expanded. Rendered
+     * as visually-hidden (`sr-only`) text appended to the visible header;
+     * see `expandLabel`.
      */
     readonly collapseLabel?: string;
     /**
@@ -122,6 +128,17 @@ export const ExpandableSection = ({
         [disabled, isControlled, onOpenChange]
     );
 
+    // Supplementary label appended after the header as sr-only text. We do
+    // NOT set it as `aria-label` because that REPLACES the accessible name,
+    // dropping the visible header content from what a screen reader hears
+    // (WCAG 2.5.3 Label in Name). A disabled section promises no disclosure,
+    // so it gets no supplementary label at all.
+    const supplementaryLabel = disabled
+        ? undefined
+        : isOpen
+          ? collapseLabel
+          : expandLabel;
+
     const showChevron = !disabled && chevron !== null && chevron !== false;
     const resolvedChevron =
         chevron === undefined || chevron === true ? (
@@ -149,9 +166,6 @@ export const ExpandableSection = ({
         >
             <CollapsibleTrigger
                 disabled={disabled}
-                aria-label={
-                    disabled ? undefined : isOpen ? collapseLabel : expandLabel
-                }
                 data-testid={
                     testId !== undefined ? `${testId}-trigger` : undefined
                 }
@@ -163,6 +177,9 @@ export const ExpandableSection = ({
                 )}
             >
                 <div className={`min-w-0 flex-1`}>{header}</div>
+                {supplementaryLabel ? (
+                    <span className={`sr-only`}>{supplementaryLabel}</span>
+                ) : null}
                 {showChevron ? resolvedChevron : null}
             </CollapsibleTrigger>
             {children !== undefined && children !== null ? (

@@ -1,0 +1,16 @@
+{
+ "title": "Timeline ships hardcoded English DEFAULT_LABELS and never consumes the translation system",
+ "file": "lib/components/dateTime/timeline/Timeline.tsx:51",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "`const DEFAULT_LABELS: TimelineLabels = { resetZoom: `Reset zoom`, panLeft: `Pan left`, ... scrubber: `Timeline scrubber — drag to pan, drag the edges to zoom`, ... }` (lines 51-60). The component imports nothing from MowsContext, so unless every caller passes the full `labels` prop, German users see/hear English ('Reset zoom' is a visible button label at line 807, the rest are aria-labels). Rule 4 requires every user-facing string to live in the translation files for both locales.",
+ "recommendation": "Add a `timeline` block to the Translation contract, read it via MowsContext (keeping the `labels` prop as an override), and fill en-US + de.",
+ "source": "a11y:datetime-settings-actions",
+ "mergedSources": [
+  "a11y:datetime-settings-actions",
+  "visual:datetime-settings-actions"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 36
+}

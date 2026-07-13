@@ -88,7 +88,9 @@ const buildBehaviourEntries = (
     { statement: statements.togglesListening, testFile: TEST_FILE, testName: `flips to a stop button + listening indicator once recording starts`, testLine: 37 },
     { statement: statements.capturesCombo, testFile: TEST_FILE, testName: `captures a real combo as a list entry and fires onCombo`, testLine: 49 },
     { statement: statements.capturesModifier, testFile: TEST_FILE, testName: `captures a standalone modifier release (Shift down → Shift up with no key in between)`, testLine: 65 },
-    { statement: statements.clearResets, testFile: TEST_FILE, testName: `clear button resets the captured list`, testLine: 77 }
+    { statement: statements.escapeStops, testFile: TEST_FILE, testName: `Escape stops recording instead of being captured (keyboard escape hatch, WCAG 2.1.2)`, testLine: 77 },
+    { statement: statements.announcesCaptures, testFile: TEST_FILE, testName: `announces captured combos through a polite live region (a11y)`, testLine: 109 },
+    { statement: statements.clearResets, testFile: TEST_FILE, testName: `clear button resets the captured list`, testLine: 121 }
 ];
 
 export const KeyComboRecorderDocPage = () => {

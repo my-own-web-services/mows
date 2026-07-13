@@ -1,0 +1,82 @@
+{
+ "component": "lib/components/map (bundle 1)",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 5
+ },
+ "findings": [
+  {
+   "title": "WeatherExpandable defaults to Unicode emoji glyphs — violates the lucide-only icon rule",
+   "file": "lib/components/map/weatherExpandable/WeatherExpandable.tsx:137",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "`glyphStyle = `emoji`` is the prop default, and `renderGlyph` renders `resolveWeatherEmoji(icon)` (types.ts:170 maps to `☀️`, `🌧️`, …). Project rule 5 forbids emoji as icons — lucide-react only. A compliant lucide mode exists (`glyphStyle=\"icon\"` via resolveWeatherLucideIcon) but is opt-in, so every consumer gets the rule-violating rendering by default; emoji also render inconsistently across platforms and don't follow the theme's stroke/color.",
+   "recommendation": "Flip the default to `glyphStyle=\"icon\"` (lucide). If the emoji mode must stay for omniviv parity, keep it opt-in and document the exemption explicitly in the component docs.",
+   "source": "a11y:shell-nav-misc",
+   "mergedSources": [
+    "a11y:shell-nav-misc",
+    "rules-grep",
+    "visual:shell-nav-misc"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 105
+  },
+  {
+   "title": "WeatherExpandable ships hardcoded German default strings that bypass the Translation system entirely",
+   "file": "lib/components/map/weatherExpandable/types.ts:138",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "`export const DEFAULT_WEATHER_EXPANDABLE_STRINGS: WeatherExpandableStrings = { title: \\`Wetter\\`, forecastLabel: \\`Vorhersage\\`, conditionDry: \\`Trocken\\`, ... expandLabel: \\`Wetter-Details anzeigen\\` }` (lines 138-163). The comment admits it: 'German defaults ... Apps that ship multiple locales override individual fields via the strings prop.' `grep -i weather lib/lib/languages.ts` returns zero hits — the component (exported via main.ts:415) is not wired to the library's Translation system at all, violating rule 4 (keys in BOTH en-US and de). Worse, the sibling WeatherChip defaults to ENGLISH (`lib/components/map/weatherChip/types.ts:112` — `modeCurrent: \\`Now\\``), so an app rendering both gets a mixed-language weather UI out of the box; an English-locale app gets German labels/aria-labels unless it manually overrides ~25 fields.",
+   "recommendation": "Add a `weatherExpandable` / `weatherChip` slice to the Translation interface in lib/lib/languages.ts with keys in both languages/en-US.ts and languages/de.ts, and make both components read from the language context by default (keeping the `strings` prop as a per-field override). Pick ONE default locale (English, matching the rest of the library) for any remaining static fallbacks.",
+   "source": "rules-grep",
+   "mergedSources": [
+    "rules-grep",
+    "visual:shell-nav-misc"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 176
+  },
+  {
+   "title": "Map overlay controls are 32px, below the touch-target floor on a touch-first surface",
+   "file": "lib/components/map/Map.tsx:552",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "All six overlay buttons (zoom in/out, compass, 2D/3D, locate, attribution) force `className={`h-8 w-8 shadow-md ...`}` (lines 552, 562, 572, 592, 627, 679) — 32px squares, shrunk even below the ui/ `size=\"icon\"` default. Maps are one of the most touch-driven surfaces in the library; rule 6 requires >=44px targets or a documented exemption, and none is documented.",
+   "recommendation": "Bump the stack to `h-11 w-11` (or keep 32px visuals but extend the hit area with padding/`before:absolute before:-inset-1.5`), or record an explicit exemption in Map's docpage stating why map controls follow the 32-40px map-widget convention.",
+   "source": "visual:shell-nav-misc",
+   "mergedSources": [
+    "a11y:shell-nav-misc",
+    "visual:shell-nav-misc"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 118
+  },
+  {
+   "title": "Map: `projection`, `interactive` and `hash` prop changes after mount are silently ignored; unmount path calls setState",
+   "file": "lib/components/map/Map.tsx:235",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`const { initialView, interactive = true, hash = false, projection = \"globe\" } = this.props;` is read once inside `initialise()`; `componentDidUpdate` (157-170) only reacts to style-id changes, and `applyProjection` (284-291) closes over the mount-time `projection`. A consumer toggling `projection` or `interactive` at runtime gets a no-op with no warning (only `initialView` is documented as init-only). Additionally `componentWillUnmount` (172-183) calls `this.stopTracking()`, which ends with `this.setState({ tracking: false })` (line 459) on a component that is being unmounted.",
+   "recommendation": "Handle `projection`/`interactive` changes in componentDidUpdate (`map.setProjection`, `map.dragPan.enable()/disable()` etc.) or document those props as init-only in their TSDoc. Split the unmount path so it clears the watch/marker without calling setState (e.g. a `disposeTracking()` that skips the state write).",
+   "source": "react:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 128
+  },
+  {
+   "title": "Weather metrics rely on aria-hidden icons (and title tooltips) alone to convey meaning",
+   "file": "lib/components/map/weatherChip/WeatherChip.tsx:226",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "WeatherChip metrics: `<Droplet aria-hidden .../>{`${precipitation.toFixed(1)}${t.precipitationUnit}`}` etc. — a screen reader hears \"0.0 mm 12 km/h 45 %\" with no way to tell precipitation from humidity (visually, `Droplet` vs `Droplets` is also nearly indistinguishable at `size-3`). WeatherExpandable's extras row (WeatherExpandable.tsx:272-311) labels each value only via `title={t.cloudCoverLabel}` — title attributes are not exposed to keyboard or touch users and are unreliably announced.",
+   "recommendation": "Add visually-hidden text per metric (`<span className=\"sr-only\">{t.precipitationLabel}</span>`) or `aria-label` on each metric span, in both WeatherChip and WeatherExpandable, so each number carries its dimension for non-visual users.",
+   "source": "a11y:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 104
+  }
+ ]
+}

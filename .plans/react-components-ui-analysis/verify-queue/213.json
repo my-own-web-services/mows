@@ -1,0 +1,12 @@
+{
+ "title": "Hotkey conflicts resolve silently by object-key insertion order",
+ "file": "lib/lib/mowsContext/HotkeyManager.tsx:99",
+ "severity": "minor",
+ "category": "FW",
+ "evidence": "getActionByHotkey iterates `for (const actionId in this.hotkeyConfig)` and returns the FIRST action whose keyCombinations includes the combo. When an app's extraDefaultHotkeys or a user rebinding assigns a combo already bound elsewhere (updateHotkey at line 112-118 performs no conflict check), one of the two actions silently never fires, and which one wins depends on merge insertion order ({...defaults, ...stored}) — undebuggable for users of the KeyboardShortcutEditor.",
+ "recommendation": "Detect duplicates in updateHotkey (return/throw a conflict result the shortcut editor can surface) and log.warn once at merge time when two actionIds share a combo.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 213
+}

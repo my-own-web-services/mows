@@ -1,0 +1,12 @@
+{
+ "title": "PageIndex scrollspy resolves its scroll container once per ids-change; content that becomes scrollable later pins the listener to window",
+ "file": "lib/components/navigation/pageIndex/PageIndex.tsx:122",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`const container = scrollContainerFor(ids) ?? window;` runs once inside the `[idsKey, offset]` effect, and `getScrollContainer` only accepts an ancestor when `node.scrollHeight > node.clientHeight` at that instant (PageIndex.tsx:66). If the page content grows after mount (data loads in, images without reserved height, any host where the inner container only overflows later), the effect has already attached the `scroll` listener to `window`, so the active-section highlight never updates when the real inner container scrolls; the `resize` listener re-measures rects but never re-resolves the container.",
+ "recommendation": "Re-resolve the scroll container lazily (e.g. inside `updateActive`, or re-run resolution on `resize`/a ResizeObserver on the first section's container) instead of capturing it once at effect setup.",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 130
+}

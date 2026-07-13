@@ -102,6 +102,29 @@ it(`keeps the affordance column at a fixed width across states`, () => {
     expect(affordance.className).toContain(`w-12`);
 });
 
+it(`activates the pencil affordance on click (keyboard-equivalent path)`, () => {
+    // The pencil fires on onClick — the same event a focused button emits for
+    // Enter / Space — so a keyboard user can open the editor, not just a
+    // mouse user. Before the fix the pencil only reacted to onMouseDown.
+    render(<Controlled initial={`alpha`} />);
+    const pencil = screen.getByRole(`button`, { name: `Edit` });
+    act(() => {
+        pencil.focus();
+    });
+    fireEvent.click(pencil);
+    const editor = screen.getByRole(`textbox`, { name: `field` });
+    // Entering edit mode adds the focus ring class.
+    expect(editor.className).toContain(`ring-2`);
+});
+
+it(`reveals the pencil when it receives keyboard focus`, () => {
+    render(<Controlled initial={`alpha`} />);
+    const pencil = screen.getByRole(`button`, { name: `Edit` });
+    // Without focus-visible:opacity-100 a keyboard user tabs onto a fully
+    // invisible control.
+    expect(pencil.className).toContain(`focus-visible:opacity-100`);
+});
+
 it(`width prop locks the editor element to a fixed pixel width`, () => {
     render(
         <InlineEdit
@@ -117,4 +140,73 @@ it(`width prop locks the editor element to a fixed pixel width`, () => {
     // box scrolls horizontally instead of expanding the editor.
     expect(editor.className).toContain(`overflow-hidden`);
     expect(editor.className).toContain(`whitespace-nowrap`);
+});
+
+it(`keeps the typed text visible while an async onCommit is in flight`, async () => {
+    let resolveCommit: (() => void) | undefined;
+    const onCommit = vi.fn(
+        () =>
+            new Promise<void>((resolve) => {
+                resolveCommit = resolve;
+            })
+    );
+    // Parent does NOT update `value` until the promise resolves (mirrors a
+    // server round-trip). The accepted edit must stay on screen meanwhile.
+    render(<InlineEdit value={`alpha`} onCommit={onCommit} ariaLabel={`field`} />);
+    const editor = screen.getByRole(`textbox`, { name: `field` });
+    act(() => {
+        editor.focus();
+    });
+    editor.textContent = `bravo`;
+    await act(async () => {
+        fireEvent.keyDown(editor, { key: `Enter` });
+        editor.blur();
+    });
+    expect(onCommit).toHaveBeenCalledWith(`bravo`);
+    // While pending, the editor must show the typed text, not the stale prop.
+    expect(editor.textContent).toBe(`bravo`);
+    await act(async () => {
+        resolveCommit?.();
+    });
+});
+
+it(`restores the typed text, re-enters editing, and announces the error on a rejected commit`, async () => {
+    const onCommit = vi.fn(() => Promise.reject(new Error(`Save failed`)));
+    render(<InlineEdit value={`alpha`} onCommit={onCommit} ariaLabel={`field`} />);
+    const editor = screen.getByRole(`textbox`, { name: `field` });
+    act(() => {
+        editor.focus();
+    });
+    editor.textContent = `bravo`;
+    await act(async () => {
+        fireEvent.keyDown(editor, { key: `Enter` });
+        editor.blur();
+    });
+    // The typed text is NOT lost when the commit fails.
+    expect(editor.textContent).toBe(`bravo`);
+    // The editor re-enters editing so the user can retry.
+    expect(editor.className).toContain(`ring-2`);
+    // The failure is announced through the alert live region.
+    const alert = screen.getByTestId(`inline-edit-error`);
+    expect(alert).toHaveTextContent(`Save failed`);
+});
+
+it(`clears the error announcement on cancel`, async () => {
+    const onCommit = vi.fn(() => Promise.reject(new Error(`Save failed`)));
+    render(<InlineEdit value={`alpha`} onCommit={onCommit} ariaLabel={`field`} />);
+    const editor = screen.getByRole(`textbox`, { name: `field` });
+    act(() => {
+        editor.focus();
+    });
+    editor.textContent = `bravo`;
+    await act(async () => {
+        fireEvent.keyDown(editor, { key: `Enter` });
+        editor.blur();
+    });
+    expect(screen.getByTestId(`inline-edit-error`)).toHaveTextContent(`Save failed`);
+    act(() => {
+        fireEvent.keyDown(editor, { key: `Escape` });
+    });
+    expect(screen.getByTestId(`inline-edit-error`)).toHaveTextContent(``);
+    expect(editor.textContent).toBe(`alpha`);
 });

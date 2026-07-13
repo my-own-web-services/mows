@@ -1,0 +1,7 @@
+{
+  "i": 205,
+  "lens": "CONTEXTUAL",
+  "isReal": true,
+  "adjustedSeverity": "minor",
+  "reasoning": "Mechanisms verified in current code: auditLogSlot = deviceSlotAdapter('auditLog') (MowsContext.tsx:412), so appendAudit→persistAuditLog→setDevice→persistNow JSON.stringifies the ENTIRE blob per dispatch (ActionManager.tsx:687,700 → SettingsManager.ts:231-238,330-338). Sibling tabs' storage handler re-reads + notifyAll → syncStateFromBlob → setState (SettingsManager.ts:164-179,350-354; MowsContext.tsx:456,508). Whole-blob last-writer-wins with no merge is real. BUT severity is overstated: (1) this whole-blob-write-per-dispatch pattern predates the audit log — trackCommandUsage already writes recentActions via the same setDevice on every dispatch (ActionManager.tsx:1147); (2) it's one re-render per cross-tab action, not a runaway 'storm', and single-tab users (the norm) never see it; (3) realistic payloads are a file id / coords, not 4KB, so ~2MB is worst-case fiction; (4) cross-tab sharing is intentional + documented (CLAUDE.md). The race can revert a settings change but needs a narrow multi-tab stale-window. Real but minor."
+}

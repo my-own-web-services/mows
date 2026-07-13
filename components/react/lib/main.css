@@ -333,3 +333,21 @@
 .CodeSnippet .mows-bracket-0 { color: var(--mows-bracket-0); }
 .CodeSnippet .mows-bracket-1 { color: var(--mows-bracket-1); }
 .CodeSnippet .mows-bracket-2 { color: var(--mows-bracket-2); }
+
+/*
+ * Respect the user's OS-level reduced-motion preference. The global rule
+ * disables all CSS animations and transitions library-wide: skeleton pulses
+ * (animate-pulse), dialog/menu enter animations (animate-in, zoom-in-95,
+ * slide-in-from-*), and any future motion added via tailwindcss-animate.
+ * Setting animation-iteration-count to 1 collapses infinite loops (like
+ * loading spinners) to a single frame rather than looping at 0.01ms speed.
+ */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

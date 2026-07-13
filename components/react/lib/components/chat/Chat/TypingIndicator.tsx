@@ -25,6 +25,8 @@ const TypingIndicator = (props: TypingIndicatorProps) => {
     return (
         <div
             data-testid={`chat-typing-indicator`}
+            role={`status`}
+            aria-live={`polite`}
             className={cn(
                 `text-muted-foreground flex items-center gap-2 px-4 py-1 text-xs`,
                 props.className

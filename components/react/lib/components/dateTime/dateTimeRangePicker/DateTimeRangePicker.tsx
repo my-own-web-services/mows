@@ -226,6 +226,7 @@ const DateTimeRangePicker = ({
     className
 }: DateTimeRangePickerProps) => {
     const mowsContext = React.useContext(MowsContext);
+    const t = mowsContext?.t.dateTimePicker;
     const picker = useDateTimeRangePicker({
         value,
         defaultValue,
@@ -236,13 +237,38 @@ const DateTimeRangePicker = ({
     });
 
     const [dragState, setDragState] = React.useState<DragState>(initialDragState);
+    // Keep a ref copy of the latest drag state for the window-level pointer
+    // handlers (which are registered once and must read the current value).
+    // Written in a layout effect rather than during render: under React 19
+    // concurrent rendering a render pass can be discarded or replayed, and a
+    // render-phase ref write could leave the ref holding a value from a thrown
+    // -away pass (the React docs forbid render-phase ref writes for this reason).
     const dragStateRef = React.useRef(dragState);
-    dragStateRef.current = dragState;
+    React.useLayoutEffect(() => {
+        dragStateRef.current = dragState;
+    }, [dragState]);
 
     const justFinishedDrag = React.useRef(false);
 
+    // When the popover is opened from the keyboard we let Radix move focus into
+    // the calendar; when opened by clicking an input we keep focus in the text
+    // field (see `onOpenAutoFocus` below).
+    const keyboardOpenRef = React.useRef(false);
+    const openViaKeyboard = () => {
+        keyboardOpenRef.current = true;
+        picker.setIsOpen(true);
+    };
+    const toggleViaButton = (viaKeyboard?: boolean) => {
+        if (viaKeyboard && !picker.isOpen) keyboardOpenRef.current = true;
+        picker.setIsOpen(!picker.isOpen);
+    };
+
+    // Same "latest value" pattern as `dragStateRef`: assign in a layout effect,
+    // never during render.
     const handleDragEndRef = React.useRef(picker.handleDragEnd);
-    handleDragEndRef.current = picker.handleDragEnd;
+    React.useLayoutEffect(() => {
+        handleDragEndRef.current = picker.handleDragEnd;
+    }, [picker.handleDragEnd]);
 
     const startDrag = React.useCallback(
         (
@@ -316,9 +342,19 @@ const DateTimeRangePicker = ({
         if (!dragState.isDragging) return;
 
         const onPointerUp = () => finishDrag();
+        // A cancelled pointer sequence (touch scroll takeover, OS gesture,
+        // pointer capture loss) must not commit the accumulated preview range —
+        // restore the original range instead of finishing the drag. Without
+        // this, a `pointercancel` on touch leaves `isDragging` true and the user
+        // can commit a range they never chose on the next stray pointerup.
+        const onPointerCancel = () => cancelDrag();
         window.addEventListener(`pointerup`, onPointerUp);
-        return () => window.removeEventListener(`pointerup`, onPointerUp);
-    }, [dragState.isDragging, finishDrag]);
+        window.addEventListener(`pointercancel`, onPointerCancel);
+        return () => {
+            window.removeEventListener(`pointerup`, onPointerUp);
+            window.removeEventListener(`pointercancel`, onPointerCancel);
+        };
+    }, [dragState.isDragging, finishDrag, cancelDrag]);
 
     React.useEffect(() => {
         if (!picker.isOpen && dragState.isDragging) cancelDrag();
@@ -364,6 +400,16 @@ const DateTimeRangePicker = ({
 
     const placeholderBase = getPlaceholder({ timeFormat, showSeconds });
 
+    const startErrorText = picker.startError
+        ? (t?.errors.invalidInput ?? `Enter a valid date and time`)
+        : undefined;
+    const endErrorText =
+        picker.endError === `endBeforeStart`
+            ? (t?.errors.endBeforeStart ?? `End must be on or after the start`)
+            : picker.endError === `invalid`
+              ? (t?.errors.invalidInput ?? `Enter a valid date and time`)
+              : undefined;
+
     const durationText = React.useMemo(() => {
         if (!picker.range.from || !picker.range.to) return null;
         const nights = Math.floor(
@@ -373,10 +419,21 @@ const DateTimeRangePicker = ({
         );
         if (nights < 0) return null;
         const days = nights + 1;
-        return `${days} day${days !== 1 ? `s` : ``}, ${nights} night${
-            nights !== 1 ? `s` : ``
-        }`;
-    }, [picker.range.from, picker.range.to]);
+        const duration = t?.duration;
+        const daysStr = (
+            days === 1
+                ? (duration?.dayOne ?? `{count} day`)
+                : (duration?.dayOther ?? `{count} days`)
+        ).replace(`{count}`, `${days}`);
+        const nightsStr = (
+            nights === 1
+                ? (duration?.nightOne ?? `{count} night`)
+                : (duration?.nightOther ?? `{count} nights`)
+        ).replace(`{count}`, `${nights}`);
+        return (duration?.format ?? `{days}, {nights}`)
+            .replace(`{days}`, daysStr)
+            .replace(`{nights}`, nightsStr);
+    }, [picker.range.from, picker.range.to, t?.duration]);
 
     return (
         <Popover open={picker.isOpen} onOpenChange={picker.setIsOpen}>
@@ -391,20 +448,20 @@ const DateTimeRangePicker = ({
                         <div
                             className={`text-muted-foreground mb-1 text-xs font-medium`}
                         >
-                            Start
+                            {t?.startLabel ?? `Start`}
                         </div>
                         <DateTimeInput
                             value={picker.startInputValue}
                             onChange={picker.setStartInputValue}
                             onConfirm={picker.confirmStartInput}
-                            onCalendarClick={() =>
-                                picker.setIsOpen(!picker.isOpen)
-                            }
+                            onCalendarClick={toggleViaButton}
                             onInputClick={() => picker.setIsOpen(true)}
+                            onOpen={openViaKeyboard}
                             isDirty={picker.isStartDirty}
                             placeholder={startPlaceholder ?? placeholderBase}
                             disabled={disabled}
-                            aria-label={`Start date and time`}
+                            error={startErrorText}
+                            aria-label={t?.startAriaLabel ?? `Start date and time`}
                         />
                     </div>
                     <span
@@ -416,20 +473,20 @@ const DateTimeRangePicker = ({
                         <div
                             className={`text-muted-foreground mb-1 text-xs font-medium`}
                         >
-                            End
+                            {t?.endLabel ?? `End`}
                         </div>
                         <DateTimeInput
                             value={picker.endInputValue}
                             onChange={picker.setEndInputValue}
                             onConfirm={picker.confirmEndInput}
-                            onCalendarClick={() =>
-                                picker.setIsOpen(!picker.isOpen)
-                            }
+                            onCalendarClick={toggleViaButton}
                             onInputClick={() => picker.setIsOpen(true)}
+                            onOpen={openViaKeyboard}
                             isDirty={picker.isEndDirty}
                             placeholder={endPlaceholder ?? placeholderBase}
                             disabled={disabled}
-                            aria-label={`End date and time`}
+                            error={endErrorText}
+                            aria-label={t?.endAriaLabel ?? `End date and time`}
                             hideCalendarButton
                         />
                     </div>
@@ -441,9 +498,15 @@ const DateTimeRangePicker = ({
                 </div>
             )}
             <PopoverContent
-                className={`w-auto overflow-clip p-0`}
+                className={`max-h-[var(--radix-popover-content-available-height)] w-auto overflow-y-auto p-0`}
                 align={`start`}
-                onOpenAutoFocus={(e) => e.preventDefault()}
+                onOpenAutoFocus={(e) => {
+                    // Keep focus in the text input when opened by pointer, but
+                    // let focus move into the calendar when opened via keyboard
+                    // so keyboard users land inside the popover.
+                    if (!keyboardOpenRef.current) e.preventDefault();
+                    keyboardOpenRef.current = false;
+                }}
             >
                 <DragRangeContext.Provider value={dragContextValue}>
                     <div
@@ -491,7 +554,7 @@ const DateTimeRangePicker = ({
                                     <div
                                         className={`text-muted-foreground mb-1 text-xs font-medium`}
                                     >
-                                        Start time
+                                        {t?.startTimeLabel ?? `Start time`}
                                     </div>
                                     <TimePicker
                                         date={picker.range.from}
@@ -505,7 +568,7 @@ const DateTimeRangePicker = ({
                                     <div
                                         className={`text-muted-foreground mb-1 text-xs font-medium`}
                                     >
-                                        End time
+                                        {t?.endTimeLabel ?? `End time`}
                                     </div>
                                     <TimePicker
                                         date={picker.range.to}

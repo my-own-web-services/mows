@@ -158,7 +158,15 @@ export const PlaybackRateControl = ({
                 </Tooltip>
                 <PopoverContent
                     align={align}
-                    style={{ width: popoverWidth }}
+                    style={{
+                        width: popoverWidth,
+                        // Prevent the popover from exceeding the available
+                        // viewport width on narrow screens (e.g. 320px). The
+                        // Radix CSS variable is set by PopoverContent to the
+                        // remaining horizontal space after collision shifting,
+                        // so this caps the panel without hiding any content.
+                        maxWidth: `var(--radix-popover-content-available-width)`
+                    }}
                     onPointerDown={onPopoverPointerDown}
                 >
                     <div className={`flex items-center justify-between gap-2`}>
@@ -184,7 +192,7 @@ export const PlaybackRateControl = ({
                         className={`mt-3`}
                     />
                     {presets.length > 0 && (
-                        <div className={`mt-3 flex flex-nowrap items-center gap-1`}>
+                        <div className={`mt-3 flex flex-wrap items-center gap-1`}>
                             {presets.map((preset) => (
                                 <Button
                                     key={preset}

@@ -1,0 +1,17 @@
+{
+ "title": "Hardcoded English built-in strings across ui/ primitives bypass the Translation system",
+ "file": "lib/components/ui/dialog.tsx:65",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "Screen-reader-facing strings are hardcoded English in a library whose consumers run in German: dialog.tsx:65 `<span className={\\`sr-only\\`}>Close</span>`; sheet.tsx:69 same; sidebar.tsx:314-315 `<SheetTitle>Sidebar</SheetTitle>`/`Displays the mobile sidebar.`, :445 `Toggle Sidebar`, :461+464 `aria-label`/`title` `Toggle Sidebar`, :410 `title={\\`Drag to resize · double-click to reset\\`}`; command.tsx:32 `<DialogTitle>Command Menu</DialogTitle>`; calendar.tsx:320/338/353-354 `Previous years`/`Next years`/`Close year picker`; data-table.tsx:56 `emptyText = \\`no rows\\`` (also a non-guiding empty state, rule 8). Project rule 4 requires every user-facing string in both en-US and de language files.",
+ "recommendation": "Add a `ui` section to the Translation interface (closeLabel, toggleSidebar, sidebarTitle, commandMenuTitle, previousYears, nextYears, closeYearPicker, dragToResize, noRows) filled in en-US and de, read via the Mows context with a sensible English fallback for provider-less unit tests — the sonner.tsx optional-context pattern already shows how.",
+ "source": "a11y:ui-primitives",
+ "mergedSources": [
+  "a11y:ui-primitives",
+  "react:ui-primitives",
+  "visual:ui-primitives"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 137
+}

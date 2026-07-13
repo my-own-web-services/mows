@@ -1,0 +1,7 @@
+{
+    "i": 226,
+    "lens": "IMPACT",
+    "isReal": false,
+    "adjustedSeverity": "info",
+    "reasoning": "The SPA fallback exists and is live. scripts/build-docs.sh:56 copies index.html to 404.html (present since commit 14bdebee, 2026-05-29). The org Pages root serves a rafgraph-style 404.html — verified live: curl https://my-own-web-services.github.io/mows-react-components/Button returns the 'Redirecting…' script that rewrites to /mows-react-components/?/Button, and index.html (local lines 20-37, confirmed in the deployed copy) decodes ?/ back via history.replaceState before React boots. The finding's 'curl -> 404' evidence misreads the pattern: GitHub Pages intentionally returns HTTP 404 with the redirect shell; browsers execute the JS and land on the app, curl doesn't run JS. Deep links work for real users; only bots/curl see the 404 status."
+}

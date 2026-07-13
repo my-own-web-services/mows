@@ -12,6 +12,32 @@ interface DateTimeDisplayProps {
 
 type DateTimeDisplayState = Record<string, never>;
 
+// Constructing an `Intl.DateTimeFormat` is one of the more expensive per-call
+// browser APIs (locale resolution + ICU setup). This component is a leaf that
+// renders hundreds of times inside list / table rows, so we cache one formatter
+// per language code at module scope — the format options are static, so the
+// only thing that varies is the locale. Keyed by the resolved language code
+// (or `undefined` for the runtime default). (PERF: matches the scheduler fix.)
+const FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+    year: `numeric`,
+    month: `2-digit`,
+    day: `2-digit`,
+    hour: `2-digit`,
+    minute: `2-digit`,
+    second: `2-digit`
+};
+
+const formatterCache = new Map<string | undefined, Intl.DateTimeFormat>();
+
+const getFormatter = (localeCode: string | undefined): Intl.DateTimeFormat => {
+    let formatter = formatterCache.get(localeCode);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat(localeCode, FORMAT_OPTIONS);
+        formatterCache.set(localeCode, formatter);
+    }
+    return formatter;
+};
+
 export default class DateTimeDisplay extends PureComponent<DateTimeDisplayProps, DateTimeDisplayState> {
     static contextType = MowsContext;
     declare context: React.ContextType<typeof MowsContext>;
@@ -24,15 +50,10 @@ export default class DateTimeDisplay extends PureComponent<DateTimeDisplayProps,
     componentDidMount = async () => {};
 
     render = () => {
-        // Always format in the user's local timezone
-        const formatter = new Intl.DateTimeFormat(this.context!.currentLanguage?.code, {
-            year: `numeric`,
-            month: `2-digit`,
-            day: `2-digit`,
-            hour: `2-digit`,
-            minute: `2-digit`,
-            second: `2-digit`
-        });
+        // Always format in the user's local timezone. The formatter is cached
+        // at module scope keyed by language code so re-renders don't re-pay the
+        // ICU construction cost for identical options.
+        const formatter = getFormatter(this.context!.currentLanguage?.code);
 
         let dateToFormat: Date | undefined;
 

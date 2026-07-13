@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 type TimelineStatus = `default` | `success` | `warning` | `error` | `info`;
 
@@ -29,7 +30,11 @@ interface TimelineEvent {
     endTimestamp?: TimeInput;
     /** Label that appears above the marker when there's room. */
     title?: React.ReactNode;
-    /** Longer text shown in the marker's tooltip / hover affordance. */
+    /**
+     * Longer text. A string description is appended to the marker's native
+     * hover tooltip (after the title) and used as the button's accessible
+     * name when no string `title` is set.
+     */
     description?: React.ReactNode;
     /** Drives marker colour. */
     status?: TimelineStatus;
@@ -39,27 +44,50 @@ interface TimelineEvent {
 
 interface TimelineLabels {
     resetZoom: string;
-    panLeft: string;
-    panRight: string;
-    zoomIn: string;
-    zoomOut: string;
+    /** Accessible name for the scrubber group as a whole. */
     scrubber: string;
+    /**
+     * Accessible name for the pan slider (the thumb body). Arrow keys pan
+     * the visible window; Home/End jump it to the start/end of the full
+     * range.
+     */
+    pan: string;
+    /** Accessible name for the left resize (zoom) slider. */
     leftHandle: string;
+    /** Accessible name for the right resize (zoom) slider. */
     rightHandle: string;
+    /**
+     * Accessible name for the playhead slider. Arrow keys move the
+     * current time; Home/End jump it to the start/end of the full range.
+     */
+    playhead: string;
 }
 
 const DEFAULT_LABELS: TimelineLabels = {
     resetZoom: `Reset zoom`,
-    panLeft: `Pan left`,
-    panRight: `Pan right`,
-    zoomIn: `Zoom in`,
-    zoomOut: `Zoom out`,
     scrubber: `Timeline scrubber — drag to pan, drag the edges to zoom`,
-    leftHandle: `Resize from left (zoom)`,
-    rightHandle: `Resize from right (zoom)`
+    pan: `Pan the visible time window`,
+    leftHandle: `Zoom the start of the visible window`,
+    rightHandle: `Zoom the end of the visible window`,
+    playhead: `Current time`
 };
 
-interface TimelineProps extends Omit<React.HTMLAttributes<HTMLDivElement>, `onChange`> {
+// Keyboard step sizes, expressed as a fraction of the current view span so
+// the same key press feels proportionate at every zoom level.
+const ARROW_STEP_FRACTION = 0.05;
+const PAGE_STEP_FRACTION = 0.25;
+
+// A slider that carries raw epoch-millisecond `aria-valuenow` values is
+// unusable to a screen reader ("1767225600000"). Every timeline slider
+// pairs its numeric value with a human-readable `aria-valuetext`.
+const formatAriaTime = (ms: number): string =>
+    new Date(ms).toLocaleString(undefined, {
+        dateStyle: `medium`,
+        timeStyle: `short`
+    });
+
+interface TimelineProps
+    extends Omit<React.HTMLAttributes<HTMLDivElement>, `onChange` | `title`> {
     /** Earliest possible time. The scrubber spans `[from, to]`. */
     from: TimeInput;
     /** Latest possible time. The scrubber spans `[from, to]`. */
@@ -296,30 +324,51 @@ interface PointerDragOptions {
     cursor?: string;
 }
 
+/**
+ * Attaches window-scoped pointer listeners for a drag gesture and returns a
+ * teardown function. The teardown is idempotent and is invoked on `pointerup`,
+ * on `pointercancel` (a canceled touch/pen gesture — e.g. the browser taking
+ * over for a scroll), and by the caller on unmount. Moves are filtered by the
+ * originating `pointerId` so a second concurrent pointer can't drive this
+ * gesture. Returns `undefined` when the gesture never starts (non-primary
+ * button), so callers don't register a bogus cleanup.
+ */
 const startPointerDrag = (
     event: React.PointerEvent,
     options: PointerDragOptions
-) => {
-    if (event.button !== 0) return;
+): (() => void) | undefined => {
+    if (event.button !== 0) return undefined;
     event.preventDefault();
     event.stopPropagation();
+    const pointerId = event.pointerId;
     const startX = event.clientX;
     const previousCursor = document.body.style.cursor;
     const previousUserSelect = document.body.style.userSelect;
     if (options.cursor) document.body.style.cursor = options.cursor;
     document.body.style.userSelect = `none`;
-    const onMove = (ev: PointerEvent) => {
-        options.onMove(ev.clientX - startX, ev);
-    };
-    const onUp = (ev: PointerEvent) => {
+    let finished = false;
+    const teardown = (ev?: PointerEvent) => {
+        if (finished) return;
+        finished = true;
         window.removeEventListener(`pointermove`, onMove);
-        window.removeEventListener(`pointerup`, onUp);
+        window.removeEventListener(`pointerup`, onEnd);
+        window.removeEventListener(`pointercancel`, onEnd);
         document.body.style.cursor = previousCursor;
         document.body.style.userSelect = previousUserSelect;
-        options.onEnd?.(ev);
+        if (ev) options.onEnd?.(ev);
+    };
+    const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        options.onMove(ev.clientX - startX, ev);
+    };
+    const onEnd = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        teardown(ev);
     };
     window.addEventListener(`pointermove`, onMove);
-    window.addEventListener(`pointerup`, onUp);
+    window.addEventListener(`pointerup`, onEnd);
+    window.addEventListener(`pointercancel`, onEnd);
+    return () => teardown();
 };
 
 interface MarkerVisualProps {
@@ -448,13 +497,20 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
         // Re-clamp the uncontrolled range whenever the *full* window shrinks
         // or grows underneath us — otherwise a view range from the previous
         // full window can leak through and render outside the new bounds.
+        // `minViewRangeMs` is tracked alongside the full range: raising the
+        // minimum at runtime must widen an existing zoomed-in range to honour
+        // the new floor, not wait for the next pan/zoom gesture.
         const lastFullRangeRef = React.useRef(fullRange);
+        const lastMinViewRangeMsRef = React.useRef(minViewRangeMs);
         React.useEffect(() => {
-            if (
+            const fullChanged =
                 lastFullRangeRef.current.from !== fullRange.from ||
-                lastFullRangeRef.current.to !== fullRange.to
-            ) {
+                lastFullRangeRef.current.to !== fullRange.to;
+            const minChanged =
+                lastMinViewRangeMsRef.current !== minViewRangeMs;
+            if (fullChanged || minChanged) {
                 lastFullRangeRef.current = fullRange;
+                lastMinViewRangeMsRef.current = minViewRangeMs;
                 if (viewRange === undefined) {
                     setUncontrolledRange((prev) =>
                         clampRange(prev, fullRange, minViewRangeMs)
@@ -533,6 +589,39 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
             return activeRange.from + ratio * (activeRange.to - activeRange.from);
         };
 
+        // Tracks the teardown for the single in-flight pointer drag. Only one
+        // drag runs at a time; a concurrent pointer-down is ignored so the
+        // body-style save/restore in `startPointerDrag` can't interleave and
+        // leave `user-select: none` stuck on the document.
+        const activeDragCleanupRef = React.useRef<(() => void) | null>(null);
+
+        const beginDrag = (
+            event: React.PointerEvent,
+            options: PointerDragOptions
+        ) => {
+            if (activeDragCleanupRef.current) return;
+            const cleanup = startPointerDrag(event, {
+                ...options,
+                onEnd: (ev) => {
+                    activeDragCleanupRef.current = null;
+                    options.onEnd?.(ev);
+                }
+            });
+            if (cleanup) activeDragCleanupRef.current = cleanup;
+        };
+
+        // Tear down any in-flight drag if the component unmounts mid-gesture —
+        // otherwise the window listeners keep firing `commitRange`/`commitTime`
+        // (setState + callbacks) on an unmounted tree and the body stays stuck
+        // at `user-select: none`.
+        React.useEffect(
+            () => () => {
+                activeDragCleanupRef.current?.();
+                activeDragCleanupRef.current = null;
+            },
+            []
+        );
+
         const handleTrackPointerDown = (
             event: React.PointerEvent<HTMLDivElement>
         ) => {
@@ -543,7 +632,7 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
             // Move playhead to the click position immediately so the
             // gesture feels like a scrub from frame one.
             commitTime(timeForClientX(event.clientX, rect));
-            startPointerDrag(event, {
+            beginDrag(event, {
                 cursor: `ew-resize`,
                 onMove: (_deltaX, ev) => {
                     commitTime(timeForClientX(ev.clientX, rect));
@@ -560,7 +649,7 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
             const trackEl = trackRef.current;
             if (!trackEl) return;
             const rect = trackEl.getBoundingClientRect();
-            startPointerDrag(event, {
+            beginDrag(event, {
                 cursor: `ew-resize`,
                 onMove: (_deltaX, ev) => {
                     commitTime(timeForClientX(ev.clientX, rect));
@@ -574,7 +663,7 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
             const startRange = activeRange;
             const widthSnapshot = scrubberWidth;
             if (widthSnapshot <= 0) return;
-            startPointerDrag(event, {
+            beginDrag(event, {
                 cursor: `grabbing`,
                 onMove: (deltaX) => {
                     const deltaMs = (deltaX * fullSpan) / widthSnapshot;
@@ -592,7 +681,7 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
             const startRange = activeRange;
             const widthSnapshot = scrubberWidth;
             if (widthSnapshot <= 0) return;
-            startPointerDrag(event, {
+            beginDrag(event, {
                 cursor: `ew-resize`,
                 onMove: (deltaX) => {
                     const deltaMs = (deltaX * fullSpan) / widthSnapshot;
@@ -629,6 +718,204 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
             });
         };
 
+        // Keyboard equivalents for the pointer gestures. Every scrubber slider
+        // and the playhead are focusable and driven with Arrow / Page / Home /
+        // End so pan, zoom, and scrub work without a pointer (a11y rule 6).
+        const stepFor = (fraction: number) =>
+            Math.max(1, Math.round(viewSpan * fraction));
+
+        const handlePanKeyDown = (
+            event: React.KeyboardEvent<HTMLDivElement>
+        ) => {
+            const arrow = stepFor(ARROW_STEP_FRACTION);
+            const page = stepFor(PAGE_STEP_FRACTION);
+            let delta = 0;
+            switch (event.key) {
+                case `ArrowLeft`:
+                case `ArrowDown`:
+                    delta = -arrow;
+                    break;
+                case `ArrowRight`:
+                case `ArrowUp`:
+                    delta = arrow;
+                    break;
+                case `PageUp`:
+                    delta = -page;
+                    break;
+                case `PageDown`:
+                    delta = page;
+                    break;
+                case `Home`:
+                    event.preventDefault();
+                    commitRange({
+                        from: fullRange.from,
+                        to: fullRange.from + viewSpan
+                    });
+                    return;
+                case `End`:
+                    event.preventDefault();
+                    commitRange({
+                        from: fullRange.to - viewSpan,
+                        to: fullRange.to
+                    });
+                    return;
+                default:
+                    return;
+            }
+            event.preventDefault();
+            commitRange({
+                from: activeRange.from + delta,
+                to: activeRange.to + delta
+            });
+        };
+
+        const handleResizeKeyDown = (side: `left` | `right`) => (
+            event: React.KeyboardEvent<HTMLDivElement>
+        ) => {
+            const arrow = stepFor(ARROW_STEP_FRACTION);
+            const page = stepFor(PAGE_STEP_FRACTION);
+            let delta: number | null = null;
+            switch (event.key) {
+                case `ArrowLeft`:
+                case `ArrowDown`:
+                    delta = -arrow;
+                    break;
+                case `ArrowRight`:
+                case `ArrowUp`:
+                    delta = arrow;
+                    break;
+                case `PageDown`:
+                    delta = -page;
+                    break;
+                case `PageUp`:
+                    delta = page;
+                    break;
+                case `Home`:
+                    event.preventDefault();
+                    if (side === `left`) {
+                        commitRange({
+                            from: fullRange.from,
+                            to: activeRange.to
+                        });
+                    } else {
+                        commitRange({
+                            from: activeRange.from,
+                            to: activeRange.from + minViewRangeMs
+                        });
+                    }
+                    return;
+                case `End`:
+                    event.preventDefault();
+                    if (side === `left`) {
+                        commitRange({
+                            from: activeRange.to - minViewRangeMs,
+                            to: activeRange.to
+                        });
+                    } else {
+                        commitRange({
+                            from: activeRange.from,
+                            to: fullRange.to
+                        });
+                    }
+                    return;
+                default:
+                    return;
+            }
+            event.preventDefault();
+            if (side === `left`) {
+                const nextFrom = Math.min(
+                    activeRange.to - minViewRangeMs,
+                    Math.max(fullRange.from, activeRange.from + delta)
+                );
+                commitRange({ from: nextFrom, to: activeRange.to });
+            } else {
+                const nextTo = Math.max(
+                    activeRange.from + minViewRangeMs,
+                    Math.min(fullRange.to, activeRange.to + delta)
+                );
+                commitRange({ from: activeRange.from, to: nextTo });
+            }
+        };
+
+        const handlePlayheadKeyDown = (
+            event: React.KeyboardEvent<HTMLDivElement>
+        ) => {
+            if (!isInteractive || playhead == null) return;
+            const arrow = stepFor(ARROW_STEP_FRACTION);
+            const page = stepFor(PAGE_STEP_FRACTION);
+            let next: number | null = null;
+            switch (event.key) {
+                case `ArrowLeft`:
+                case `ArrowDown`:
+                    next = playhead - arrow;
+                    break;
+                case `ArrowRight`:
+                case `ArrowUp`:
+                    next = playhead + arrow;
+                    break;
+                case `PageUp`:
+                    next = playhead + page;
+                    break;
+                case `PageDown`:
+                    next = playhead - page;
+                    break;
+                case `Home`:
+                    next = fullRange.from;
+                    break;
+                case `End`:
+                    next = fullRange.to;
+                    break;
+                default:
+                    return;
+            }
+            event.preventDefault();
+            commitTime(next);
+        };
+
+        // Every event marker is a <button>; an icon-only / titleless marker
+        // would otherwise expose no accessible name (its glyph is
+        // aria-hidden). Derive a name from the title, then the description,
+        // then the formatted timestamp so screen-reader users always hear
+        // something meaningful.
+        const eventAccessibleName = (event: TimelineEvent): string => {
+            if (typeof event.title === `string` && event.title.length > 0) {
+                return event.title;
+            }
+            if (
+                typeof event.description === `string` &&
+                event.description.length > 0
+            ) {
+                return event.description;
+            }
+            return formatAriaTime(toMs(event.timestamp));
+        };
+
+        // Native hover tooltip. Honours the documented `description` prop
+        // (previously never rendered) by appending it to the title.
+        const eventTooltip = (event: TimelineEvent): string | undefined => {
+            const parts: string[] = [];
+            if (typeof event.title === `string` && event.title.length > 0) {
+                parts.push(event.title);
+            }
+            if (
+                typeof event.description === `string` &&
+                event.description.length > 0
+            ) {
+                parts.push(event.description);
+            }
+            return parts.length > 0 ? parts.join(` — `) : undefined;
+        };
+
+        // Rule-1 exemption (ui/ primitives): event markers stay raw
+        // `<button>`s. They are data-plotted glyphs whose layout is fully
+        // bespoke — an absolutely-positioned status-coloured range bar, and a
+        // flex-column point marker stacking a label chip above a dot. The
+        // ghost `Button` base recipe (`justify-center`, `gap-2`, `text-sm`,
+        // `rounded-md`, `[&_svg]:size-4`) actively fights that layout, so
+        // wrapping them would mean overriding nearly every base class. They
+        // still carry the library's a11y contract by hand: `type="button"`,
+        // an `aria-label`, and the same `focus-visible:ring-2 ring-ring`
+        // treatment used across the timeline's dense chrome.
         const renderEvent = (event: TimelineEvent) => {
             const start = toMs(event.timestamp);
             const end = event.endTimestamp != null ? toMs(event.endTimestamp) : null;
@@ -653,11 +940,8 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
                         data-status={status}
                         data-range={`true`}
                         onClick={() => onEventClick?.(event)}
-                        title={
-                            typeof event.title === `string`
-                                ? event.title
-                                : undefined
-                        }
+                        aria-label={eventAccessibleName(event)}
+                        title={eventTooltip(event)}
                         className={cn(
                             `group absolute top-1/2 flex h-6 -translate-y-1/2 items-center gap-1.5 overflow-hidden rounded-md border px-2 text-xs font-medium shadow-sm transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring`,
                             tokens.border,
@@ -685,9 +969,8 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
                     data-event-id={event.id}
                     data-status={status}
                     onClick={() => onEventClick?.(event)}
-                    title={
-                        typeof event.title === `string` ? event.title : undefined
-                    }
+                    aria-label={eventAccessibleName(event)}
+                    title={eventTooltip(event)}
                     className={cn(
                         `group absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm`
                     )}
@@ -772,6 +1055,12 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
 
         const resetZoom = () => commitRange(fullRange);
 
+        // aria values for the three scrubber sliders. Every one pairs its raw
+        // epoch-ms `aria-valuenow` with a human `aria-valuetext`.
+        const panValueText = `${formatAriaTime(activeRange.from)} – ${formatAriaTime(
+            activeRange.to
+        )}`;
+
         const headingId = React.useId();
 
         return (
@@ -793,29 +1082,47 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
                 )}
                 {...props}
             >
-                {title || isZoomed ? (
-                    <div className={`flex items-center justify-between gap-2`}>
-                        {title ? (
-                            <div
-                                id={headingId}
-                                className={`text-sm font-semibold text-foreground`}
-                            >
-                                {title}
-                            </div>
-                        ) : (
-                            <span />
+                {/* Header row is ALWAYS rendered at a fixed height and the
+                    Reset-zoom button toggles via visibility, not mount state.
+                    Zooming is always possible (via the scrubber), so the
+                    button's slot is reserved permanently — otherwise the row
+                    would mount the instant `isZoomed` flips true mid-drag and
+                    shove the track ~30px down under the user's pointer
+                    (interaction states must never shift layout). */}
+                <div
+                    className={`flex h-5 shrink-0 items-center justify-between gap-2`}
+                >
+                    {title ? (
+                        <div
+                            id={headingId}
+                            className={`truncate text-sm font-semibold text-foreground`}
+                        >
+                            {title}
+                        </div>
+                    ) : (
+                        <span />
+                    )}
+                    <Button
+                        type={`button`}
+                        variant={`ghost`}
+                        size={`sm`}
+                        onClick={resetZoom}
+                        aria-hidden={!isZoomed}
+                        tabIndex={isZoomed ? 0 : -1}
+                        // Overrides keep the ghost Button inside the fixed
+                        // h-5 header slot (its `sm` default is h-8) and match
+                        // the ring-2 focus treatment the rest of the dense
+                        // timeline chrome uses.
+                        className={cn(
+                            `h-5 rounded-sm px-2 py-0.5 font-medium text-muted-foreground focus-visible:ring-2`,
+                            isZoomed
+                                ? `visible opacity-100`
+                                : `pointer-events-none invisible opacity-0`
                         )}
-                        {isZoomed ? (
-                            <button
-                                type={`button`}
-                                onClick={resetZoom}
-                                className={`rounded-sm px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
-                            >
-                                {mergedLabels.resetZoom}
-                            </button>
-                        ) : null}
-                    </div>
-                ) : null}
+                    >
+                        {mergedLabels.resetZoom}
+                    </Button>
+                </div>
 
                 {/* Tick row — labels at the very edges are anchored to the
                     track edge instead of being centred over the tick, so
@@ -872,7 +1179,10 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
                     role={`presentation`}
                     onPointerDown={handleTrackPointerDown}
                     className={cn(
-                        `relative h-20 select-none overflow-hidden rounded-md border border-border/60 bg-muted/30`,
+                        // `touch-none`: on a touch device a scrub gesture must
+                        // not be hijacked by the browser's scroll, which would
+                        // fire `pointercancel` and abort the drag.
+                        `relative h-20 touch-none select-none overflow-hidden rounded-md border border-border/60 bg-muted/30`,
                         isInteractive ? `cursor-ew-resize` : ``
                     )}
                 >
@@ -907,8 +1217,20 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
                         >
                             {/* grip — wider hit zone for pointer drag */}
                             <div
+                                data-slot={`playhead-grip`}
                                 role={isInteractive ? `slider` : undefined}
-                                aria-orientation={`vertical`}
+                                tabIndex={isInteractive ? 0 : undefined}
+                                aria-label={
+                                    isInteractive
+                                        ? mergedLabels.playhead
+                                        : undefined
+                                }
+                                // The value moves along the horizontal (time)
+                                // axis, so the slider is horizontal — not
+                                // vertical as the grip's visual line suggests.
+                                aria-orientation={
+                                    isInteractive ? `horizontal` : undefined
+                                }
                                 aria-valuemin={
                                     isInteractive ? fullRange.from : undefined
                                 }
@@ -920,13 +1242,23 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
                                         ? Math.round(playhead ?? 0)
                                         : undefined
                                 }
+                                aria-valuetext={
+                                    isInteractive && playhead != null
+                                        ? formatAriaTime(playhead)
+                                        : undefined
+                                }
                                 onPointerDown={
                                     isInteractive
                                         ? handlePlayheadPointerDown
                                         : undefined
                                 }
+                                onKeyDown={
+                                    isInteractive
+                                        ? handlePlayheadKeyDown
+                                        : undefined
+                                }
                                 className={cn(
-                                    `absolute left-1/2 top-0 flex h-full -translate-x-1/2 flex-col items-center`,
+                                    `absolute left-1/2 top-0 flex h-full -translate-x-1/2 flex-col items-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring`,
                                     isInteractive
                                         ? `cursor-ew-resize`
                                         : `pointer-events-none`
@@ -934,12 +1266,28 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
                             >
                                 <span
                                     aria-hidden
-                                    className={`relative h-3 w-3 -translate-y-1 rounded-sm bg-primary shadow ring-2 ring-background`}
+                                    data-slot={`playhead-chip`}
+                                    // Sits flush with the track top (no upward
+                                    // translate): the track is `overflow-hidden`,
+                                    // so a translated chip would have its top
+                                    // clipped into a flat-topped stub.
+                                    className={`relative h-3 w-3 rounded-sm bg-primary shadow ring-2 ring-background`}
                                 />
-                                <span
-                                    aria-hidden
-                                    className={`pointer-events-none absolute inset-y-0 -left-2 w-4`}
-                                />
+                                {/*
+                                    Widened, transparent pointer hit zone so the
+                                    ~12px chip is grabbable by touch. It must NOT
+                                    be `pointer-events-none`: a pointerdown here
+                                    bubbles up to the grip's `onPointerDown`
+                                    (which maps `clientX` → time, so the exact
+                                    landing offset is irrelevant). Only rendered
+                                    when interactive, matching the grip handlers.
+                                */}
+                                {isInteractive ? (
+                                    <span
+                                        aria-hidden
+                                        className={`absolute inset-y-0 -left-4 w-8`}
+                                    />
+                                ) : null}
                             </div>
                         </div>
                     ) : null}
@@ -955,19 +1303,27 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
                     on hover) and tiny event ticks in the rail that hint
                     where the data lives even when fully zoomed out.
                 */}
+                {/* A11y rule-6 exemption (44px touch target): the scrubber is
+                    a deliberately scrollbar-thin desktop editor affordance
+                    modelled on the shadcn ScrollArea scrollbar — a 44px-tall
+                    rail would dwarf the track it summarises. The resize handles
+                    carry widened invisible hit zones (see below) and every
+                    scrubber slider (pan / left-zoom / right-zoom) is fully
+                    keyboard-operable, so no user is gated on the pointer target
+                    size. */}
                 <div
                     className={`group/scrubber relative flex h-2.5 w-full touch-none select-none items-center`}
                 >
+                    {/* The rail is a `group` of three real sliders (pan / left
+                        zoom / right zoom). Modelling it as a single `slider`
+                        with `separator` children was invalid: a slider's
+                        children are presentational, so assistive tech pruned
+                        the handles' roles and names entirely. */}
                     <div
                         ref={scrubberRef}
                         data-slot={`scrubber`}
-                        role={`slider`}
+                        role={`group`}
                         aria-label={mergedLabels.scrubber}
-                        aria-valuemin={fullRange.from}
-                        aria-valuemax={fullRange.to}
-                        aria-valuenow={Math.round(
-                            (activeRange.from + activeRange.to) / 2
-                        )}
                         onPointerDown={handleScrubberTrackClick}
                         className={`relative h-full w-full cursor-pointer rounded-full bg-muted`}
                     >
@@ -1001,30 +1357,61 @@ const Timeline = React.forwardRef<HTMLDivElement, TimelineProps>(
                         >
                             <div
                                 data-slot={`handle-left`}
-                                role={`separator`}
-                                aria-orientation={`vertical`}
+                                role={`slider`}
+                                tabIndex={0}
                                 aria-label={mergedLabels.leftHandle}
+                                aria-valuemin={fullRange.from}
+                                aria-valuemax={activeRange.to - minViewRangeMs}
+                                aria-valuenow={Math.round(activeRange.from)}
+                                aria-valuetext={formatAriaTime(activeRange.from)}
                                 onPointerDown={handleResizePointerDown(`left`)}
-                                className={`relative w-1.5 shrink-0 cursor-ew-resize rounded-l-full bg-muted-foreground/70 transition-colors hover:bg-muted-foreground/90`}
+                                onKeyDown={handleResizeKeyDown(`left`)}
+                                className={`relative w-1.5 shrink-0 cursor-ew-resize rounded-l-full bg-muted-foreground/70 transition-colors hover:bg-muted-foreground/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
                             >
-                                {/* widen the hit zone past the visible rail */}
+                                {/* Invisible hit zone, widened + heightened
+                                    past the scrollbar-thin visible rail so the
+                                    grab target is ~20×32px (the -11px vertical
+                                    inset stays inside the 12px gap above/below
+                                    the rail, so it never overlaps the track). */}
                                 <span
                                     aria-hidden
-                                    className={`pointer-events-auto absolute inset-y-[-3px] -left-1 w-3`}
+                                    className={`pointer-events-auto absolute inset-y-[-11px] -left-2 w-5`}
                                 />
                             </div>
-                            <div className={`flex-1`} />
+                            <div
+                                data-slot={`thumb-body`}
+                                role={`slider`}
+                                tabIndex={0}
+                                aria-label={mergedLabels.pan}
+                                aria-valuemin={Math.round(
+                                    fullRange.from + viewSpan / 2
+                                )}
+                                aria-valuemax={Math.round(
+                                    fullRange.to - viewSpan / 2
+                                )}
+                                aria-valuenow={Math.round(
+                                    (activeRange.from + activeRange.to) / 2
+                                )}
+                                aria-valuetext={panValueText}
+                                onKeyDown={handlePanKeyDown}
+                                className={`h-full flex-1 rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                            />
                             <div
                                 data-slot={`handle-right`}
-                                role={`separator`}
-                                aria-orientation={`vertical`}
+                                role={`slider`}
+                                tabIndex={0}
                                 aria-label={mergedLabels.rightHandle}
+                                aria-valuemin={activeRange.from + minViewRangeMs}
+                                aria-valuemax={fullRange.to}
+                                aria-valuenow={Math.round(activeRange.to)}
+                                aria-valuetext={formatAriaTime(activeRange.to)}
                                 onPointerDown={handleResizePointerDown(`right`)}
-                                className={`relative w-1.5 shrink-0 cursor-ew-resize rounded-r-full bg-muted-foreground/70 transition-colors hover:bg-muted-foreground/90`}
+                                onKeyDown={handleResizeKeyDown(`right`)}
+                                className={`relative w-1.5 shrink-0 cursor-ew-resize rounded-r-full bg-muted-foreground/70 transition-colors hover:bg-muted-foreground/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
                             >
                                 <span
                                     aria-hidden
-                                    className={`pointer-events-auto absolute inset-y-[-3px] -right-1 w-3`}
+                                    className={`pointer-events-auto absolute inset-y-[-11px] -right-2 w-5`}
                                 />
                             </div>
                         </div>

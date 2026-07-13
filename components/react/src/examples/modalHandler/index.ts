@@ -1,9 +1,12 @@
 import defaultModule from "./Default";
 import defaultSource from "./Default.tsx?raw";
+import imperativeModule from "./Imperative";
+import imperativeSource from "./Imperative.tsx?raw";
 import type { RegisteredExample } from "../harness/types";
 
 export const modalHandlerExamples: ReadonlyArray<RegisteredExample> = [
-    { id: `default`, source: defaultSource, ...defaultModule }
+    { id: `default`, source: defaultSource, ...defaultModule },
+    { id: `imperative`, source: imperativeSource, ...imperativeModule }
 ];
 
 export const modalHandlerExampleById = (id: string): RegisteredExample => {

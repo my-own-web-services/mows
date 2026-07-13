@@ -1,0 +1,12 @@
+{
+ "title": "Cmd (metaKey) not supported although the docs promise Ctrl/Cmd behavior — multi-select broken on macOS",
+ "file": "lib/components/list/ResourceList/ResourceList.tsx:315",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "onItemClick branches only on `if (e.ctrlKey)` (line 315) and handleCommonHotkeys only on `if (e.ctrlKey)` (line 767); e.metaKey is never referenced anywhere in the component. ResourceList.md lines 34-36 document the contract as \"Ctrl/Cmd + click → toggle additive\" and \"Ctrl/Cmd + A → select-all\". On macOS the platform-conventional Cmd+click falls into the plain-click branch and destroys the selection; Cmd+A does nothing.",
+ "recommendation": "Treat (e.ctrlKey || e.metaKey) as the additive/select-all modifier in onItemClick and handleCommonHotkeys; add a test firing a click with metaKey: true.",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 276
+}

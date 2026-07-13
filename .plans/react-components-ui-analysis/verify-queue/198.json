@@ -1,0 +1,12 @@
+{
+ "title": "ShareDialog is the only major surface component without className/style; ImageEditor lacks style",
+ "file": "lib/components/identity/shareDialog/ShareDialog.tsx:50",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "ShareDialogProps (lines 50-90) contains no `className` or `style` member (grep count 0), while every comparable surface exposes both (ChatProps types.ts:172-173, ResourceList.tsx:60-61, SettingsPanel, ConsoleManager, FileViewer). ImageEditorProps has `className?` (:281) but no `style`, unlike its siblings. Consumers cannot constrain the dialog width/height or tag it for e2e without wrapping the portal.",
+ "recommendation": "Add `className?: string; style?: CSSProperties` to ShareDialogProps (forwarded to DialogContent) and `style` to ImageEditorProps for parity.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 198
+}

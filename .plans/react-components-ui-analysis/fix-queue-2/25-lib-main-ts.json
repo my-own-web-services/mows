@@ -1,0 +1,57 @@
+{
+ "component": "lib/main.ts",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 4
+ },
+ "findings": [
+  {
+   "title": "Ten different event-prop names for the single concept \"the value changed\"",
+   "file": "lib/main.ts:1",
+   "severity": "major",
+   "category": "API",
+   "evidence": "Across the exported input surface: `onChange` (NumberInput.tsx:9, SliderField.tsx:11, ColorCurves.tsx:55, DateTimePicker.tsx:19, LocationPicker.tsx:44, TimePicker.tsx:11, TimezoneSelector.tsx:21, PlaybackRateControl.tsx:61), `onValueChange` (SearchInput.tsx:13, StaggeredCheckboxes.tsx:42, LanguagePicker.tsx:9, ThemePicker.tsx:10, MapStylePicker.tsx:10, CodeThemePicker.tsx:10), `onSelectionChange` (ButtonSelect.tsx:17), `onOptionChange` (OptionPicker.tsx:23), `onSelect` (SearchSelectPicker.tsx:32, emojiPicker/types.ts:40), `onCommit` (InlineEdit.tsx:20), `onCombo` (KeyComboRecorder.tsx:17), `onCodeChange` (CodeViewer.tsx:36), `onEditsChange` (ImageEditor.tsx:262), `onViewRangeChange` (Timeline.tsx:85). Consumers cannot guess the handler name of a new component; wrapping them generically (e.g. a form-field adapter) is impossible without a per-component map.",
+   "recommendation": "Standardise on the Radix/shadcn convention the ui/ layer already uses: `value` + `onValueChange` for the primary value of every input-family component (domain verbs like Chat's onSend/onReact stay). CLAUDE.md says break-and-fix is allowed — rename `onChange`/`onSelectionChange`/`onOptionChange`/`onCombo`/`onCodeChange` in one sweep and update all 7 consumers.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 188
+  },
+  {
+   "title": "Library exports a component named `Map`, shadowing the ES built-in",
+   "file": "lib/main.ts:395",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "`export { default as Map, type MapProps, type MapView } from \"./components/map/Map\";` — any consumer file doing `import { Map } from \"@my-own-web-services/react-components\"` shadows the global `Map` constructor for the whole module; a later `new Map<string, T>()` in the same file becomes a TS error (or a runtime attempt to construct a React class). Consumers are forced into `import { Map as MowsMap }` renames, undocumented.",
+   "recommendation": "Rename the export to something unambiguous (`MapView` is taken — e.g. `GeoMap` or `MowsMap`) or at least document the rename-on-import requirement in the Map doc page. Break-and-fix is explicitly allowed for this package.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 192
+  },
+  {
+   "title": "ImageEditor low-level canvas internals flood the public API surface",
+   "file": "lib/main.ts:296",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "main.ts:296-322 exports 20+ imageEditor internals: `fillBlackRect`, `boxBlurRect`, `blurRadiusPx`, `revealSpotsHighPass`, `coverScaleForRotation`, `BLUR_MAX_FRAC`, `BLUR_DEFAULT_STRENGTH`, `applyCensorRegion`, `applyBrushStroke`, ... plus `apiCurvesToMows`/`mowsCurvesToApi` whose doc comment says \"The API stores curves as number[][] arrays\" — a specific consumer app's wire format baked into the generic library's public names (CLAUDE.md: package must stay free of app-specific concepts). Every export is frozen API that consumers can start depending on; none of these helpers are documented on the ImageEditor doc page.",
+   "recommendation": "Trim the public surface to what consumers demonstrably need (`renderEditedBlob`, `downloadEditedImage`, the types, maybe `applyAdjustmentsToImageData`). Keep pixel-level helpers module-internal, and rename `apiCurvesToMows`/`mowsCurvesToApi` to neutral names (`curvesFromArrays`/`curvesToArrays`) if they must stay public.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 193
+  },
+  {
+   "title": "Public exports SliderField and ErrorBoundary have no DocPage, no examples, and are invisible in the docs site",
+   "file": "lib/main.ts:337",
+   "severity": "major",
+   "category": "DOC",
+   "evidence": "`SliderField` (lib/main.ts:337-339, new lib/components/input/sliderField/) and `ErrorBoundary` (lib/main.ts:25-27, new lib/components/utils/errorBoundary/) are exported from the public entry point, but `grep -rn \"SliderField|ErrorBoundary\" src/` returns zero hits — no src/examples/ folder, no DocPage, no demos.tsx entry, so they are undiscoverable via sidebar, search, and command palette. CLAUDE.md:89-93: 'Every public component has a DocPage that covers Installation, Examples, Usage, Composition, RTL, Defined behaviour, and an API Reference — that's the contract a reader can rely on.'",
+   "recommendation": "Add src/examples/sliderField/ and src/examples/utils-errorBoundary/ with DocPages and demos.tsx entries, or stop exporting them until documented. Consider an integrity test that diffs lib/main.ts component exports against the demos registry so undocumented exports fail CI.",
+   "source": "docs-site",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 229
+  }
+ ]
+}

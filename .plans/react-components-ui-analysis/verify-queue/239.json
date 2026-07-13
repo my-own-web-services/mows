@@ -1,0 +1,12 @@
+{
+ "title": "'Visualize spots' runs a multi-pass full-frame filter on the MAIN thread for every rendered preview frame",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:716",
+ "severity": "major",
+ "category": "PERF",
+ "evidence": "In the worker render callback: `if (revealDust) revealSpotsHighPass(rendered, visualizeAmount);` (ImageEditor.tsx:715-721). `revealSpotsHighPass` (imageEditHelpers.ts:743-789) allocates several `Float32Array(W*H)` planes and runs box-blur + gradient + percentile passes over the whole preview. At zoom tier 2 the preview is 4096px long-edge (~11 MP for 3:2), up to the full 42 MP at tier 8 — this puts hundreds of ms of pixel work back on the main thread per frame, defeating the whole worker architecture ('the main thread never runs the pixel pass'). The e2e perf gate (e2e/imageEditorPerformance.spec.ts, FREEZE_MS=150) never toggles Visualize, so this path is unguarded. Additionally, every `visualizeAmount` slider tick triggers a full worker render round-trip although the engine output does not depend on it (it is a redraw-effect dependency, ImageEditor.tsx:852).",
+ "recommendation": "Move the dust-reveal pass into the worker (it is already pure buffer math), or cache the last rendered frame and re-apply only the overlay when `visualizeAmount` changes; cap the reveal to a fixed working resolution independent of zoom tier. Extend the perf e2e to drag the Visualize slider.",
+ "source": "deep:imageEditor-core",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 239
+}

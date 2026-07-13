@@ -100,6 +100,37 @@ const browserStorage: SettingsStorageAdapter | undefined =
 type Listener = () => void;
 type Unsubscribe = () => void;
 
+/** Allowed `storagePrefix` shape. Every persisted key is namespaced by this
+ * prefix (`${prefix}_settings`, `${prefix}_undoStack`, …), so an empty or
+ * exotic prefix produces cross-app-colliding keys on the same origin — and the
+ * legacy-migration step would then delete the colliding app's legacy keys. */
+const STORAGE_PREFIX_PATTERN = /^[a-z0-9_-]+$/i;
+
+/**
+ * The library does not enforce cross-app uniqueness of `storagePrefix`, but it
+ * can cheaply reject the footguns: an empty prefix (keys like `_settings`) and
+ * characters that don't belong in a namespace token. Logs an error rather than
+ * throwing so a misconfigured app still boots (degraded, colliding) instead of
+ * white-screening — the log makes the misconfiguration discoverable.
+ */
+const validateStoragePrefix = (storagePrefix: string): void => {
+    if (typeof storagePrefix !== `string` || storagePrefix.length === 0) {
+        log.error(
+            `SettingsManager: storagePrefix must be a non-empty string — got ${JSON.stringify(
+                storagePrefix
+            )}. Persisted keys will collide with any other app on this origin.`
+        );
+        return;
+    }
+    if (!STORAGE_PREFIX_PATTERN.test(storagePrefix)) {
+        log.error(
+            `SettingsManager: storagePrefix ${JSON.stringify(
+                storagePrefix
+            )} contains characters outside [a-z0-9_-]; use a plain namespace token to avoid storage-key collisions.`
+        );
+    }
+};
+
 /**
  * Holds the single settings blob in memory, persists the whole blob on
  * every change, and supports per-path subscriptions (so a component
@@ -140,6 +171,7 @@ export class SettingsManager {
          */
         onPersistError?: (error: unknown) => void;
     }) {
+        validateStoragePrefix(opts.storagePrefix);
         this.storageKey = `${opts.storagePrefix}_settings`;
         this.storage = opts.storage ?? browserStorage;
         this.onPersistError = opts.onPersistError;
@@ -228,13 +260,40 @@ export class SettingsManager {
     getDevice = <K extends keyof DeviceSettings>(key: K): DeviceSettings[K] =>
         this.blob.device[key];
 
-    setDevice = <K extends keyof DeviceSettings>(key: K, value: DeviceSettings[K]): void => {
+    setDevice = <K extends keyof DeviceSettings>(key: K, value: DeviceSettings[K]): void =>
+        this.mutateDevice(key, value, false);
+
+    /**
+     * Like {@link setDevice} but lets a persist failure (e.g. quota
+     * exceeded) propagate to the caller instead of degrading silently to
+     * memory-only. Used by the audit-log slot, whose owner (ActionManager)
+     * has a real recovery path (evict oldest half → retry → disable +
+     * toast). A generic setting (theme, language) has no such recovery, so
+     * those stay on the swallowing {@link setDevice} path.
+     */
+    private setDeviceStrict = <K extends keyof DeviceSettings>(
+        key: K,
+        value: DeviceSettings[K]
+    ): void => this.mutateDevice(key, value, true);
+
+    private mutateDevice = <K extends keyof DeviceSettings>(
+        key: K,
+        value: DeviceSettings[K],
+        strict: boolean
+    ): void => {
         if (this.blob.device[key] === value) return;
         this.blob = {
             ...this.blob,
             device: { ...this.blob.device, [key]: value }
         };
-        this.persistNow();
+        // The in-memory blob is already updated; `writeBlob` may throw on
+        // quota. When it does (strict path), the caller retries with a
+        // shrunk value, and that successful retry runs `notify`.
+        if (strict) {
+            this.writeBlob();
+        } else {
+            this.persistNow();
+        }
         this.notify(`device.${String(key)}`);
     };
 
@@ -294,10 +353,19 @@ export class SettingsManager {
      * synced across the user's other installs.
      */
     deviceSlotAdapter = <K extends keyof DeviceSettings>(
-        key: K
+        key: K,
+        opts?: {
+            /** Propagate persist failures (quota) to `set()` callers instead
+             * of swallowing them, so a slot owner with its own recovery path
+             * (the audit log) can react. Default false. */
+            readonly throwOnPersistError?: boolean;
+        }
     ): { get: () => DeviceSettings[K]; set: (value: DeviceSettings[K]) => void } => ({
         get: () => this.getDevice(key),
-        set: (value) => this.setDevice(key, value)
+        set: (value) =>
+            opts?.throwOnPersistError
+                ? this.setDeviceStrict(key, value)
+                : this.setDevice(key, value)
     });
 
     // ---- Internals -------------------------------------------------
@@ -327,10 +395,17 @@ export class SettingsManager {
         return normaliseBlob(validation.blob);
     };
 
-    private persistNow = (): void => {
+    /** Serialize + write the whole blob. Throws whatever `setItem` throws
+     * (e.g. a `QuotaExceededError`) — the swallowing happens in the callers
+     * that want it ({@link persistNow}). */
+    private writeBlob = (): void => {
         if (!this.storage) return;
+        this.storage.setItem(this.storageKey, JSON.stringify(this.blob));
+    };
+
+    private persistNow = (): void => {
         try {
-            this.storage.setItem(this.storageKey, JSON.stringify(this.blob));
+            this.writeBlob();
         } catch (error) {
             log.warn(`Failed to persist settings blob to ${this.storageKey}`, error);
             this.onPersistError?.(error);

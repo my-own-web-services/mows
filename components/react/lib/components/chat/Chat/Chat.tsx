@@ -2,15 +2,25 @@ import { ArrowDown, Loader2 } from "lucide-react";
 import {
     forwardRef,
     useCallback,
+    useContext,
     useEffect,
     useImperativeHandle,
+    useLayoutEffect,
     useMemo,
     useRef,
-    useState
+    useState,
+    type ForwardedRef,
+    type ReactNode
 } from "react";
 import AutoSizer from "react-virtualized-auto-sizer";
-import { VariableSizeList, type ListOnItemsRenderedProps } from "react-window";
+import {
+    VariableSizeList,
+    type ListChildComponentProps,
+    type ListOnItemsRenderedProps
+} from "react-window";
 import { cn } from "@/lib/utils";
+import { MowsContext } from "@/lib/mowsContext/MowsContext";
+import type { EmojiPickerStrings } from "../../input/emojiPicker/types";
 import { Button } from "../../ui/button";
 import Composer, { type ComposerHandle } from "./Composer";
 import DateDivider from "./DateDivider";
@@ -20,9 +30,11 @@ import TypingIndicator from "./TypingIndicator";
 import {
     DEFAULT_AVAILABLE_REACTIONS,
     DEFAULT_CHAT_STRINGS,
+    type ChatLayout,
     type ChatMessage,
     type ChatProps,
     type ChatSendInput,
+    type ChatStrings,
     type ChatUser
 } from "./types";
 
@@ -86,6 +98,115 @@ const buildRenderRows = (
     return rows;
 };
 
+const rowKeyOf = (row: RenderRow): string =>
+    row.kind === `divider` ? `d:${row.date.getTime()}` : `m:${row.message.id}`;
+
+/**
+ * Everything a row needs to render, funnelled through react-window's
+ * `itemData` so the row component TYPE stays identity-stable across renders.
+ * react-window v1 uses `children` as the element type
+ * (`createElement(children, …)`), so a fresh renderer closure on every
+ * `messages` update would unmount+remount every visible row — wiping in-flight
+ * edit drafts / open popovers and tearing down media DOM per streamed token.
+ * A module-level `Row` + changing `itemData` keeps the type stable while the
+ * data flows through props.
+ */
+interface RowData {
+    readonly renderRows: ReadonlyArray<RenderRow>;
+    readonly users: Readonly<Record<string, ChatUser>>;
+    readonly currentUserId: string;
+    readonly messageById: Map<string, ChatMessage>;
+    readonly strings: ChatStrings;
+    readonly locale?: string;
+    readonly emojiPickerStrings?: Partial<EmojiPickerStrings>;
+    readonly showAvatars: boolean;
+    readonly layout: ChatLayout;
+    readonly readOnly?: boolean;
+    readonly availableReactions: ReadonlyArray<string>;
+    readonly onReact?: (messageId: string, emoji: string) => void | Promise<void>;
+    readonly onUnreact?: (messageId: string, emoji: string) => void | Promise<void>;
+    readonly onReplyClick?: (message: ChatMessage) => void;
+    readonly onEdit?: (messageId: string, body: string) => void | Promise<void>;
+    readonly onDelete?: (messageId: string) => void | Promise<void>;
+    readonly onRetry?: (messageId: string) => void | Promise<void>;
+    readonly onMessageClick?: (message: ChatMessage) => void;
+    readonly onOpenMedia: (source: LightboxSource) => void;
+    readonly renderMessageExtra?: (message: ChatMessage) => ReactNode;
+    readonly setMeasured: (key: string, height: number) => void;
+}
+
+const Row = ({ index, style, data }: ListChildComponentProps<RowData>): ReactNode => {
+    const row = data.renderRows[index]!;
+    const key = rowKeyOf(row);
+    if (row.kind === `divider`) {
+        return (
+            <div style={style}>
+                <div
+                    ref={(node) => {
+                        if (!node) return;
+                        const h = node.getBoundingClientRect().height;
+                        if (h > 0) data.setMeasured(key, h);
+                    }}
+                >
+                    <DateDivider
+                        date={row.date}
+                        locale={data.locale}
+                        strings={{ today: data.strings.today, yesterday: data.strings.yesterday }}
+                    />
+                </div>
+            </div>
+        );
+    }
+    const author = data.users[row.message.authorId];
+    const replyTarget = row.message.replyToId
+        ? data.messageById.get(row.message.replyToId)
+        : undefined;
+    const replyAuth = replyTarget ? data.users[replyTarget.authorId] : undefined;
+    return (
+        <div style={style}>
+            <MessageRow
+                index={row.index}
+                message={row.message}
+                author={author}
+                currentUserId={data.currentUserId}
+                replyTo={replyTarget}
+                replyAuthor={replyAuth}
+                grouped={row.grouped}
+                showAvatar={data.showAvatars}
+                layout={data.layout}
+                strings={data.strings}
+                locale={data.locale}
+                emojiPickerStrings={data.emojiPickerStrings}
+                readOnly={data.readOnly}
+                availableReactions={data.availableReactions}
+                onReact={data.onReact}
+                onUnreact={data.onUnreact}
+                onReplyClick={data.onReplyClick}
+                onEdit={data.onEdit}
+                onDelete={data.onDelete}
+                onRetry={data.onRetry}
+                onClick={data.onMessageClick}
+                onOpenMedia={data.onOpenMedia}
+                renderMessageExtra={data.renderMessageExtra}
+                readByLabel={data.strings.readByLabel}
+                onMeasured={(_idx, height) => data.setMeasured(key, height)}
+            />
+        </div>
+    );
+};
+
+// Supplies the ARIA list container role so the `role="listitem"` rows in
+// MessageRow have a required parent (axe `aria-required-parent`), and doubles
+// as a polite log so assistive tech is notified of the message stream.
+const ListInner = forwardRef<HTMLDivElement, React.HTMLProps<HTMLDivElement>>(
+    ({ children, ...rest }, listRef: ForwardedRef<HTMLDivElement>) => (
+        <div ref={listRef} role={`list`} {...rest}>
+            {children}
+        </div>
+    )
+);
+ListInner.displayName = `ChatListInner`;
+
 export interface ChatHandle {
     /** Focus the composer textarea. */
     readonly focus: () => void;
@@ -113,12 +234,15 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
         showAvatars = true,
         showDateDividers = true,
         groupConsecutiveMessages = true,
+        layout = `rows`,
         availableReactions = DEFAULT_AVAILABLE_REACTIONS,
         maxBodyLength,
         emptyState,
         overscanCount = 6,
         inputPlaceholder,
+        locale: localeProp,
         strings: stringsProp,
+        emojiPickerStrings,
         renderMessageExtra,
         enableAttachments,
         enableVoice,
@@ -128,10 +252,18 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
         style
     } = props;
 
+    // Wire into the library Translation system: bundled English defaults are the
+    // base, the active MowsContext locale (undefined when rendered standalone)
+    // overrides them, and the per-instance `strings` prop wins last. Mirrors the
+    // pattern used by `<Map>` / `<LocationPicker>`.
+    const mows = useContext(MowsContext);
     const strings = useMemo(
-        () => ({ ...DEFAULT_CHAT_STRINGS, ...stringsProp }),
-        [stringsProp]
+        () => ({ ...DEFAULT_CHAT_STRINGS, ...mows?.t.chat, ...stringsProp }),
+        [mows, stringsProp]
     );
+    // Locale for Intl date/time formatting: explicit prop wins, else the active
+    // MowsContext language, else `undefined` (the browser default) standalone.
+    const locale = localeProp ?? mows?.currentLanguage?.code;
     const [lightbox, setLightbox] = useState<LightboxSource | null>(null);
 
     const renderRows = useMemo(
@@ -158,23 +290,27 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
     const [stickyBottom, setStickyBottom] = useState(true);
     const [replyTo, setReplyTo] = useState<ChatMessage | undefined>(undefined);
     const [pendingNewCount, setPendingNewCount] = useState(0);
+    // Visually-hidden polite announcement of the newest incoming message so
+    // screen readers are notified even while the user is scrolled up.
+    const [liveAnnouncement, setLiveAnnouncement] = useState(``);
     const lastMessageCountRef = useRef(messages.length);
     const lastLatestIdRef = useRef<string | undefined>(messages[messages.length - 1]?.id);
-
-    const rowKey = useCallback((row: RenderRow): string => {
-        if (row.kind === `divider`) return `d:${row.date.getTime()}`;
-        return `m:${row.message.id}`;
-    }, []);
+    // Key of the topmost *message* row on the previous commit — lets a prepend
+    // of older messages be detected so the viewport anchor can be preserved. We
+    // anchor on the first message (not the first render row) because a pinned
+    // top date-divider keeps the same key across a same-day prepend even though
+    // every message below it shifts down.
+    const prevTopMsgKeyRef = useRef<string | undefined>(undefined);
 
     const getItemSize = useCallback(
         (index: number): number => {
             const row = renderRows[index];
             if (!row) return DEFAULT_ROW_HEIGHT;
-            const cached = sizeMapRef.current.get(rowKey(row));
+            const cached = sizeMapRef.current.get(rowKeyOf(row));
             if (cached !== undefined) return cached;
             return row.kind === `divider` ? DEFAULT_DIVIDER_HEIGHT : DEFAULT_ROW_HEIGHT;
         },
-        [renderRows, rowKey]
+        [renderRows]
     );
 
     const setMeasured = useCallback(
@@ -182,7 +318,7 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
             const current = sizeMapRef.current.get(key);
             if (current === height) return;
             sizeMapRef.current.set(key, height);
-            const idx = renderRows.findIndex((r) => rowKey(r) === key);
+            const idx = renderRows.findIndex((r) => rowKeyOf(r) === key);
             if (idx >= 0 && listRef.current) {
                 listRef.current.resetAfterIndex(idx);
                 // Re-anchor after a row's height settles (e.g. image/video
@@ -206,7 +342,7 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
                 }
             }
         },
-        [renderRows, rowKey]
+        [renderRows]
     );
 
     const scrollToBottom = useCallback(() => {
@@ -238,12 +374,22 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
     // "new messages" pill knows how many the user missed.
     useEffect(() => {
         const prevCount = lastMessageCountRef.current;
-        const newestId = messages[messages.length - 1]?.id;
+        const newest = messages[messages.length - 1];
+        const newestId = newest?.id;
         const newestChanged = newestId !== lastLatestIdRef.current;
         const grew = messages.length > prevCount;
         lastMessageCountRef.current = messages.length;
         lastLatestIdRef.current = newestId;
         if (!grew && !newestChanged) return;
+        // Announce a genuinely new tail message from someone else to screen
+        // readers — including while scrolled up. Own sends are not announced
+        // (the user knows they sent it).
+        if (newestChanged && newest && newest.authorId !== currentUserId) {
+            const author = users[newest.authorId]?.name ?? newest.authorId;
+            const excerpt =
+                newest.body.length > 120 ? `${newest.body.slice(0, 120)}…` : newest.body;
+            setLiveAnnouncement(excerpt.length > 0 ? `${author}: ${excerpt}` : author);
+        }
         if (stickyBottomRef.current) {
             // Defer the scroll one tick so the VariableSizeList sees the
             // new itemCount before we call scrollToItem. Capture + cancel the
@@ -251,12 +397,41 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
             // scrollToBottom on a stale render.
             const raf = requestAnimationFrame(() => scrollToBottom());
             return () => cancelAnimationFrame(raf);
-        } else if (grew) {
+        } else if (grew && newestChanged) {
+            // Only tail growth counts toward the "new messages" pill — a prepend
+            // of older history grows `length` too but must not inflate the
+            // missed-message counter (that would fire on every back-page load).
             const added = messages.length - prevCount;
             setPendingNewCount((c) => c + Math.max(1, added));
         }
         return undefined;
-    }, [messages, scrollToBottom]);
+    }, [messages, scrollToBottom, currentUserId, users]);
+
+    // Preserve the reading anchor when older messages are prepended. react-window
+    // absolutely-positions rows, so browser overflow-anchoring can't help: when
+    // the consumer prepends N older rows the previous top row shifts down while
+    // `scrollTop` stays numerically unchanged, jumping the viewport to older
+    // content and (because scrollTop is still ≤ NEAR_TOP) chain-loading the rest
+    // of the history. Detect the prepend by the previous top row's key resurfacing
+    // at index > 0 and add the estimated height of the newly-inserted leading
+    // rows back onto scrollTop in the same frame, which also re-arms the loader
+    // (scrollTop is pushed back past NEAR_TOP_TRIGGER_PX).
+    useLayoutEffect(() => {
+        const firstMsg = renderRows.find((r) => r.kind === `message`);
+        const newTopMsgKey = firstMsg ? rowKeyOf(firstMsg) : undefined;
+        const prevTopMsgKey = prevTopMsgKeyRef.current;
+        prevTopMsgKeyRef.current = newTopMsgKey;
+        if (prevTopMsgKey === undefined || prevTopMsgKey === newTopMsgKey) return;
+        // The previous top message resurfacing at a higher index means older
+        // rows were prepended above it (a divider may sit above it too).
+        const anchorIdx = renderRows.findIndex((r) => rowKeyOf(r) === prevTopMsgKey);
+        if (anchorIdx <= 0) return; // not a prepend (message removed / list replaced)
+        const outer = outerScrollRef.current;
+        if (!outer) return;
+        let addedHeight = 0;
+        for (let i = 0; i < anchorIdx; i++) addedHeight += getItemSize(i);
+        if (addedHeight > 0) outer.scrollTop += addedHeight;
+    }, [renderRows, getItemSize]);
 
     // Load one older page if allowed and not already in flight. Triggered from
     // BOTH the top-of-list render (onItemsRendered) and continuously while
@@ -365,86 +540,57 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
 
     // Stable itemKey so VariableSizeList's PureComponent shouldComponentUpdate
     // is not defeated by a fresh inline arrow on every Chat render.
-    const itemKey = useCallback(
-        (index: number) => rowKey(renderRows[index]!),
-        [renderRows, rowKey]
-    );
+    const itemKey = useCallback((index: number) => rowKeyOf(renderRows[index]!), [renderRows]);
 
-    const renderRow = useCallback(
-        ({ index, style: rowStyle }: { index: number; style: React.CSSProperties }) => {
-            const row = renderRows[index]!;
-            const key = rowKey(row);
-            if (row.kind === `divider`) {
-                return (
-                    <div style={rowStyle} key={key}>
-                        <div
-                            ref={(node) => {
-                                if (!node) return;
-                                const h = node.getBoundingClientRect().height;
-                                if (h > 0) setMeasured(key, h);
-                            }}
-                        >
-                            <DateDivider
-                                date={row.date}
-                                strings={{ today: strings.today, yesterday: strings.yesterday }}
-                            />
-                        </div>
-                    </div>
-                );
-            }
-            const author = users[row.message.authorId];
-            const replyTarget = row.message.replyToId
-                ? messageById.get(row.message.replyToId)
-                : undefined;
-            const replyAuth = replyTarget ? users[replyTarget.authorId] : undefined;
-            return (
-                <div style={rowStyle} key={key}>
-                    <MessageRow
-                        index={row.index}
-                        message={row.message}
-                        author={author}
-                        currentUserId={currentUserId}
-                        replyTo={replyTarget}
-                        replyAuthor={replyAuth}
-                        grouped={row.grouped}
-                        showAvatar={showAvatars}
-                        strings={strings}
-                        readOnly={readOnly}
-                        availableReactions={availableReactions}
-                        onReact={onReact}
-                        onUnreact={onUnreact}
-                        onReplyClick={onSend ? setReplyTo : undefined}
-                        onEdit={onEdit}
-                        onDelete={onDelete}
-                        onRetry={onRetry}
-                        onClick={onMessageClick}
-                        onOpenMedia={setLightbox}
-                        renderMessageExtra={renderMessageExtra}
-                        readByLabel={strings.readByLabel}
-                        onMeasured={(_idx, height) => setMeasured(key, height)}
-                    />
-                </div>
-            );
-        },
-        [
-            availableReactions,
-            currentUserId,
-            onDelete,
-            onEdit,
-            onMessageClick,
-            onReact,
-            onRetry,
-            onSend,
-            onUnreact,
-            readOnly,
-            renderMessageExtra,
+    // All per-render row inputs funnelled through `itemData`. The row element
+    // TYPE (`Row`, module-level) stays identity-stable, so react-window never
+    // unmounts+remounts rows on a `messages` update — preserving in-flight edit
+    // drafts / open popovers and avoiding media-DOM teardown while streaming.
+    const itemData = useMemo<RowData>(
+        () => ({
             renderRows,
-            rowKey,
+            users,
+            currentUserId,
             messageById,
-            setMeasured,
-            showAvatars,
             strings,
-            users
+            locale,
+            emojiPickerStrings,
+            showAvatars,
+            layout,
+            readOnly,
+            availableReactions,
+            onReact,
+            onUnreact,
+            onReplyClick: onSend ? setReplyTo : undefined,
+            onEdit,
+            onDelete,
+            onRetry,
+            onMessageClick,
+            onOpenMedia: setLightbox,
+            renderMessageExtra,
+            setMeasured
+        }),
+        [
+            renderRows,
+            users,
+            currentUserId,
+            messageById,
+            strings,
+            locale,
+            emojiPickerStrings,
+            showAvatars,
+            layout,
+            readOnly,
+            availableReactions,
+            onReact,
+            onUnreact,
+            onSend,
+            onEdit,
+            onDelete,
+            onRetry,
+            onMessageClick,
+            renderMessageExtra,
+            setMeasured
         ]
     );
 
@@ -486,8 +632,10 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
                                 onScroll={handleScroll}
                                 onItemsRendered={handleItemsRendered}
                                 itemKey={itemKey}
+                                itemData={itemData}
+                                innerElementType={ListInner}
                             >
-                                {renderRow}
+                                {Row}
                             </VariableSizeList>
                         )}
                     </AutoSizer>
@@ -521,10 +669,16 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
                     >
                         <ArrowDown />
                         {pendingNewCount > 1
-                            ? `${pendingNewCount} ${strings.newMessages}`
+                            ? strings.newMessagesMany.replace(`{count}`, String(pendingNewCount))
                             : strings.newMessages}
                     </Button>
                 )}
+            </div>
+
+            {/* Polite live region announcing new incoming messages to assistive
+                tech, even while the user is scrolled up. */}
+            <div className={`sr-only`} role={`log`} aria-live={`polite`} aria-atomic={`false`}>
+                {liveAnnouncement}
             </div>
 
             <TypingIndicator
@@ -540,6 +694,7 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
                 <Composer
                     ref={composerRef}
                     strings={strings}
+                    emojiPickerStrings={emojiPickerStrings}
                     placeholder={inputPlaceholder}
                     maxBodyLength={maxBodyLength}
                     replyTo={replyTo}

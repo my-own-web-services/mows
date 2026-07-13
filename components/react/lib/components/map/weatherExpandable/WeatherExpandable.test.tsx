@@ -56,7 +56,7 @@ describe(`WeatherExpandable`, () => {
     it(`renders the header with placeholder when no data is provided`, () => {
         render(<WeatherExpandable />);
         expect(screen.getByTestId(`weather-expandable`)).toBeInTheDocument();
-        expect(screen.getByTestId(`weather-expandable-temperature`).textContent).toBe(
+        expect(screen.getByTestId(`weather-expandable-temperature`).textContent).toContain(
             `—`
         );
         // No metric chips when no data is set.
@@ -66,24 +66,34 @@ describe(`WeatherExpandable`, () => {
 
     it(`renders the temperature rounded to an integer with the °C unit`, () => {
         render(<WeatherExpandable data={{ temperature: 16.4 }} />);
-        expect(screen.getByTestId(`weather-expandable-temperature`).textContent).toBe(
+        expect(screen.getByTestId(`weather-expandable-temperature`).textContent).toContain(
             `16°C`
         );
     });
 
-    it(`renders the matching emoji for the icon key`, () => {
-        render(<WeatherExpandable data={{ temperature: 8, icon: `rain` }} />);
+    it(`renders the matching emoji for the icon key in emoji mode`, () => {
+        render(
+            <WeatherExpandable
+                data={{ temperature: 8, icon: `rain` }}
+                glyphStyle={`emoji`}
+            />
+        );
         expect(screen.getByTestId(`weather-expandable-emoji`).textContent).toBe(`🌧️`);
     });
 
-    it(`falls back to the thermometer emoji for unknown icon keys`, () => {
-        render(<WeatherExpandable data={{ temperature: 8, icon: `mystery` }} />);
+    it(`falls back to the thermometer emoji for unknown icon keys in emoji mode`, () => {
+        render(
+            <WeatherExpandable
+                data={{ temperature: 8, icon: `mystery` }}
+                glyphStyle={`emoji`}
+            />
+        );
         expect(screen.getByTestId(`weather-expandable-emoji`).textContent).toBe(`🌡️`);
     });
 
-    it(`translates the condition key into German by default`, () => {
+    it(`translates the condition key into English by default`, () => {
         render(<WeatherExpandable data={{ temperature: 8, condition: `rain` }} />);
-        expect(screen.getByText(`Regen`)).toBeInTheDocument();
+        expect(screen.getByText(`Rain`)).toBeInTheDocument();
     });
 
     it(`overrides condition labels via the strings prop`, () => {
@@ -309,7 +319,7 @@ describe(`WeatherExpandable`, () => {
         expect(screen.getByTestId(`weather-expandable-forecast`)).toBeInTheDocument();
     });
 
-    it(`disclosure button advertises the right aria-label per state`, async () => {
+    it(`disclosure button appends the state label as sr-only context without replacing the header`, async () => {
         const user = userEvent.setup();
         render(
             <WeatherExpandable
@@ -322,9 +332,12 @@ describe(`WeatherExpandable`, () => {
             />
         );
         const trigger = screen.getByTestId(`weather-expandable-trigger`);
-        expect(trigger).toHaveAttribute(`aria-label`, `Show forecast`);
+        // aria-label must not replace the visible weather header (WCAG 2.5.3);
+        // the state label is appended as sr-only text instead.
+        expect(trigger).not.toHaveAttribute(`aria-label`);
+        expect(trigger).toHaveAccessibleName(/Show forecast/);
         await user.click(trigger);
-        expect(trigger).toHaveAttribute(`aria-label`, `Hide forecast`);
+        expect(trigger).toHaveAccessibleName(/Hide forecast/);
     });
 
     it(`disables the disclosure when there is no body content (no extras / no forecast / no attribution)`, async () => {
@@ -344,10 +357,14 @@ describe(`WeatherExpandable`, () => {
 
     it(`hides the chevron when the disclosure is disabled (header-only mode)`, () => {
         const { container } = render(
-            <WeatherExpandable data={{ temperature: 16, wind_speed_60: 8 }} />
+            <WeatherExpandable
+                data={{ temperature: 16, wind_speed_60: 8 }}
+                glyphStyle={`emoji`}
+            />
         );
-        // Header has Thermometer + Wind, but no chevron.
-        // Count svg elements: emoji (text), Thermometer, Wind — 2 SVGs only.
+        // Header (in emoji mode) has the emoji glyph as text, plus the
+        // Thermometer + Wind lucide icons, but no chevron.
+        // Count svg elements: Thermometer, Wind — 2 SVGs only.
         expect(container.querySelectorAll(`svg`).length).toBe(2);
     });
 
@@ -417,10 +434,28 @@ describe(`WeatherExpandable`, () => {
         expect(slot.textContent ?? ``).not.toContain(`☀️`);
     });
 
-    it(`keeps emoji rendering when glyphStyle is omitted (default)`, () => {
+    it(`defaults to a monochrome lucide icon when glyphStyle is omitted (lucide-only rule)`, () => {
         render(
             <WeatherExpandable
                 data={{ temperature: 16, condition: `dry`, icon: `clear-day` }}
+            />
+        );
+        const slot = screen.getByTestId(`weather-expandable-emoji`);
+        // Default is now `icon` — the library's lucide-only icon rule
+        // forbids emoji glyphs as the out-of-the-box rendering.
+        expect(slot.getAttribute(`data-glyph-style`)).toBe(`icon`);
+        const svg = slot.querySelector(`svg`);
+        expect(svg).not.toBeNull();
+        expect(svg!.classList.contains(`lucide-sun`)).toBe(true);
+        // No emoji codepoint leaks into the default rendering.
+        expect(slot.textContent ?? ``).not.toContain(`☀️`);
+    });
+
+    it(`still renders emoji glyphs when glyphStyle="emoji" is explicitly opted into`, () => {
+        render(
+            <WeatherExpandable
+                data={{ temperature: 16, condition: `dry`, icon: `clear-day` }}
+                glyphStyle={`emoji`}
             />
         );
         const slot = screen.getByTestId(`weather-expandable-emoji`);
@@ -437,7 +472,7 @@ describe(`WeatherExpandable`, () => {
             />
         );
         // 0 °C → 32 °F
-        expect(screen.getByTestId(`weather-expandable-temperature`).textContent).toBe(`32°F`);
+        expect(screen.getByTestId(`weather-expandable-temperature`).textContent).toContain(`32°F`);
     });
 
     it(`renders Kelvin when temperatureUnit="kelvin"`, () => {
@@ -448,7 +483,7 @@ describe(`WeatherExpandable`, () => {
             />
         );
         // 0 °C → 273.15 K, rounded to 273 with " K" suffix.
-        expect(screen.getByTestId(`weather-expandable-temperature`).textContent).toBe(`273 K`);
+        expect(screen.getByTestId(`weather-expandable-temperature`).textContent).toContain(`273 K`);
     });
 
     it(`converts forecast min/max into the selected unit`, async () => {
@@ -466,6 +501,48 @@ describe(`WeatherExpandable`, () => {
         const temps = screen.getByTestId(`weather-expandable-forecast-day-temps`);
         // 0 °C → 32 °F, 100 °C → 212 °F. No trailing unit on forecast cells.
         expect(temps.textContent).toBe(`32°/212°`);
+    });
+
+    it(`carries a screen-reader dimension label on each metric so numbers are not ambiguous`, async () => {
+        const user = userEvent.setup();
+        render(
+            <WeatherExpandable
+                data={{
+                    temperature: 16,
+                    condition: `rain`,
+                    precipitation_60: 1.4,
+                    wind_speed_60: 12,
+                    cloud_cover: 30,
+                    relative_humidity: 60,
+                    visibility: 5000,
+                    pressure_msl: 1013
+                }}
+            />
+        );
+        // Header metrics: each number carries its dimension via sr-only text.
+        expect(
+            screen.getByTestId(`weather-expandable-temperature`).textContent
+        ).toContain(`Temperature: `);
+        expect(
+            screen.getByTestId(`weather-expandable-precipitation`).textContent
+        ).toContain(`Precipitation: `);
+        expect(
+            screen.getByTestId(`weather-expandable-wind`).textContent
+        ).toContain(`Wind: `);
+        // Body extras also carry sr-only dimension labels (not only title=).
+        await user.click(screen.getByTestId(`weather-expandable-trigger`));
+        expect(
+            screen.getByTestId(`weather-expandable-cloud-cover`).textContent
+        ).toContain(`Cloud cover: `);
+        expect(
+            screen.getByTestId(`weather-expandable-humidity`).textContent
+        ).toContain(`Humidity: `);
+        expect(
+            screen.getByTestId(`weather-expandable-visibility`).textContent
+        ).toContain(`Visibility: `);
+        expect(
+            screen.getByTestId(`weather-expandable-pressure`).textContent
+        ).toContain(`Pressure: `);
     });
 
     it(`resolveWeatherEmoji exposes the full vocabulary mapping (port parity)`, () => {

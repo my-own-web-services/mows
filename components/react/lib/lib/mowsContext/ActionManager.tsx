@@ -544,6 +544,13 @@ export class ActionManager {
         this._tabId = generateTabId();
         this.loadHistoryConfig();
         this.loadAuditLog();
+        // Hydrate the recent-actions MRU from its persisted slot. Without
+        // this the command palette shows no recents after a reload and the
+        // first trackCommandUsage() would overwrite the stored list with a
+        // single entry (the legacyMigration work that carries the old
+        // `${prefix}_recent_actions` key forward would migrate data that is
+        // never read).
+        this.loadRecentActions();
     }
 
     get tabId(): string {

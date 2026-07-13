@@ -1,0 +1,12 @@
+{
+ "title": "Agenda week numbers use getISOWeek unconditionally — wrong week numbering for Sunday-start locales like en-US",
+ "file": "lib/components/dateTime/scheduler/AgendaView.tsx:81",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "`{strings.weekAbbrev} {getISOWeek(day)}` (:81). ISO weeks are Monday-based with a Jan-4 rule; the rest of the calendar honours `weekStartsOn`/`Intl.Locale.weekInfo`. For a US user the agenda shows ISO week numbers that disagree with the Sunday-based weeks the month/week views draw (e.g. a Sunday is labelled with the previous week's number), and AgendaView does not even receive weekStartsOn to correct it.",
+ "recommendation": "Pass weekStartsOn into AgendaView and use date-fns `getWeek(day, { weekStartsOn, firstWeekContainsDate: weekStartsOn === 1 ? 4 : 1 })`, or hide the week label for non-ISO week starts.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 323
+}

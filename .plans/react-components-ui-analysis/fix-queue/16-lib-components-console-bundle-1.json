@@ -1,0 +1,45 @@
+{
+ "component": "lib/components/console (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "major": 3
+ },
+ "findings": [
+  {
+   "title": "Terminal never enables or exposes xterm.js screenReaderMode — terminal output is invisible to screen readers",
+   "file": "lib/components/console/terminal/XtermTerminal.tsx:75",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "`new Xterm({ fontFamily: FONT_FAMILY, fontSize, cursorBlink: true, convertEol: true, theme: themeColors, allowProposedApi: false })` (lines 75-82) omits `screenReaderMode`, and TerminalProps (Terminal.tsx:18-33) offers no way for a consumer to turn it on. Without screenReaderMode xterm renders to canvas only and maintains no accessibility tree/live region, so all terminal output is unreadable by assistive technology in every consumer (ConsoleManager panes included).",
+   "recommendation": "Add a `screenReaderMode?: boolean` prop threaded into the Xterm options (settable live via `term.options.screenReaderMode`), and consider defaulting it on when the user agent signals AT (or expose a global toggle via MowsContext settings, as VS Code does with its accessibility mode).",
+   "source": "a11y:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 66
+  },
+  {
+   "title": "MachineMonitor websocket remount key is the constant 'ws-instance' — swapping WebSocket instances is silently a no-op",
+   "file": "lib/components/console/machineMonitor/MachineMonitor.tsx:105",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "`key={props.websocket ? `ws-instance` : (props.url ?? `__idle__`)}` — the component's own comment (lines 95-102) explains that react-vnc captures `url`/`websocket` in refs on first mount with an empty dep array, so 'We remount the inner monitor by keying it on the connection identity (url or the WebSocket reference)'. But for the websocket branch the key is a fixed string, not the reference identity: a consumer replacing WebSocket A with WebSocket B gets no remount, so react-vnc keeps using the captured old (possibly dead) socket — the monitor silently stays on the previous machine or a closed connection.",
+   "recommendation": "Track websocket identity: keep an instance counter or WeakMap<WebSocket, id> (e.g. increment a module-level id per new socket seen via usePrevious/ref comparison) and use that in the key, e.g. `key={props.websocket ? `ws-${socketId}` : (props.url ?? `__idle__`)}`. Add a test that swaps the websocket prop and asserts the inner VncScreen remounted.",
+   "source": "react:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 89
+  },
+  {
+   "title": "LogView renders and re-filters the entire lines array unvirtualized on every update, with index keys",
+   "file": "lib/components/console/logView/LogView.tsx:82",
+   "severity": "major",
+   "category": "PERF",
+   "evidence": "`const filtered = lowerSearch ? lines.filter((line) => line.toLowerCase().includes(lowerSearch)) : lines;` runs in render (81-84) with no memoization, and `filtered.map((line, i) => (<li key={i} ...>` (127-135) materializes one DOM node per line with no virtualization. A streaming log (the component's purpose — 'The log lines to display, in arrival order') produces a new `lines` array per append, so PureComponent always re-renders, re-lowercases every line while a filter is active, and reconciles the full list per appended line — O(n) work per line, O(n²) over a session. With tens of thousands of lines the tab becomes sluggish; typing in the filter lowercases the whole corpus per keystroke. `key={i}` additionally makes every row 'change' when a filter drops a leading line.",
+   "recommendation": "Virtualize the list (react-window is already a dependency for Chat) or at minimum memoize the filtered array (cache by (lines, lowerSearch)) and precompute lowercase once per line. Key rows by a stable identity (line index in the ORIGINAL array, e.g. keep (originalIndex, text) pairs) instead of the filtered index.",
+   "source": "react:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 91
+  }
+ ]
+}

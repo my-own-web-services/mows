@@ -65,6 +65,16 @@ export class HotkeyManager {
     private hotkeyConfig: HotkeyConfig;
     private config: HotkeyManagerConfig;
     private slot: HotkeyConfigSlot;
+    /** Bound `keydown` handler, kept as a field so {@link destroy} can
+     * remove exactly the listener {@link attach} added. `undefined` while
+     * detached — its presence also makes `attach()` idempotent. */
+    private keydownHandler?: (event: KeyboardEvent) => void;
+    /** Listeners notified whenever the hotkey config mutates (bind / reset /
+     * delete). Lets UI (KeyboardShortcutEditor, ActionDisplay) stay in sync
+     * with changes made from anywhere — a second editor instance, settings
+     * import, undo of a hotkey change — instead of relying on `forceUpdate`
+     * after the component's own mutations only. */
+    private listeners = new Set<() => void>();
 
     constructor(actionManager: ActionManager, config: HotkeyManagerConfig) {
         this.actionManager = actionManager;
@@ -72,11 +82,27 @@ export class HotkeyManager {
         this.slot = resolveHotkeyConfigSlot(config);
         this.hotkeyConfig = this.loadHotkeyConfig();
         this.mergeWithDefaultHotkeys();
+        // NOTE: the global `document` listener is intentionally NOT attached
+        // in the constructor. React StrictMode double-invokes class
+        // constructors in dev, which would register two listeners and
+        // dispatch every hotkey twice. Attachment is deferred to `attach()`,
+        // called from the provider's `componentDidMount`, and torn down in
+        // `destroy()` from `componentWillUnmount`.
+    }
 
-        // Embedding apps can opt out of the global hotkey listener entirely.
-        if (config.globalListener === false) return;
+    /**
+     * Attach the global `document` keydown listener. Idempotent — a second
+     * call while already attached is a no-op, so StrictMode's
+     * mount→unmount→remount and repeated `componentDidMount`s cannot
+     * double-register. Respects `config.globalListener === false`
+     * (embedding apps that keep native `mod+z` etc.).
+     */
+    attach = (): void => {
+        if (this.config.globalListener === false) return;
+        if (this.keydownHandler) return;
+        if (typeof document === `undefined`) return;
 
-        document.addEventListener(`keydown`, (event) => {
+        this.keydownHandler = (event: KeyboardEvent) => {
             // Don't hijack keys while the user is typing in an editable element
             // (text field / textarea / contenteditable). Otherwise app-wide
             // hotkeys like `mod+z` would steal native undo from inputs. App
@@ -93,8 +119,37 @@ export class HotkeyManager {
                 // hotkey-dispatched action sees `NO_MODIFIERS`.
                 this.actionManager.dispatchAction(actionId, event);
             }
-        });
-    }
+        };
+        document.addEventListener(`keydown`, this.keydownHandler);
+    };
+
+    /**
+     * Remove the global keydown listener. Call from the provider's
+     * `componentWillUnmount` so an unmount/remount (tests, HMR, embedded
+     * apps) never leaves a listener dispatching into a dead manager.
+     */
+    destroy = (): void => {
+        if (this.keydownHandler && typeof document !== `undefined`) {
+            document.removeEventListener(`keydown`, this.keydownHandler);
+        }
+        this.keydownHandler = undefined;
+    };
+
+    /**
+     * Subscribe to hotkey-config mutations. Returns an unsubscribe function.
+     * Mirrors `SettingsManager.subscribe` so React views can wire it into
+     * `useSyncExternalStore` or a class-component `forceUpdate` bridge.
+     */
+    subscribe = (listener: () => void): (() => void) => {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
+    };
+
+    private notify = (): void => {
+        this.listeners.forEach((listener) => listener());
+    };
 
     getActionByHotkey = (keyCombo: string): string | null => {
         for (const actionId in this.hotkeyConfig) {
@@ -109,12 +164,48 @@ export class HotkeyManager {
         return this.hotkeyConfig[actionId]?.keyCombinations || [];
     };
 
-    updateHotkey = (actionId: string, newKeys: string[]): void => {
-        if (!this.hotkeyConfig[actionId]) {
-            this.hotkeyConfig[actionId] = { keyCombinations: [] };
+    /**
+     * Return every OTHER actionId already bound to `combo`, so a caller (or
+     * this manager) can surface a collision instead of letting one binding
+     * silently shadow the other by object-key iteration order. `dispatch`
+     * (via {@link getActionByHotkey}) only ever fires the first match, so an
+     * unresolved conflict means one action never triggers.
+     */
+    getConflictingActionIds = (combo: string, excludeActionId?: string): string[] => {
+        const conflicts: string[] = [];
+        for (const actionId in this.hotkeyConfig) {
+            if (actionId === excludeActionId) continue;
+            if (this.hotkeyConfig[actionId].keyCombinations?.includes(combo)) {
+                conflicts.push(actionId);
+            }
         }
-        this.hotkeyConfig[actionId].keyCombinations = newKeys;
+        return conflicts;
+    };
+
+    updateHotkey = (actionId: string, newKeys: string[]): void => {
+        // A rebinding that reuses a combo already bound elsewhere would make
+        // one of the two actions silently unreachable (dispatch fires only the
+        // first match). The KeyboardShortcutEditor guards this in its own UI,
+        // but a programmatic caller doesn't — warn so the collision is
+        // debuggable rather than invisible.
+        for (const combo of newKeys) {
+            const conflicts = this.getConflictingActionIds(combo, actionId);
+            if (conflicts.length > 0) {
+                log.warn(
+                    `Hotkey conflict: "${combo}" assigned to "${actionId}" is already bound to ${conflicts
+                        .map((id) => `"${id}"`)
+                        .join(`, `)}; only one will fire.`
+                );
+            }
+        }
+
+        // Assign a fresh entry object instead of mutating the existing one:
+        // after `mergeWithDefaultHotkeys` an entry can still be the very object
+        // held in `config.defaultHotkeys`, so mutating it in place would
+        // corrupt the default we diff against in `computeUserOverrides`.
+        this.hotkeyConfig[actionId] = { keyCombinations: newKeys };
         this.saveHotkeyConfig(this.hotkeyConfig);
+        this.notify();
     };
 
     resetActionHotkeysToDefault = (actionId: string): void => {
@@ -126,11 +217,13 @@ export class HotkeyManager {
             delete this.hotkeyConfig[actionId];
         }
         this.saveHotkeyConfig(this.hotkeyConfig);
+        this.notify();
     };
 
     resetAllToDefaults = (): void => {
         this.hotkeyConfig = { ...this.config.defaultHotkeys };
         this.saveHotkeyConfig(this.hotkeyConfig);
+        this.notify();
     };
 
     formatKeyCombo(event: KeyboardEvent | React.KeyboardEvent): string {
@@ -169,13 +262,61 @@ export class HotkeyManager {
     };
 
     mergeWithDefaultHotkeys = (): void => {
+        // In-memory config is the effective merge (defaults ← user overrides)
+        // so lookups (getActionByHotkey / getHotkeysByActionId) see the full
+        // set. Crucially we do NOT persist here: the old code wrote the full
+        // merged map on every startup, which froze the stored defaults — any
+        // later change to a default binding for an existing actionId was
+        // permanently shadowed by the persisted copy and never reached existing
+        // users. Only user overrides are persisted (see saveHotkeyConfig), and
+        // defaults are re-merged at load time.
         this.hotkeyConfig = { ...this.config.defaultHotkeys, ...this.hotkeyConfig };
-        this.saveHotkeyConfig(this.hotkeyConfig);
+        this.warnOnMergeConflicts();
     };
 
-    private saveHotkeyConfig = (hotkeyConfig: HotkeyConfig): void => {
-        log.debug(`Saving custom hotkey config:`, hotkeyConfig);
-        this.slot.set(hotkeyConfig);
+    /** Log once for every key combination shared by two or more actionIds in
+     * the effective config, so a default/override collision is discoverable
+     * instead of being resolved invisibly by object-key iteration order. */
+    private warnOnMergeConflicts = (): void => {
+        const comboOwners = new Map<string, string[]>();
+        for (const actionId in this.hotkeyConfig) {
+            for (const combo of this.hotkeyConfig[actionId].keyCombinations ?? []) {
+                const owners = comboOwners.get(combo) ?? [];
+                owners.push(actionId);
+                comboOwners.set(combo, owners);
+            }
+        }
+        for (const [combo, owners] of comboOwners) {
+            if (owners.length > 1) {
+                log.warn(
+                    `Hotkey conflict: "${combo}" is bound to ${owners
+                        .map((id) => `"${id}"`)
+                        .join(`, `)}; only the first will fire.`
+                );
+            }
+        }
+    };
+
+    /** Persist ONLY the user's overrides (entries that differ from the shipped
+     * defaults), not the full merged map. Merging defaults at read time means a
+     * future change to a default binding reaches existing users instead of
+     * being shadowed by a stale persisted default. */
+    private saveHotkeyConfig = (mergedConfig: HotkeyConfig): void => {
+        const overrides = this.computeUserOverrides(mergedConfig);
+        log.debug(`Saving user hotkey overrides:`, overrides);
+        this.slot.set(overrides);
+    };
+
+    private computeUserOverrides = (merged: HotkeyConfig): HotkeyConfig => {
+        const defaults = this.config.defaultHotkeys;
+        const overrides: HotkeyConfig = {};
+        for (const actionId in merged) {
+            const def = defaults[actionId];
+            if (!def || !combosEqual(def.keyCombinations, merged[actionId].keyCombinations)) {
+                overrides[actionId] = merged[actionId];
+            }
+        }
+        return overrides;
     };
 
     private loadHotkeyConfig = (): HotkeyConfig => {
@@ -189,6 +330,16 @@ export class HotkeyManager {
         }
     };
 }
+
+/** Order-insensitive equality of two keyCombination arrays. Used to decide
+ * whether a merged entry still matches its shipped default (and so should be
+ * omitted from the persisted user-override set). */
+const combosEqual = (a: string[] | undefined, b: string[] | undefined): boolean => {
+    const left = [...(a ?? [])].sort();
+    const right = [...(b ?? [])].sort();
+    if (left.length !== right.length) return false;
+    return left.every((combo, index) => combo === right[index]);
+};
 
 /**
  * Pick the right slot implementation from the manager config. New

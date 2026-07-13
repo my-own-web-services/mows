@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { computeMove, snapMinutes } from "./dragMath";
 
@@ -15,7 +15,6 @@ describe(`dragMath`, () => {
         const move = computeMove(item, new Date(2026, 5, 18), 14 * 60 + 7, 0, 30, 0, 24);
         expect(move.start).toEqual(new Date(2026, 5, 18, 14, 0));
         expect(move.end).toEqual(new Date(2026, 5, 18, 15, 0));
-        expect(move.allDay).toBe(false);
     });
 
     it(`keeps the grab offset so the block doesn't jump under the cursor`, () => {
@@ -32,5 +31,28 @@ describe(`dragMath`, () => {
         expect(late.start.getHours()).toBe(23); // a 1h item can't start at 23:30
         const early = computeMove(item, new Date(2026, 5, 16), -120, 0, 30, 8, 20);
         expect(early.start.getHours()).toBe(8); // can't start before minHour
+    });
+
+    // Dropping at a wall-clock time on a DST-transition day must land on that
+    // wall-clock time. A `startOfDay + ms` construction would be off by the
+    // DST offset (10:00 would become 09:00) on the 23h spring-forward day.
+    describe(`across a DST spring-forward day (Europe/Berlin)`, () => {
+        const origTZ = process.env.TZ;
+        beforeAll(() => {
+            process.env.TZ = `Europe/Berlin`;
+        });
+        afterAll(() => {
+            process.env.TZ = origTZ;
+        });
+
+        it(`lands on the intended wall-clock time`, () => {
+            const item = { start: new Date(2026, 2, 28, 9, 0), end: new Date(2026, 2, 28, 10, 0) };
+            // 2026-03-29 is the 23h day; drop at wall-clock 10:00.
+            const move = computeMove(item, new Date(2026, 2, 29), 10 * 60, 0, 30, 0, 24);
+            expect(move.start.getHours()).toBe(10);
+            expect(move.start.getMinutes()).toBe(0);
+            expect(move.start.getDate()).toBe(29);
+            expect(move.end.getTime() - move.start.getTime()).toBe(60 * 60_000);
+        });
     });
 });

@@ -1,0 +1,110 @@
+{
+ "component": "lib/components/console/consoleManager",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 6,
+  "info": 2
+ },
+ "findings": [
+  {
+   "title": "Sub-44px interactive targets throughout console/files surfaces without documented exemption",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:924",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "ConsoleManager per-row Split/Kill buttons are `size-4` = 16x16px (lines 924, 941), toolbar +/chevron buttons are `size-6` = 24px (lines 994, 1006), tab rows are `h-[22px]` (line 830). PlaybackRateControl preset chips are `h-7` = 28px (line 196) and its trigger defaults to `icon-sm` = 32px (line 112). LogView's clear button is size `sm` = 32px (LogView.tsx:106). Project rule 6 requires >=44px touch targets or a documented exemption; the VSCode-parity comments document visual intent but not an accessibility exemption, and none of these have expanded hit areas.",
+   "recommendation": "Expand hit areas without changing visuals (e.g. `before:absolute before:-inset-2` pseudo-element hit extension, or min-h/min-w on an invisible padding box), or add an explicit documented exemption per surface stating why dense VSCode-style chrome is exempt and what the keyboard/AT alternative is.",
+   "source": "a11y:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 68
+  },
+  {
+   "title": "ConsoleManager ARIA tabs wiring incomplete: no tabpanel roles, no aria-controls, unlabeled rename input",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:1040",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "The list is `role={`tablist`} aria-orientation={`vertical`}` (lines 1040-1042) and rows are `role={`tab`}` (line 814), but tabs have no `id`/`aria-controls` and the content panes (lines 1102-1114) are plain divs toggled with `aria-hidden={group.id !== activeGroupId}` — no `role=\"tabpanel\"`/`aria-labelledby`, so AT cannot associate a tab with its terminal pane. The rename `<Input defaultValue={tab.name} ...>` (lines 870-894) has no aria-label, so it announces as an unnamed edit field.",
+   "recommendation": "Give each tab an id and `aria-controls` pointing at its group pane; mark the active pane `role=\"tabpanel\" aria-labelledby={tabId}`. Add `aria-label={cmLabels.rename}` (or a dedicated translated 'Terminal name' label) to the rename Input.",
+   "source": "a11y:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 69
+  },
+  {
+   "title": "Box-drawing characters (┌ ├ └) used as split-group icons instead of lucide icons",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:257",
+   "severity": "info",
+   "category": "RULES",
+   "evidence": "`groupPrefix` returns the literal strings `┌ ` / `├ ` / `└ ` (lines 257-262), rendered as a visual tree indicator in each tab row (lines 855-861). Project rule 5 forbids ASCII/Unicode symbols as icons (lucide-react only). Mitigations: the span is aria-hidden, and the choice is deliberately documented as VSCode source parity (header comment lines 43-45) — reporting because the rule allows no exemption as written.",
+   "recommendation": "Either replace with a CSS-drawn tree indent/border (or lucide CornerDownRight-style glyphs), or record an explicit documented exemption for VSCode terminal-list parity in ConsoleManager.md so the rule violation is intentional and auditable.",
+   "source": "a11y:files-chat-list-console",
+   "mergedSources": [
+    "a11y:files-chat-list-console",
+    "visual:files-chat-list-console"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 76
+  },
+  {
+   "title": "ConsoleManager hardcodes toolbar labels and empty states despite already consuming context.t.consoleManager",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:991",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "The component reads `this.context?.t.consoleManager` for row actions (line 803), but four other user-facing strings are hardcoded English: `aria-label={`New ${defaultType.label}`}` + matching title (991-992), `aria-label={`Open new console of a specific type`}` (1005), the tab-list empty state `No terminals` (1050), and the content-area empty state `No terminals open — press + to start one.` (1093). The `consoleManager` translation section (languages.ts:150-156) only defines split/kill/rename/splitTerminal/killTerminal — the keys for these strings simply don't exist.",
+   "recommendation": "Extend the `consoleManager` section with `newConsole`, `openNewConsoleOfType`, `noTerminals`, `noTerminalsOpen` keys in both en-US and de, and route all four strings through `cmLabels` (including the no-context English fallback object at line 803).",
+   "source": "visual:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 78
+  },
+  {
+   "title": "ConsoleManager row hover reveals action buttons via hidden→flex, shifting the tab label (rule 3)",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:912",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`className={`ml-auto hidden shrink-0 items-center gap-0.5 group-hover/console-row:flex ...`}` inserts two buttons into the row's flex flow on hover; the tab name span is `min-w-0 flex-1 truncate` (line 897), so hovering a row re-truncates/reflows the label text — an in-row layout shift on hover. The sibling Chat/MessageRow action bar does this correctly with `absolute ... opacity-0 ... group-hover/message:opacity-100 transition-opacity` (MessageRow.tsx:623,745), which never shifts content.",
+   "recommendation": "Reserve the action-bar space permanently (render always, toggle `opacity-0/opacity-100` + `pointer-events-none/auto`), or absolutely position the bar over the row end like MessageRow does. Also fixes the keyboard focus-within lockout from the a11y finding.",
+   "source": "visual:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 79
+  },
+  {
+   "title": "ConsoleType.render is documented 'called once per terminal' but is invoked on every ConsoleManager render pass",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:766",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "Doc comments promise a factory contract: lines 61-66 'The render callback is invoked once per terminal' and line 83 'Render the terminal's body. Called once per terminal instance.' In reality `{type.render({ tabId: node.tabId })}` (line 766) executes inside renderGroupContent on every render — including every dropIndicator setState during drag-over (handleRowDragOver, 621-640), every setActiveTab, and every rename keystroke re-render. A consumer that trusts the contract and allocates resources in render (e.g. `render: ({tabId}) => { const ws = new WebSocket(...); return <Terminal .../> }`) will open one socket per re-render. It also silently remounts everything if the consumer returns a locally-defined component type.",
+   "recommendation": "Either fix the contract to match reality ('called on every render; must be pure — allocate resources inside the returned component') or actually memoize: cache the ReactNode per tabId (e.g. `renderedBodies: Map<string, ReactNode>` populated once per tab lifetime) so the callback truly runs once. Prefer fixing the docs + adding a memo cache, and add a test counting render-callback invocations across a drag interaction.",
+   "source": "react:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 87
+  },
+  {
+   "title": "ConsoleManager persistence bypasses MowsContext.storagePrefix with a hardcoded 'mows:console:' key",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:332",
+   "severity": "info",
+   "category": "REACT",
+   "evidence": "`const buildStorageKey = (persistenceKey) => `mows:console:${persistenceKey}`;` (332-333) reads/writes localStorage directly instead of the context-provided `storagePrefix` namespacing that the rest of the library uses ('App-specific localStorage namespacing is driven by the required storagePrefix prop', CLAUDE.md). The comment (326-331) explains the constructor-hydration constraint, but the consequence stands: two MOWS apps on the same origin using the same `persistenceKey` will read each other's console layouts, and the mitigation is pushed to callers ('should embed their app name in persistenceKey') where nothing enforces it.",
+   "recommendation": "Since `static contextType` is available from componentDidMount, reconcile in two phases: hydrate optimistically in the constructor from the unprefixed key, then on mount re-read under `${context.storagePrefix}:console:${persistenceKey}` (migrating the legacy key), and do all writes under the prefixed key. Alternatively require the prefix as a prop so the key is computable at construct time.",
+   "source": "react:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 97
+  },
+  {
+   "title": "Scattered hardcoded English aria-labels/titles across ConsoleManager, ButtonSelect, LocationPicker, Chat MessageRow and ui/ primitives",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:991",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "ConsoleManager.tsx:991 `aria-label={`New ${defaultType.label}`}` and :1005 `aria-label={`Open new console of a specific type`}` escape the existing `consoleManager` translation section. Also: ButtonSelect.tsx:46 `aria-label={`Button group`}`; LocationPicker.tsx:281 `aria-label={`Clear picked location`}`; chat/Chat/MessageRow.tsx:497 `aria-label={`More`}` (ChatStrings has no key for it); ui/sidebar.tsx:410 `title={`Drag to resize · double-click to reset`}`, :461/:464 `Toggle Sidebar`; ui/calendar.tsx:320/338/353-354 `Previous years`/`Next years`/`Close year picker`; ui/dialog.tsx:65 and ui/sheet.tsx:69 sr-only `Close`. All are announced to screen-reader users in English regardless of locale (rule 4).",
+   "recommendation": "Route library-component labels through BaseTranslation sections; for ui/ primitives add optional label props with translated defaults injected by the wrapping components, or a small `ui` translation section.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 167
+  }
+ ]
+}

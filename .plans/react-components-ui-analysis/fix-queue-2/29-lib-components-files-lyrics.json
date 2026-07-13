@@ -1,0 +1,49 @@
+{
+ "component": "lib/components/files/lyrics",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 3
+ },
+ "findings": [
+  {
+   "title": "Lyrics: every clickable line is a tabIndex=0 tab stop — a long song injects hundreds of tab stops",
+   "file": "lib/components/files/lyrics/Lyrics.tsx:230",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "When onSeek is set, every `<li>` gets `role: `button`, tabIndex: 0` (lines 230-243). Typical LRC files have 50-200+ lines, so a keyboard user tabbing from the audio player to the next control must press Tab once per lyric line. The only focus indicator is `focus-visible:bg-accent ... focus-visible:outline-none` (line 214) — a background-tint-only replacement that is weak against the hover style which is identical (`hover:bg-accent`).",
+   "recommendation": "Use a roving-tabindex listbox/grid pattern: one tab stop for the lyrics container, ArrowUp/ArrowDown to move an active descendant between lines, Enter/Space to seek. Add a distinct focus-visible ring (e.g. `focus-visible:ring-2 focus-visible:ring-ring`) so keyboard focus is distinguishable from hover.",
+   "source": "a11y:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 67
+  },
+  {
+   "title": "Lyrics auto-scroll animates on every line advance without respecting prefers-reduced-motion",
+   "file": "lib/components/files/lyrics/Lyrics.tsx:95",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`container.scrollTo({ top: ..., behavior: `smooth` })` (line 95) plus the `scroll-smooth` class on the scroll container (line 158) fire on every active-line change — i.e. continuously for the whole duration of playback. CSS `scroll-behavior: smooth` and scrollTo smooth are not automatically disabled by prefers-reduced-motion, violating project rule 9 for users with vestibular disorders.",
+   "recommendation": "Query `window.matchMedia(\"(prefers-reduced-motion: reduce)\")` and use `behavior: \"auto\"` (and drop `scroll-smooth`, or gate it behind `motion-safe:scroll-smooth`) when reduction is requested.",
+   "source": "a11y:files-chat-list-console",
+   "mergedSources": [
+    "a11y:files-chat-list-console",
+    "visual:files-chat-list-console"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 71
+  },
+  {
+   "title": "Lyrics lines have no overflow handling for long unbreakable words",
+   "file": "lib/components/files/lyrics/Lyrics.tsx:209",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`lineClasses` (lines 209-215) is `rounded-sm px-2 py-1 text-sm ...` with no `break-words`/`overflow-hidden`, and the outer `.Lyrics` card (lines 144-149) has no overflow clipping either. In the `compact` variant the scroll container div isn't `overflow-y-auto` (line 156-159), so a long unbreakable token in an LRC file (URL, ASCII art, corrupted line) escapes the rounded border horizontally; in `scrolling` it forces a horizontal scrollbar inside the panel. Rule 7 requires overflow handling on all dynamic text — LRC content is fully user-generated.",
+   "recommendation": "Add `break-words` (or `[overflow-wrap:anywhere]`) to the line `<li>` classes and `overflow-hidden` to the outer `.Lyrics` container.",
+   "source": "visual:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 82
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "title": "ConsoleManager hardcodes toolbar labels and empty states despite already consuming context.t.consoleManager",
+ "file": "lib/components/console/consoleManager/ConsoleManager.tsx:991",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "The component reads `this.context?.t.consoleManager` for row actions (line 803), but four other user-facing strings are hardcoded English: `aria-label={`New ${defaultType.label}`}` + matching title (991-992), `aria-label={`Open new console of a specific type`}` (1005), the tab-list empty state `No terminals` (1050), and the content-area empty state `No terminals open — press + to start one.` (1093). The `consoleManager` translation section (languages.ts:150-156) only defines split/kill/rename/splitTerminal/killTerminal — the keys for these strings simply don't exist.",
+ "recommendation": "Extend the `consoleManager` section with `newConsole`, `openNewConsoleOfType`, `noTerminals`, `noTerminalsOpen` keys in both en-US and de, and route all four strings through `cmLabels` (including the no-context English fallback object at line 803).",
+ "source": "visual:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 78
+}

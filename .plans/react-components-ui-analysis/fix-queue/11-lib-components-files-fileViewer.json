@@ -1,0 +1,57 @@
+{
+ "component": "lib/components/files/fileViewer",
+ "sharedRisk": false,
+ "counts": {
+  "major": 4
+ },
+ "findings": [
+  {
+   "title": "AudioContext / volume-boost graph is never closed on unmount despite comment claiming it is",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:225",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "Field doc at line 154-155 states \"The AudioContext is owned by this instance and closed on unmount.\" but componentWillUnmount (lines 225-242) only clears hideTimer, listeners, frameGrabber and the shaka player — `this.audioContext.close()` is never called and audioContext/mediaElementSource/compressorNode/gainNode are never released. Browsers cap concurrent AudioContexts (Chrome ~6 per tab historically); repeated mount/unmount of boosted players exhausts them, after which ensureGainNode fails and volume boost silently stops working, plus the audio hardware stays held.",
+   "recommendation": "In componentWillUnmount: `if (this.audioContext) void this.audioContext.close();` then null out the node references, matching the documented contract.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 260
+  },
+  {
+   "title": "Hardcoded crossOrigin=\"anonymous\" on the main <video> breaks playback of CORS-less cross-origin sources",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:770",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "`crossOrigin={`anonymous`}` with the comment \"Cross-origin sources that don't return CORS headers still play — the capture just fails gracefully\". That claim is wrong for progressive playback: with crossorigin=\"anonymous\" the media fetch is a CORS-mode request, and a cross-origin server that omits Access-Control-Allow-Origin causes the load itself to fail (MEDIA_ERR_SRC_NOT_SUPPORTED) — the video does not play at all. This affects both the native fallback (src set directly) and Shaka's src= mode for plain video/*. FileViewer's contract explicitly makes URL resolution the consumer's responsibility, so cross-origin CDN URLs are an expected input.",
+   "recommendation": "Only set crossOrigin when capture is actually viable (e.g. same-origin src or an opt-in prop like `corsCapture`), or retry the load without crossOrigin on a media error and permanently set captureBlocked in that session. Fix the misleading comment.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 261
+  },
+  {
+   "title": "Wrapper-level onKeyDown has no target guard — hijacks keys from focused control-bar widgets",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:700",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "handleKeyDown on the wrapper div resolves shortcuts and calls `e.preventDefault()` for any bubbled keydown, without checking `e.target` (unlike handleSurfaceClick at line 687-688 which does). Keydowns from ControlBar children bubble up (ControlBar stops propagation only for click/pointerdown, ControlBar.tsx:391-392). Consequences: Space on the focused Mute/Fullscreen Button is intercepted as togglePlay and the preventDefault suppresses the button's native Space activation; ArrowLeft/ArrowRight on the focused seek/volume Slider thumb triggers both Radix's own value change AND seekBy(±5)/volume delta — a double action; character keys typed inside the portaled quality/captions menus (React portals bubble synthetic events) trigger fullscreen/mute/captions toggles.",
+   "recommendation": "In handleKeyDown, bail out unless `e.target === e.currentTarget || e.target === this.videoRef.current` (mirroring handleSurfaceClick), or stopPropagation for keydown at the ControlBar boundary.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 262
+  },
+  {
+   "title": "Auto-hidden control bar stays keyboard-focusable while invisible and keyboard input never re-reveals it",
+   "file": "lib/components/files/fileViewer/formats/videoViewer/ControlBar.tsx:396",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "When hidden, the toolbar only gets `pointer-events-none opacity-0` — all buttons, sliders and menu triggers remain in the tab order, so a keyboard user tabs through invisible controls with an invisible focus ring (violates rule 6: visible focus indicator). Controls are re-shown exclusively via pointer events (VideoViewer.tsx:683-685 onPointerMove/onPointerLeave); handleKeyDown never calls showControls and there is no onFocus handler, so during playback a keyboard-only user permanently loses the control bar 2.5 s after playback starts.",
+   "recommendation": "Add `inert` (or visibility:hidden via a delayed class) to the hidden toolbar so it leaves the tab order, and call showControls() from handleKeyDown and from a focus-within handler so keyboard interaction reveals the controls like pointer movement does.",
+   "source": "deep:fileViewer",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 263
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "title": "FileViewer fallback renders unbounded dynamic text with no overflow handling",
+ "file": "lib/components/files/fileViewer/FileViewer.tsx:81",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "`return fallback ?? <span>{name}</span>;` — `name` is arbitrary user file-name text rendered inside the h-full/w-full wrapper without truncate/line-clamp/overflow-hidden (rule 7: dynamic text needs overflow handling). A long unbreakable filename overflows the viewer bounds, e.g. inside ResourceList grid cells where FileViewer is designed to be embedded.",
+ "recommendation": "Render the fallback as `<span className=\"block max-w-full truncate\" title={name}>{name}</span>` (plus centering), so consumer layouts can't be broken by long names.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 270
+}

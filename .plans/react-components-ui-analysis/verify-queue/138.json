@@ -1,0 +1,12 @@
+{
+ "title": "Dead Tailwind v4 classes: v3 `[--var]` shorthand no longer compiles — Select loses its viewport max-height",
+ "file": "lib/components/ui/select.tsx:76",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "Verified in the built dist/assets/main.css: `.max-h-\\[--radix-select-content-available-height\\]{max-height:--radix-select-content-available-height}` — the value lacks `var()`, is invalid CSS, and is dropped by the browser. So SelectContent has NO max-height: long option lists overflow the viewport and the scroll-up/down buttons never engage (keyboard users can't reach off-screen items). Same dead pattern: `origin-[--radix-*-transform-origin]` in select.tsx:76, dropdown-menu.tsx:48+67, context-menu.tsx:47+64, tooltip.tsx:21, popover.tsx:22, hover-card.tsx:19 (zoom animations scale from the wrong origin), and sidebar.tsx:862 `max-w-[--skeleton-width]` (skeleton width randomisation is a no-op). Note the codebase already uses the correct v4 syntax elsewhere (`w-(--sidebar-width)`).",
+ "recommendation": "Replace every `-[--foo]` with the Tailwind v4 parenthesis syntax `-(--foo)` (or explicit `[var(--foo)]`), then grep-gate it: add an ESLint no-restricted-syntax rule or CI grep for `-\\[--` in class strings.",
+ "source": "a11y:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 138
+}

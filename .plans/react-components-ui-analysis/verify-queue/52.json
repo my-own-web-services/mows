@@ -1,0 +1,12 @@
+{
+ "title": "SettingsPanel scroll-spy permanently breaks after toggling to JSON view and back (IntersectionObserver bound to stale DOM)",
+ "file": "lib/components/settings/settingsPanel/SettingsPanel.tsx:224",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "The IntersectionObserver effect (`useEffect(() => { const root = scrollContainerRef.current; ... sections.forEach((s) => { const el = root.querySelector(...); if (el) observer.observe(el); }); ... }, [sections]);`) depends only on `sections`, but the observed `<section data-section-id>` elements and the `scrollContainerRef` container only exist while `mode === \\`form\\``. Toggling to the JSON tab unmounts them; toggling back mounts NEW elements, yet the effect never re-runs (sections identity is unchanged), so the observer keeps watching detached nodes. The sidebar's active-section highlight then never updates on scroll again until language/appGroups change.",
+ "recommendation": "Add `mode` to the dependency array (and early-return when `mode !== \\`form\\``), or attach the observer via a ref callback on the scroll container so it re-binds whenever the form-mode DOM remounts.",
+ "source": "react:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 52
+}

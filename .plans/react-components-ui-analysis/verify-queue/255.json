@@ -1,0 +1,12 @@
+{
+ "title": "Two different slider-row patterns inside one component: raw Slider+span rows vs SliderField",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:3048",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "AdjustmentsPanel (lines 3553-3582) and the spot panel (2721-2771) use the new `SliderField` (label above, scrubbable/click-editable value, double-click reset). CensorPanel's blur/brush sliders (3002-3080) and StraightenPanel's rotation slider (3454-3469) instead hand-roll `<span>{label}</span><Slider/><span>{value}</span>` rows — the value text there is inert while the visually identical value text two tabs away is editable/scrubbable, and the layout (label left vs label top) differs between tabs of the same sidebar.",
+ "recommendation": "Convert the blur-strength, brush size/feather, and rotation rows to `SliderField` (it already supports format/parse for the px and degree displays), so every slider in the editor has the same affordances.",
+ "source": "deep:imageEditor-ux",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 255
+}

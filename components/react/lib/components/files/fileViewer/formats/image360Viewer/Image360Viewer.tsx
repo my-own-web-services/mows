@@ -2,13 +2,21 @@ import { Viewer } from "@photo-sphere-viewer/core";
 import "@photo-sphere-viewer/core/index.css";
 import {
     MarkersPlugin,
-    type MarkerConfig,
-    type SelectMarkerEvent
+    type events,
+    type MarkerConfig
 } from "@photo-sphere-viewer/markers-plugin";
 import "@photo-sphere-viewer/markers-plugin/index.css";
+import { AlertTriangle } from "lucide-react";
+import * as React from "react";
 import { PureComponent, type CSSProperties, createRef } from "react";
 import { Skeleton } from "../../../../ui/skeleton";
 import { cn } from "../../../../../lib/utils";
+import { MowsContext } from "../../../../../lib/mowsContext/MowsContext";
+
+const DEFAULT_STRINGS = {
+    label: `360° panorama`,
+    loadError: `Panorama failed to load`
+};
 
 /**
  * Marker configuration accepted by `<Image360Viewer>`.
@@ -31,17 +39,23 @@ export interface Image360ViewerProps {
     /**
      * Photo Sphere Viewer "navbar" config. `false` hides it (default),
      * `true` shows the default bar, or pass an array of button ids.
+     *
+     * Read once on mount; changing it later has no effect.
      */
     readonly navbar?: boolean | string[];
     /**
      * Initial zoom level 0..100, where 0 maps to `maxFov` (widest) and 100
      * maps to `minFov` (tightest). Default keeps the initial FOV close to
      * Photo Sphere Viewer's stock 90°.
+     *
+     * Read once on mount; changing it later has no effect.
      */
     readonly defaultZoomLevel?: number;
-    /** Tightest allowed field of view, in degrees. Default 10°. */
+    /** Tightest allowed field of view, in degrees. Default 10°. Read once on
+     * mount; changing it later has no effect. */
     readonly minFov?: number;
-    /** Widest allowed field of view, in degrees. Default 140°. */
+    /** Widest allowed field of view, in degrees. Default 140°. Read once on
+     * mount; changing it later has no effect. */
     readonly maxFov?: number;
     /**
      * Fired whenever the viewer's yaw changes. Receives the bearing in
@@ -76,6 +90,8 @@ export interface Image360ViewerProps {
      * `false` — most documentation use cases prefer a snappy 1:1
      * pointer-to-yaw mapping. Flip to `true` for cinematic walkthroughs
      * where smooth deceleration reads better.
+     *
+     * Read once on mount; changing it later has no effect.
      */
     readonly smoothTransitions?: boolean;
     /**
@@ -99,16 +115,31 @@ interface Image360ViewerState {
      * this `false` — no overlay on first paint.
      */
     readonly isSwitching: boolean;
+    /**
+     * Set when a `src` swap's `setPanorama` rejects. Drives a translated
+     * error overlay so a failed panorama load isn't a silent blank canvas.
+     * Stored as a flag (not a message) so the overlay re-translates when the
+     * app language changes.
+     */
+    readonly loadFailed: boolean;
 }
 
 export default class Image360Viewer extends PureComponent<
     Image360ViewerProps,
     Image360ViewerState
 > {
-    state: Image360ViewerState = { isSwitching: false };
+    // Picks up the translated `image360Viewer` strings when rendered inside a
+    // <MowsProvider>; falls back to the built-in English DEFAULT_STRINGS.
+    static contextType = MowsContext;
+    declare context: React.ContextType<typeof MowsContext>;
+
+    state: Image360ViewerState = { isSwitching: false, loadFailed: false };
 
     private containerRef = createRef<HTMLDivElement>();
     private viewer: Viewer | null = null;
+    // Guards async `setPanorama` continuations: a swap that resolves/rejects
+    // after unmount must not call setState on a dead instance.
+    private mounted = false;
     // True-north offset in degrees, sourced from the panorama's
     // `GPano:PoseHeadingDegrees` XMP tag when present. Refreshed every
     // time PSV finishes loading a panorama; remains 0 when the source
@@ -116,6 +147,7 @@ export default class Image360Viewer extends PureComponent<
     private headingOffsetDeg = 0;
 
     componentDidMount = () => {
+        this.mounted = true;
         if (!this.containerRef.current) return;
         const minFov = this.props.minFov ?? 10;
         const maxFov = this.props.maxFov ?? 140;
@@ -170,7 +202,7 @@ export default class Image360Viewer extends PureComponent<
         markersPlugin?.addEventListener(`select-marker`, this.handleMarkerSelect);
     };
 
-    private handleMarkerSelect = (event: SelectMarkerEvent) => {
+    private handleMarkerSelect = (event: events.SelectMarkerEvent) => {
         const onMarkerClick = this.props.onMarkerClick;
         if (!onMarkerClick) return;
         onMarkerClick(event.marker.config as Image360ViewerMarker);
@@ -211,9 +243,20 @@ export default class Image360Viewer extends PureComponent<
             // regresses. `crossfadeOnSwitch` opts back into PSV's stock
             // cinematic blend and skips the Skeleton overlay.
             const crossfade = this.props.crossfadeOnSwitch === true;
-            if (!crossfade) this.setState({ isSwitching: true });
+            // `crossfade` opts back into PSV's stock blend and skips the
+            // Skeleton, so `isSwitching` stays false; the hard-cut default sets
+            // it true to show the Skeleton. Both branches set the same keys so
+            // the partial satisfies Pick<State, "isSwitching" | "loadFailed">.
+            this.setState({ isSwitching: !crossfade, loadFailed: false });
             const clearSwitching = () => {
+                if (!this.mounted) return;
                 if (!crossfade) this.setState({ isSwitching: false });
+            };
+            const handleSwapError = () => {
+                if (!this.mounted) return;
+                // Surface the failure instead of silently clearing the
+                // Skeleton onto a blank canvas (the old panorama is gone).
+                this.setState({ isSwitching: false, loadFailed: true });
             };
             void this.viewer
                 .setPanorama(this.props.src, {
@@ -221,7 +264,7 @@ export default class Image360Viewer extends PureComponent<
                     showLoader: false
                 })
                 .then(clearSwitching)
-                .catch(clearSwitching);
+                .catch(handleSwapError);
         }
         // Diff the marker list by identity — if the parent passes a new
         // array (e.g. swapped scenes in a virtual tour), refresh the
@@ -241,14 +284,38 @@ export default class Image360Viewer extends PureComponent<
     };
 
     componentWillUnmount = () => {
+        this.mounted = false;
+        // PSV's destroy() calls three.js renderer.dispose(), which frees GPU
+        // bookkeeping but does NOT release the WebGL CONTEXT — it lingers (counting
+        // against the browser's ~16-context cap) until the detached canvas is GC'd.
+        // Repeated mounts (docs navigation + HMR) then exhaust the GPU and the page
+        // goes unresponsive. Force context loss to return the slot immediately. The
+        // three.js WebGLRenderer lives at viewer.renderer.renderer (PSV wraps it);
+        // it's an internal API, so this is best-effort + guarded.
+        const psvRenderer = (
+            this.viewer as unknown as {
+                renderer?: { renderer?: { forceContextLoss?: () => void } };
+            } | null
+        )?.renderer?.renderer;
         this.viewer?.destroy();
+        try {
+            psvRenderer?.forceContextLoss?.();
+        } catch {
+            /* internal PSV/three.js API — best-effort */
+        }
         this.viewer = null;
     };
 
     render = () => {
+        const t = { ...DEFAULT_STRINGS, ...(this.context?.t?.image360Viewer ?? {}) };
         return (
             <div
-                aria-label={this.props.alt}
+                // `role="img"` gives the wrapper a real image role so the
+                // `aria-label` is honoured (aria-label on a role-less generic
+                // <div> is prohibited and ignored by screen readers). Falls
+                // back to a translated default when no `alt` is supplied.
+                role={`img`}
+                aria-label={this.props.alt || t.label}
                 style={{ ...this.props.style }}
                 className={cn(
                     `Image360Viewer relative h-full w-full`,
@@ -272,6 +339,15 @@ export default class Image360Viewer extends PureComponent<
                     // previous panorama immediately so the user reads the
                     // switch as a deliberate cut rather than a blend.
                     <Skeleton className={`absolute inset-0 rounded-none`} />
+                )}
+                {this.state.loadFailed && (
+                    <div
+                        role={`alert`}
+                        className={`absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/90 p-4 text-center text-muted-foreground`}
+                    >
+                        <AlertTriangle className={`size-8 text-destructive`} />
+                        <span className={`block max-w-full truncate text-sm`}>{t.loadError}</span>
+                    </div>
                 )}
             </div>
         );

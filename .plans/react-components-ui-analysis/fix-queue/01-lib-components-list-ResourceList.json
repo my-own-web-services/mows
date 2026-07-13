@@ -1,0 +1,106 @@
+{
+ "component": "lib/components/list/ResourceList",
+ "sharedRisk": false,
+ "counts": {
+  "major": 7,
+  "critical": 1
+ },
+ "findings": [
+  {
+   "title": "ResourceList column-header sort trigger is a clickable <span> with no keyboard access or focus indicator",
+   "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:173",
+   "severity": "major",
+   "category": "RULES",
+   "evidence": "Lines 173-197: `<span className={cn(\\`flex items-center gap-2 ... whitespace-nowrap\\`, disableColumnSorting ? \\`cursor-default\\` : \\`cursor-pointer\\`)} onClick={() => { ... this.setColumSorting(...) }}>` — no role, no tabIndex, no onKeyDown, no focus-visible style, no aria-sort on the header. Violates rule 1 (clickable span without role+tabIndex) and rule 6 (focus indicator + keyboard operability): keyboard and screen-reader users cannot sort ResourceList columns at all, in the central list component used across 7 apps.",
+   "recommendation": "Replace the span with a real button (e.g. `<Button variant=\"ghost\">` or a semantic wrapper) carrying `aria-sort` on the columnheader, Enter/Space activation, and the standard focus-visible ring.",
+   "source": "rules-grep",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 177
+  },
+  {
+   "title": "Unconditional preventDefault on every keydown creates a keyboard trap",
+   "file": "lib/components/list/ResourceList/ResourceList.tsx:775",
+   "severity": "critical",
+   "category": "A11Y",
+   "evidence": "onListKeyDown = async (e) => { e.preventDefault(); this.handleCommonHotkeys(e); ... } attached to the tabbable wrapper (line 967: onKeyDown={this.onListKeyDown} tabIndex={0}). EVERY keydown that bubbles from inside the list is defaultPrevented — including Tab (so keyboard users cannot leave the list: WCAG 2.1.2 keyboard trap), Space activation of the Radix row checkboxes, Ctrl+C copy, F5, etc. The dedicated preventDefault inside handleCommonHotkeys (line 769) shows the intent was to only prevent handled keys.",
+   "recommendation": "Remove the top-level e.preventDefault(). Only call preventDefault for keys the list actually handles (arrows after getSelectedItemsAfterKeypress returns a result, Ctrl/Cmd+A inside handleCommonHotkeys). Add a test asserting Tab keydown on the list is not defaultPrevented.",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "i": 274
+  },
+  {
+   "title": "No list/option ARIA semantics; rows, grid cells, sort headers and checkbox cell are clickable div/span without role or tabIndex",
+   "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:497",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "Cell: <span onClick={onItemClick} ...> (Column.tsx:497); row outer <div onContextMenu draggable> (Column.tsx:462); checkbox cell <div onClick={...} className=\"...cursor-pointer...\"> (Column.tsx:478); sort header <span onClick cursor-pointer> (Column.tsx:173-197); grid cell <div onClick onContextMenu> (Grid.tsx:114-118). grep shows the only ARIA in the whole component is two aria-hidden overlays — no role=\"listbox\"/\"grid\", no role=\"option\"/\"row\", no aria-selected, no aria-multiselectable, no aria-sort, no aria-activedescendant. Screen readers perceive an empty div soup; selection state is invisible; sorting is mouse-only. Violates project rules 1 and 6.",
+   "recommendation": "Give the scroll container role=\"listbox\" (or grid) with aria-multiselectable, stamp rows with role=\"option\" + aria-selected + id, wire aria-activedescendant to lastSelectedItemIndex, make the sort header a ui/ Button (or role=\"button\" + tabIndex + Enter/Space handling) with aria-sort on the column.",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 275
+  },
+  {
+   "title": "Cmd (metaKey) not supported although the docs promise Ctrl/Cmd behavior — multi-select broken on macOS",
+   "file": "lib/components/list/ResourceList/ResourceList.tsx:315",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "onItemClick branches only on `if (e.ctrlKey)` (line 315) and handleCommonHotkeys only on `if (e.ctrlKey)` (line 767); e.metaKey is never referenced anywhere in the component. ResourceList.md lines 34-36 document the contract as \"Ctrl/Cmd + click → toggle additive\" and \"Ctrl/Cmd + A → select-all\". On macOS the platform-conventional Cmd+click falls into the plain-click branch and destroys the selection; Cmd+A does nothing.",
+   "recommendation": "Treat (e.ctrlKey || e.metaKey) as the additive/select-all modifier in onItemClick and handleCommonHotkeys; add a test firing a click with metaKey: true.",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 276
+  },
+  {
+   "title": "ArrowDown navigation wraps to the top at the loaded-cache boundary instead of the end of the list",
+   "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:307",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "`if (newIndex >= items.length) { newIndex = 0; } else if (newIndex < 0) { newIndex = total_count - 1; }` — the downward wrap checks the sparse cache length (items.length = highest loaded index + 1), while the upward wrap correctly uses total_count. On any list larger than one fetched page (~50 rows), pressing ArrowDown at the last loaded row jumps the selection back to row 0 instead of advancing; keyboard-only users can never reach items beyond the first page.",
+   "recommendation": "Use total_count for the wrap check (`newIndex >= total_count`), and ensure loadMoreItems is triggered when the newly selected index is not yet loaded (scrollToRow already helps via InfiniteLoader, but the wrap must not fire first).",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 277
+  },
+  {
+   "title": "deselectAll and selectAll fetch the ENTIRE dataset (limit = totalItemCount)",
+   "file": "lib/components/list/ResourceList/ResourceList.tsx:751",
+   "severity": "major",
+   "category": "PERF",
+   "evidence": "deselectAll (lines 751-764) sets selectedItems to all-false and then calls `await this.loadItems(LoadItemMode.All)` — loadItems with mode All sets `startIndex = 0; limit = this.state.totalItemCount` (lines 222-225), i.e. unchecking the header checkbox on a 100k-row list issues a request for all 100k items even though deselecting needs no data at all. selectAll (736-749) does the same; there it at least needs the items for onSelect, but materializing an unbounded dataset in memory in one request defeats the virtualized/infinite design.",
+   "recommendation": "deselectAll should not fetch anything — clear selection and fire onSelect([], undefined). For selectAll, either page the fetch, cap it, or change the onSelect contract to signal an all-selected state without materializing every item.",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 278
+  },
+  {
+   "title": "Dead API surface: onSearch/onRefresh/onListTypeChange never fire and commitSearch never sends the search term",
+   "file": "lib/components/list/ResourceList/ResourceListTypes.tsx:133",
+   "severity": "major",
+   "category": "API",
+   "evidence": "ResourceListHandlers declares onSearch, onRefresh, onListTypeChange (Types 133-135) but grep shows no call site in the component: refreshList (ResourceList.tsx:296) never calls handlers.onRefresh, updateRowHandler (458) never calls onListTypeChange, and nothing calls onSearch. commitSearch (288-294) stores state.committedSearch and reloads, but ListResourceRequestBody (Types 15-20) has no search field and getResourcesList is called without it (229-234) — the committed search is silently ignored. onCreateClick is only reachable via the internal onAddResourceClick method that nothing renders a button for. ResourceList.md's prop table (line 112) advertises these callbacks.",
+   "recommendation": "Either wire them (add `search` to ListResourceRequestBody and pass state.committedSearch; call onRefresh/onListTypeChange at the obvious sites) or delete the dead handler types, committedSearch state and onAddResourceClick, and fix the .md prop table.",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 279
+  },
+  {
+   "title": "No loading skeleton and no empty state — unloaded rows and empty lists render blank",
+   "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:347",
+   "severity": "major",
+   "category": "RULES",
+   "evidence": "ColumnRow: `const item = rowProps.data.items?.[rowProps.index]; if (!item) return null;` — every not-yet-loaded row renders nothing, so during initial load and fast scrolling the list is a flickering blank area (layout is perfectly predictable: fixed rowHeight). Grid.tsx:106 does the same (`if (item === undefined) return;`). When totalItemCount is 0 ResourceList renders an empty scroll region with no guidance text anywhere in render() (ResourceList.tsx:940-1062). Project rule 8: predictable-layout loading uses skeletons; empty states must guide the user.",
+   "recommendation": "Render a Skeleton row (ui/skeleton) for undefined items, and add an emptyStateElement prop plus a translated default (\"no items\" + guidance) shown when totalItemCount === 0 after the first load resolves.",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 280
+  }
+ ]
+}

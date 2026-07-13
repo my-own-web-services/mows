@@ -118,4 +118,33 @@ describe(`ExpandableCode`, () => {
         expect(screen.getByRole(`button`)).toHaveTextContent(`Show less`);
         restoreScrollHeight();
     });
+
+    it(`still shows Expand button after a parent re-render (children dep removed)`, () => {
+        // Previously, listing `children` in the effect dep array caused the
+        // ResizeObserver to be torn down and rebuilt on every parent re-render.
+        // The correct fix is to depend only on `collapsedHeight`; the
+        // ResizeObserver fires when the element's size changes due to new content.
+        // This test verifies the button is present after the initial render
+        // even when the wrapper re-renders with the same scrollHeight.
+        stubScrollHeight(800);
+        const { rerender } = render(
+            wrap(
+                <ExpandableCode collapsedHeight={200}>
+                    <div>tall content</div>
+                </ExpandableCode>
+            )
+        );
+        expect(screen.getByRole(`button`)).toHaveTextContent(/Expand/i);
+        // Re-render with different children content — Expand button should
+        // still be visible since the scrollHeight remains tall.
+        rerender(
+            wrap(
+                <ExpandableCode collapsedHeight={200}>
+                    <div>updated content</div>
+                </ExpandableCode>
+            )
+        );
+        expect(screen.getByRole(`button`)).toHaveTextContent(/Expand/i);
+        restoreScrollHeight();
+    });
 });

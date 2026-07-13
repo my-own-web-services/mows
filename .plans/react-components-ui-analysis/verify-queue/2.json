@@ -1,0 +1,12 @@
+{
+ "title": "Timeline ARIA is structurally invalid: interactive roles nested inside role=\"slider\" (presentational children), epoch-ms aria-valuenow, nameless icon-only event buttons, dead `description` prop",
+ "file": "lib/components/input/timeline/Timeline.tsx:964",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "(a) The `role=\\`slider\\`` scrubber (line 964) wraps `role=\\`separator\\`` handles with aria-labels (lines 1004-1006, 1019-1021) — `slider` has presentational children per ARIA, so AT prunes the handles' roles/names entirely. (b) `aria-valuemin/max/now` are raw epoch milliseconds (lines 966-970, 912-921) with no `aria-valuetext` — screen readers announce e.g. \"1767225600000\". (c) The playhead grip sets `aria-orientation={\\`vertical\\`}` (line 911) although its value changes along the horizontal axis. (d) Point-event `<button>`s whose `title`/`event.title` is unset contain only aria-hidden marker spans → no accessible name (lines 682-694). (e) `TimelineEvent.description` is documented as \"shown in the marker's tooltip\" (line 33) but is never rendered anywhere (`grep .description` → 0 render hits).",
+ "recommendation": "Move the resize handles outside the slider element (or model the scrubber as a group of three sliders: start/position/end), add `aria-valuetext` with the formatted date, fix `aria-orientation`, require/derive an accessible name for every event button, and either render `description` (e.g. ui/ Tooltip) or delete the prop.",
+ "source": "a11y:input",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 2
+}

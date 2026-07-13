@@ -1,0 +1,16 @@
+{
+ "title": "StaggeredCheckboxes ships fake tree semantics: role=\"tree\"/\"treeitem\" without the tree keyboard model, plus duplicated checked/expanded ARIA",
+ "file": "lib/components/input/staggeredCheckboxes/StaggeredCheckboxes.tsx:295",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`<ul role=\\`tree\\` aria-multiselectable>` (line 392-394) and `<li role=\\`treeitem\\` aria-expanded aria-checked ...>` (lines 295-302), but the treeitems are not focusable and there is no roving tabindex or Arrow/Home/End/typeahead navigation the tree role contracts — focus lands on the nested expand `<Button>` and Radix `<Checkbox>` instead. State is announced twice and can conflict: `aria-checked` on the treeitem AND the nested checkbox's own checked state (lines 299-301 vs 333-342), `aria-expanded` on both the treeitem (298) and the chevron button (316). Screen-reader users who invoke tree navigation get nothing; announcements are doubled.",
+ "recommendation": "Either implement the full ARIA tree pattern (focusable treeitems, roving tabindex, arrow-key expand/collapse/navigation) or — simpler and correct — drop the tree/treeitem roles and render a plain nested list of labelled checkboxes with expand buttons; the current hybrid is worse than either.",
+ "source": "a11y:input",
+ "mergedSources": [
+  "a11y:input",
+  "visual:input"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 6
+}

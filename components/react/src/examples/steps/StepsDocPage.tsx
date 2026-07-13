@@ -189,49 +189,55 @@ const buildBehaviourEntries = (
         statement: statements.statusOverride,
         testFile: TEST_FILE,
         testName: `allows per-step status override`,
-        testLine: 58
+        testLine: 60
     },
     {
         statement: statements.selectionNoCompleted,
         testFile: TEST_FILE,
         testName: `selection mode never marks earlier steps as completed`,
-        testLine: 72
+        testLine: 74
     },
     {
         statement: statements.selectionShowsNumbers,
         testFile: TEST_FILE,
         testName: `selection mode shows the step number on every step (no check icons)`,
-        testLine: 88
+        testLine: 90
     },
     {
         statement: statements.endAlignmentSide,
         testFile: TEST_FILE,
         testName: `endAlignment="side" gives first/last half flex weight to keep indicators evenly spaced`,
-        testLine: 130
+        testLine: 132
     },
     {
         statement: statements.endAlignmentCenter,
         testFile: TEST_FILE,
         testName: `endAlignment="center" centers every label and gives every step equal flex weight`,
-        testLine: 152
+        testLine: 154
     },
     {
         statement: statements.loadingIndeterminate,
         testFile: TEST_FILE,
         testName: `loading=true renders an indeterminate spinner ring around the indicator`,
-        testLine: 200
+        testLine: 202
     },
     {
         statement: statements.loadingDeterminate,
         testFile: TEST_FILE,
         testName: `loading={number} renders a determinate progress ring with aria-valuenow`,
-        testLine: 219
+        testLine: 221
     },
     {
         statement: statements.throwsOutsideSteps,
         testFile: TEST_FILE,
         testName: `throws when <Step> is rendered outside <Steps>`,
-        testLine: 273
+        testLine: 276
+    },
+    {
+        statement: statements.onClickIsButton,
+        testFile: TEST_FILE,
+        testName: `renders an onClick step as a focusable native button that fires the handler`,
+        testLine: 284
     }
 ];
 

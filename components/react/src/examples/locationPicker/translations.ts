@@ -38,6 +38,9 @@ export interface LocationPickerTranslation {
         controlledFiresOnChange: string;
         clearResets: string;
         mountsMarker: string;
+        uncontrolledClickMountsMarker: string;
+        keyboardEntry: string;
+        readoutLiveRegion: string;
       };
     };
     rtl: { title: string; body: string };
@@ -84,6 +87,9 @@ export const locationPickerEn: LocationPickerTranslation = {
         controlledFiresOnChange: `In controlled mode a click fires onChange but leaves the visible value alone until the parent updates value.`,
         clearResets: `The clear button resets the picked value to null.`,
         mountsMarker: `Mounts a themed pin marker on the map once the first value is set.`,
+        uncontrolledClickMountsMarker: `In uncontrolled mode a map click also mounts the pin marker, not just the readout.`,
+        keyboardEntry: `Latitude / longitude fields let keyboard-only users produce a value without clicking the canvas.`,
+        readoutLiveRegion: `The coordinate readout is a polite live region and labels the picked point for assistive tech.`,
       },
     },
     rtl: {
@@ -136,6 +142,9 @@ export const locationPickerDe: LocationPickerTranslation = {
         controlledFiresOnChange: `Im kontrollierten Modus feuert ein Klick onChange, lässt aber den sichtbaren Wert unverändert, bis der Parent value aktualisiert.`,
         clearResets: `Der Lösch-Button setzt den gewählten Wert auf null zurück.`,
         mountsMarker: `Setzt einen themengestylten Pin auf die Karte, sobald der erste Wert gesetzt ist.`,
+        uncontrolledClickMountsMarker: `Im unkontrollierten Modus setzt ein Klick auch den Pin, nicht nur die Anzeige.`,
+        keyboardEntry: `Felder für Breiten- / Längengrad ermöglichen Tastaturnutzern einen Wert ohne Klick auf das Canvas.`,
+        readoutLiveRegion: `Die Koordinatenanzeige ist eine höfliche Live-Region und beschriftet den gewählten Punkt für Hilfstechnologien.`,
       },
     },
     rtl: {

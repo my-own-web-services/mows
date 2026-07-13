@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { assignColumns, layoutDayEvents, offsetToMinutes } from "./eventLayout";
 import type { ScheduleItem } from "./types";
@@ -81,6 +81,35 @@ describe(`layoutDayEvents`, () => {
 
     it(`returns nothing for a zero-width window`, () => {
         expect(layoutDayEvents([ev(`a`, at(10), at(11))], DAY, 12, 12)).toEqual([]);
+    });
+});
+
+// Vertical geometry must follow the wall clock so events align with the
+// equal-height hour ruler even on a DST-transition day. 2026-03-29 in
+// Europe/Berlin is a 23h day (clocks jump 02:00 -> 03:00): a fixed-ms layout
+// would render a 10:00 event at the ms ratio 9/23 (~39%) — the 09:00 row —
+// instead of its wall-clock position 600/1440 (~41.7%).
+describe(`layoutDayEvents across a DST spring-forward day (Europe/Berlin)`, () => {
+    const origTZ = process.env.TZ;
+    beforeAll(() => {
+        process.env.TZ = `Europe/Berlin`;
+    });
+    afterAll(() => {
+        process.env.TZ = origTZ;
+    });
+
+    it(`positions a 10:00 event on the wall-clock 10:00 row, not the ms-ratio row`, () => {
+        const day = new Date(2026, 2, 29);
+        const p = layoutDayEvents(
+            [ev(`x`, new Date(2026, 2, 29, 10, 0), new Date(2026, 2, 29, 11, 0))],
+            day,
+            0,
+            24
+        )[0];
+        expect(p!.topPct).toBeCloseTo((600 / 1440) * 100, 4);
+        expect(p!.heightPct).toBeCloseTo((60 / 1440) * 100, 4);
+        // Guard against a regression to fixed-ms math (which would give ~39.1%).
+        expect(p!.topPct).not.toBeCloseTo((9 / 23) * 100, 1);
     });
 });
 

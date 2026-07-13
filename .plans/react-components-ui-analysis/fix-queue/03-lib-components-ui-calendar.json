@@ -1,0 +1,63 @@
+{
+ "component": "lib/components/ui/calendar",
+ "sharedRisk": true,
+ "counts": {
+  "critical": 1,
+  "major": 3
+ },
+ "findings": [
+  {
+   "title": "Calendar keyboard activation is completely broken — onClick stripped and re-wired to onPointerDown on every button",
+   "file": "lib/components/ui/calendar.tsx:411-417",
+   "severity": "critical",
+   "category": "A11Y",
+   "evidence": "CalendarDayButton destructures `onClick` out and only attaches `onPointerDown={handlePointerDown}` (lines 394-441); CalendarNavButton does the same for prev/next month (lines 450-466); the caption year button (281-292), the year-grid buttons (374-379) and the decade prev/next/close buttons (314, 332, 347) all use `onPointerDown` with `e.button === 0` guards and never attach `onClick`. Verified in node_modules/react-day-picker@10: day selection happens exclusively via the DayButton's `onClick` (DayPicker.js:361) and its keydown handler only maps Arrow/Page/Home/End — Enter/Space rely on the native button `click` event, which now has no listener. Result: a keyboard user can arrow-focus days but can never select a date, change month, or open/use the year picker. Screen-reader and switch-access users are fully locked out of every date picker in all 7 consumer apps.",
+   "recommendation": "Keep the pointerdown workaround for the rdp focus-replacement bug but ALSO forward `onClick`, guarded against double-firing (e.g. set a ref in pointerdown and skip the click that follows within the same interaction, or call onClick from onClick when `event.detail === 0` — keyboard clicks have detail 0). Apply the same fix to CalendarNavButton, the caption year button and all year-picker buttons, and add a vitest regression test that selects a day and switches month via fireEvent.click/keyboard.",
+   "source": "a11y:ui-primitives",
+   "mergedSources": [
+    "a11y:ui-primitives",
+    "react:ui-primitives",
+    "visual:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "i": 133
+  },
+  {
+   "title": "Calendar year-picker overlay has no focus management (focus is dropped to <body>, no trap, no restore)",
+   "file": "lib/components/ui/calendar.tsx:119",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "Opening the picker adds `yearPickerOpen && \\`invisible\\`` to the DayPicker, so the caption year button that had focus becomes visibility:hidden and focus falls back to <body>. The overlay `<div className={\\`bg-popover absolute inset-0 z-10 ...\\`}>` (line 303) is a plain div: no initial focus, no focus trap, no dialog role, and closing it never restores focus to the year button. Escape is handled via a window-capture listener (87-103) rather than the focused subtree.",
+   "recommendation": "Move initial focus to the year grid (or the close button) when the picker opens, restore focus to the caption year button on close, and give the overlay `role=\"dialog\"` + aria-label. Alternatively render the picker in the existing Popover primitive, which provides trap/restore for free.",
+   "source": "a11y:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 134
+  },
+  {
+   "title": "Calendar passes inline-defined components (Root, Chevron, CaptionLabel, WeekNumber) to DayPicker — whole subtree remounts on every Calendar re-render; this is the node-replacement race the pointerdown hack papers over",
+   "file": "lib/components/ui/calendar.tsx:211",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "`components={{ Root: ({ className, rootRef, ...rootProps }) => {...}, Chevron: (...) => {...}, WeekNumber: (...) => {...}, ...(captionLayout === `label` && { CaptionLabel: (...) => {...} }) }}` (lines 211-299) creates new component types on every render. React reconciles by type identity, so any Calendar re-render (month navigation via setInternalMonth, yearPickerOpen/decadeStart changes, or any parent re-render of a controlled calendar) unmounts and remounts the entire DayPicker DOM under Root (~42 buttons torn down and rebuilt), forcing focus to be re-established by CalendarDayButton's focus effect. This exact class of mid-gesture DOM replacement is what the comment at line 408-410 ('setFocused() ... can replace the button DOM node before the browser fires the native click event') worked around by moving selection to pointerdown.",
+   "recommendation": "Hoist Root, Chevron and WeekNumber to module scope; make CaptionLabel a stable component that receives handleYearClick via context or a ref. With stable component identities the native click contract works again and the pointerdown workaround (and its keyboard breakage) can be removed.",
+   "source": "react:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 154
+  },
+  {
+   "title": "Calendar never receives a locale — month captions and weekday headers are always English (react-day-picker default), even in German apps",
+   "file": "lib/components/ui/calendar.tsx:128",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "calendar.tsx contains zero `locale` wiring (grep: no hits); react-day-picker 10 (package.json:123) defaults to date-fns enUS, so `<DateTimePicker>` (DateTimePicker.tsx:97 renders `<Calendar` with no locale) and `<DateTimeRangePicker>` (DateTimeRangePicker.tsx:455) show \"July 2026\" / \"Su Mo Tu…\" regardless of app language. Worse, the month dropdown formatter at calendar.tsx:128 uses `date.toLocaleString(`default`, { month: `short` })` — the BROWSER locale — so a German-browser user in an app pinned to en-US gets German month names in the dropdown next to English weekday headers: two locales mixed in one widget, neither from the app's language setting.",
+   "recommendation": "Bridge `MowsContext.currentLanguage.code` to a date-fns Locale (map of supported codes) and pass it to DayPicker; replace `toLocaleString('default', …)` with `Intl.DateTimeFormat(<app locale>, …)`. Allow a `locale` prop override for context-free usage.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 164
+  }
+ ]
+}

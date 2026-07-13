@@ -10,8 +10,12 @@ const Example = () => {
 
     return (
         <div
-            className={`relative h-48 rounded-md border bg-muted/30`}
-            style={{ transform: `translate(0)` }}
+            // `transform` creates a containing block for fixed-positioned
+            // descendants (CSS Transforms spec §2.3), so PrimaryMenu pins
+            // to this preview region instead of the viewport. The arbitrary
+            // class sets `transform: translate(0)` which is the minimal
+            // value needed to trigger that behaviour without any visual shift.
+            className={`relative h-48 rounded-md border bg-muted/30 [transform:translate(0)]`}
         >
             <PrimaryMenu position={`top-right`} />
         </div>

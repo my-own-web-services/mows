@@ -35,18 +35,25 @@ export interface ScheduleItem {
      * Allow drag-to-reschedule for THIS item. Off by default so read-only
      * items (e.g. pulled from a feed) can't be moved; set it on items the
      * user owns. Requires an `onItemMove` handler on the `Scheduler`.
+     *
+     * Covers *timed* moves only in the week/day grid — the item is shifted to
+     * a new start (by drag or Arrow-key nudge) with its duration preserved.
+     * There is no resize interaction, and all-day items cannot be moved.
      */
     editable?: boolean;
     /** Arbitrary passenger data handed back in `onSelectItem`. */
     data?: unknown;
 }
 
-/** The new placement produced by dragging an item, handed to `onItemMove`. */
+/**
+ * The new placement produced by moving a timed item, handed to `onItemMove`.
+ * Only timed items in the week/day grid move (see {@link ScheduleItem.editable});
+ * the duration is preserved, so a move is fully described by the new `start`/`end`.
+ */
 export interface MoveChange {
     start: Date;
     /** Exclusive end. The item's duration is preserved across a move. */
     end: Date;
-    allDay: boolean;
 }
 
 /** A time range the user picked in an empty part of the grid ("add here"). */

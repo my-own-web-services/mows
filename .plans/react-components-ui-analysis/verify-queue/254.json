@@ -1,0 +1,12 @@
+{
+ "title": "Icons imported from react-icons/lu instead of lucide-react",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:22",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "`import { LuBandage, LuChevronsUpDown, ... } from \"react-icons/lu\";` (lines 22-35). Project rule 5 says lucide-react icons only; 61 files in lib/ import from lucide-react while only 5 (this new component among 4 legacy files) use react-icons. Same icons exist in lucide-react under different names (Bandage, ChevronsUpDown, ...), and using both keeps two icon packages in the consumer graph.",
+ "recommendation": "Swap the imports to lucide-react equivalents (Bandage, ChevronsUpDown, Download, Eye, EyeOff, Image, RotateCcw, Search, Settings2, SlidersHorizontal, Trash2, WandSparkles) in ImageEditor.tsx and the imageEditor example (src/examples/imageEditor/Default.tsx:2 uses LuPencil).",
+ "source": "deep:imageEditor-ux",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 254
+}

@@ -23,7 +23,7 @@ export default class Avatar extends PureComponent<AvatarProps, AvatarState> {
             <div
                 style={{ ...this.props.style }}
                 className={cn(
-                    `bg-background border-border hover:border-foreground flex h-10 w-10 items-center justify-center rounded-full outline-2`,
+                    `bg-background border-2 border-border hover:border-foreground flex h-10 w-10 items-center justify-center rounded-full`,
                     this.props.className
                 )}
             >

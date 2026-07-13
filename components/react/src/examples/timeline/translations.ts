@@ -48,6 +48,12 @@ export interface TimelineTranslation {
         clampsZoom: string;
         controlled: string;
         resetZoom: string;
+        keyboardPan: string;
+        keyboardZoom: string;
+        keyboardScrub: string;
+        ariaValueText: string;
+        accessibleEventName: string;
+        pointerCleanup: string;
       };
     };
     rtl: { title: string; body: string };
@@ -112,7 +118,13 @@ export const timelineEn: TimelineTranslation = {
         zoomsOnHandle: `Dragging either scrubber edge resizes the view range without moving the opposite edge.`,
         clampsZoom: `Zoom is clamped so the view range can never become smaller than minViewRangeMs.`,
         controlled: `In controlled mode the component reports gestures via onViewRangeChange and never mutates internal state.`,
-        resetZoom: `A reset-zoom button appears whenever the view is zoomed in, and restores the full window when clicked.`,
+        resetZoom: `A reset-zoom button occupies a stable slot at all times and only becomes visible when zoomed in, so toggling zoom never shifts the track. Clicking it restores the full window.`,
+        keyboardPan: `The pan slider is focusable and pans the visible window with the arrow keys; Home and End jump it to the start and end of the full range.`,
+        keyboardZoom: `The left and right zoom sliders are focusable and resize the visible window with the arrow keys without moving the opposite edge.`,
+        keyboardScrub: `The playhead is focusable and moves the current time with the arrow keys; Home and End jump it to the start and end of the full range.`,
+        ariaValueText: `Every slider pairs its raw epoch-millisecond value with a human-readable aria-valuetext, and the playhead reports a horizontal orientation.`,
+        accessibleEventName: `Every event marker exposes an accessible name derived from its title, then its description, then its formatted timestamp — even icon-only markers.`,
+        pointerCleanup: `A canceled or interrupted drag (pointercancel) detaches its window listeners and restores the document body styles, and an unmount mid-drag tears the gesture down too.`,
       },
     },
     rtl: {
@@ -183,7 +195,13 @@ export const timelineDe: TimelineTranslation = {
         zoomsOnHandle: `Ziehen an einer der beiden Kanten des Bildlaufgriffs verändert den Sichtbereich, ohne die gegenüberliegende Kante zu bewegen.`,
         clampsZoom: `Der Zoom ist gekappt, sodass der Sichtbereich nie kleiner als minViewRangeMs werden kann.`,
         controlled: `Im kontrollierten Modus meldet die Komponente Gesten über onViewRangeChange und mutiert keinen internen State.`,
-        resetZoom: `Eine Schaltfläche „Zoom zurücksetzen“ erscheint nur, wenn herangezoomt ist, und stellt beim Klick das volle Fenster wieder her.`,
+        resetZoom: `Eine Schaltfläche „Zoom zurücksetzen“ belegt dauerhaft einen festen Platz und wird nur bei herangezoomter Ansicht sichtbar, sodass das Umschalten des Zooms die Spur nie verschiebt. Ein Klick stellt das volle Fenster wieder her.`,
+        keyboardPan: `Der Schwenk-Slider ist fokussierbar und schwenkt den sichtbaren Bereich mit den Pfeiltasten; Pos1 und Ende springen an den Anfang und das Ende des Gesamtbereichs.`,
+        keyboardZoom: `Die linken und rechten Zoom-Slider sind fokussierbar und verändern den sichtbaren Bereich mit den Pfeiltasten, ohne die gegenüberliegende Kante zu bewegen.`,
+        keyboardScrub: `Die Abspielposition ist fokussierbar und wird mit den Pfeiltasten bewegt; Pos1 und Ende springen an den Anfang und das Ende des Gesamtbereichs.`,
+        ariaValueText: `Jeder Slider ergänzt seinen rohen Epoch-Millisekunden-Wert um einen menschenlesbaren aria-valuetext, und die Abspielposition meldet eine horizontale Ausrichtung.`,
+        accessibleEventName: `Jede Ereignismarke stellt einen zugänglichen Namen bereit, abgeleitet aus Titel, dann Beschreibung, dann formatiertem Zeitstempel — auch reine Icon-Marken.`,
+        pointerCleanup: `Eine abgebrochene oder unterbrochene Geste (pointercancel) entfernt ihre Fenster-Listener und stellt die Body-Styles wieder her; auch ein Unmount während des Ziehens beendet die Geste.`,
       },
     },
     rtl: {

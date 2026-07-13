@@ -1,0 +1,16 @@
+{
+ "title": "German code comments in MessageRow violate the English-only comments convention",
+ "file": "lib/components/chat/Chat/MessageRow.tsx:403",
+ "severity": "info",
+ "category": "DOC",
+ "evidence": "Three comment blocks are German: `// w-fit nur in Bubbles (an die Blasenseite ausrichten); im rows-Layout …` (MessageRow.tsx:403-404), `// max-w-[78%]: Signal-Stil – etwas breiter als WhatsApp (~70 %) …` (564-565), and `// \\`text-foreground\\` explizit: die Toolbar liegt IN der Blase …` (620-623). All other comments in the chat module are English.",
+ "recommendation": "Translate the three comment blocks to English (content is valuable — keep the rationale, switch the language).",
+ "source": "deep:chat",
+ "mergedSources": [
+  "deep:chat",
+  "rules-grep"
+ ],
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 300
+}

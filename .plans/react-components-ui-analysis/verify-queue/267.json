@@ -1,0 +1,12 @@
+{
+ "title": "ImageViewer uses lowercase `fetchpriority` + `undefined as never` although React 19 supports fetchPriority natively",
+ "file": "lib/components/files/fileViewer/formats/imageViewer/ImageViewer.tsx:41",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`fetchpriority={embedded ? `low` : undefined as never}` with comment \"React types lag the spec, so cast.\" The project's @types/react (v19) declares `fetchPriority?: \"high\" | \"low\" | \"auto\"` on ImgHTMLAttributes (verified in node_modules/@types/react/index.d.ts:3342), and React DOM 19 knows the camelCase property — using the lowercase spelling of a known property logs the dev warning \"Invalid DOM property `fetchpriority`. Did you mean `fetchPriority`?\" on every embedded image render (galleries render many).",
+ "recommendation": "Use `fetchPriority={embedded ? `low` : undefined}` and delete the `as never` cast plus the outdated comment; update the two ImageViewer tests asserting the attribute (getAttribute(`fetchpriority`) still works since the DOM attribute is lowercase).",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 267
+}

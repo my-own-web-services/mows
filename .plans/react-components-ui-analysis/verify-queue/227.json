@@ -1,0 +1,12 @@
+{
+ "title": "DocPage two-column shell never stacks below lg — PageIndex rail crushes content on 320-1023px viewports",
+ "file": "src/examples/harness/docPage/DocPage.tsx:23",
+ "severity": "major",
+ "category": "DOC",
+ "evidence": "`<div className={`flex gap-16 lg:items-start`}>` with `<aside className={`lg:sticky lg:top-4 lg:w-56 lg:flex-none`}>` — there is no `flex-col`, no `hidden lg:block`, and no base width on the aside. Below the lg breakpoint the 'On this page' rail (PageIndex renders its <nav> unconditionally) still sits in the same horizontal flex row with a fixed 4rem gap, so on phones/tablets the content column is squeezed to a sliver next to the rail. The older harness `ExamplePage.tsx:32` does it correctly (`flex flex-col gap-6 lg:flex-row lg:items-start`), proving this shell regressed the responsive behavior. Violates rule 10 (usable 320-2560px) on every one of the 91 doc pages.",
+ "recommendation": "Mirror ExamplePage: `flex flex-col gap-10 lg:flex-row lg:gap-16 lg:items-start` (or hide the aside below lg with `hidden lg:block`, since the sidebar + headings already provide navigation on small screens). Add an e2e overflow check at 320/768px on a doc page.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 227
+}

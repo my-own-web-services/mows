@@ -1,0 +1,12 @@
+{
+ "title": "iconEmoji doc comment claims a lucide icon name but holds emoji characters; emoji-as-icons violates rule 5",
+ "file": "lib/components/input/emojiPicker/emojiData.ts:34",
+ "severity": "minor",
+ "category": "DOC",
+ "evidence": "`/** A lucide-react icon name string used by <EmojiPicker> to pick a glyph. */ readonly iconEmoji: string;` — the actual values are emoji literals (`{ id: \\`smileys\\`, iconEmoji: \\`😀\\` }`, lines 39-47) rendered directly as category-tab icons (EmojiPicker.tsx:377) and the skin-tone trigger renders `applySkinTone(\\`✋\\`, skinTone)` (line 393). Rule 5 forbids emoji as icons (lucide-only); the doc comment is also factually wrong either way.",
+ "recommendation": "Either adopt lucide icons for the tabs/trigger (Smile, Hand, Dog, Pizza, Trophy, Car, Lightbulb, Heart, Flag exist) — arguably justifiable to keep emoji as the tabs preview actual rendering, but then document that exemption explicitly — and in all cases fix the false doc comment.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 314
+}

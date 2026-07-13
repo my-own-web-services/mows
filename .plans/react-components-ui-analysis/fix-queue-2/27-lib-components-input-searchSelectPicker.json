@@ -1,0 +1,45 @@
+{
+ "component": "lib/components/input/searchSelectPicker",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 3
+ },
+ "findings": [
+  {
+   "title": "SearchSelectPicker: cmdk filter does items.find per item — O(n²) string scans per keystroke",
+   "file": "lib/components/input/searchSelectPicker/SearchSelectPicker.tsx:119-123",
+   "severity": "minor",
+   "category": "PERF",
+   "evidence": "`const filter = (value, search) => { const item = items.find((i) => getId(i) === value); ... }` — cmdk invokes `filter` once per CommandItem per keystroke, and each invocation linearly scans `items` with getId comparisons. With the larger pickers this feeds (timezones, code themes, hundreds of entries) that is n² getId calls on every typed character; the function is also recreated every render, defeating any memoization inside Command.",
+   "recommendation": "Build a `useMemo`-ed `Map<string, T>` keyed by getId over `[items, getId]` and look items up in filter; memoize the filter callback.",
+   "source": "react:input",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 28
+  },
+  {
+   "title": "Controlled/uncontrolled support is inconsistent; SearchSelectPicker has onOpenChange but no `open` prop",
+   "file": "lib/components/input/searchSelectPicker/SearchSelectPicker.tsx:44",
+   "severity": "major",
+   "category": "API",
+   "evidence": "Value state: DateTimePicker (value/defaultValue/onChange, DateTimePicker.tsx:15-19), DateTimeRangePicker (:190-192) and LocationPicker (:40-44) support both modes, while NumberInput.tsx:8, SliderField.tsx:9, SearchInput.tsx:12, StaggeredCheckboxes.tsx:40 and ColorCurves.tsx:54 are controlled-only with no defaultValue. Open state: CommandPalette supports dual mode (`open?` + `onOpenChange?` + internal state, CommandPalette.tsx:20-21), ExpandableSection (:24-26) and WeatherExpandable (:47-49) too — but SearchSelectPicker offers only `defaultOpen` + `onOpenChange` (:44-46) with `useState(defaultOpen)`; its own comment says \"For controlled behaviour callers should manage open state themselves and pass it explicitly\" (:100-104) yet there is no `open` prop to pass, so onOpenChange is a notification you can never act on. ExpandableCode names the same concept `defaultExpanded` (:15).",
+   "recommendation": "Adopt one convention: every stateful prop comes as the `x` / `defaultX` / `onXChange` trio (Radix pattern). Minimum fix: add `open?` to SearchSelectPicker (or delete the misleading comment), add `defaultValue` to the controlled-only inputs or document controlled-only explicitly, rename `defaultExpanded` to `defaultOpen`.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 191
+  },
+  {
+   "title": "SearchSelectPicker demands three required UI strings from every caller despite a built-in translation system",
+   "file": "lib/components/input/searchSelectPicker/SearchSelectPicker.tsx:38",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "`readonly placeholder: string; readonly emptyText: string; readonly triggerTitle: string;` are all REQUIRED — every consumer must invent three strings before the component renders, and the library's own wrappers all pass near-identical values from context (LanguagePicker.tsx:85-88 passes `t.languagePicker.selectLanguage` to placeholder, triggerTitle AND emptyTrigger). Compare Chat, where every string has a DEFAULT_CHAT_STRINGS fallback.",
+   "recommendation": "Give the three strings sensible defaults from `MowsContext.t` (generic `search…` / `nothing found` keys already fit) and make the props optional overrides.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 196
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+{
+ "component": "lib/components/code/codeViewer",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 3
+ },
+ "findings": [
+  {
+   "title": "CodeViewer fitContent silently clips long lines — no wrap, no scrollbar, no affordance",
+   "file": "lib/components/code/codeViewer/MonacoCodeEditor.tsx:202",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "In fitContent mode `const effectiveWrap = fitContent ? false : wrap;` forces word-wrap off, the wrapper is `overflow-hidden` (line 223), and the scrollbar options hide both bars: `...(fitContent ? { vertical: `hidden`, horizontal: `hidden` } : {})` (lines 275-277). The code comment openly calls it \"the trade we make\", but the user-visible result is that any line wider than the container is cut off with no wrap, no horizontal scroll, and no visual hint that content is missing. Every doc page renders snippets through `<ExpandableCode>` + `<CodeViewer fitContent/>` (per CLAUDE.md), so on narrow viewports (320-768px) typical 80-100 char lines lose their tails invisibly — a direct rule 7 violation (dynamic text needs overflow handling).",
+   "recommendation": "Keep vertical fit but allow horizontal scrolling in fitContent mode (show the horizontal bar only when scrollWidth exceeds the container), or compute the fit height from Monaco's real `getContentHeight()` after mount so word-wrap can stay on. At minimum add a fade-out edge indicating clipped content.",
+   "source": "visual:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 113
+  },
+  {
+   "title": "No prefers-reduced-motion handling anywhere in the library (skeleton pulses, dialog/menu zoom-slide animations)",
+   "file": "lib/components/code/codeViewer/CodeViewer.tsx:70",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "The CodeViewer Suspense fallback is `bg-muted/40 animate-pulse` (line 70) and ui/skeleton.tsx uses `animate-pulse` too; dialogs/dropdowns run `animate-in`/`zoom-in-95`/`slide-in-from-*` unconditionally. `grep -rn \"prefers-reduced-motion|motion-reduce|motion-safe\" lib/` returns zero hits, so none of these respect the user's reduced-motion preference (rule 9 first clause). Doc pages can show many pulsing code skeletons simultaneously.",
+   "recommendation": "Add a global guard in main.css (`@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }`) or apply `motion-reduce:animate-none` to the pulse/enter animations in the shared primitives, then spot-check with the e2e-utils theme/motion audit.",
+   "source": "visual:shell-nav-misc",
+   "mergedSources": [
+    "a11y:ui-primitives",
+    "react:ui-primitives",
+    "visual:shell-nav-misc",
+    "visual:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 119
+  },
+  {
+   "title": "Shiki init failure leaves CodeViewer permanently blank: no .catch on the ready promise, and rejected promises are cached forever",
+   "file": "lib/components/code/codeViewer/MonacoCodeEditor.tsx:123",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`ensureShikiMonacoReady(monaco).then(() => { if (!cancelled) setShikiReady(true); })` has no `.catch` — if the oniguruma/grammar dynamic imports fail (flaky network, CSP), the rejection is unhandled and `shikiReady` stays false, so `{shikiReady && <Editor .../>}` renders an empty bordered box forever with no error state or retry. Worse, the failure is sticky for the whole session: `shikiBridge.ts:74` (`if (monacoReadyPromise) return monacoReadyPromise`) and `shikiHighlighter.ts:151` cache the rejected promise and return it to every subsequent caller (same pattern in `mapboxModule.ts:28`, though Map at least surfaces an error state).",
+   "recommendation": "Add a `.catch` that flips the viewer into a visible error/plain-text fallback, and reset the module-level promise caches on rejection (`monacoReadyPromise = null` in a catch) so a transient failure doesn't poison every future CodeViewer/Map mount until reload.",
+   "source": "react:shell-nav-misc",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 129
+  }
+ ]
+}

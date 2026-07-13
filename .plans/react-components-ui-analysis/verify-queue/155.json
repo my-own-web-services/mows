@@ -1,0 +1,12 @@
+{
+ "title": "Sidebar resize drag: window listeners have no unmount/pointercancel cleanup and can leave document.body.userSelect='none' stuck",
+ "file": "lib/components/ui/sidebar.tsx:337",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "`handleResizePointerDown` (323-349) does `document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none'` then `window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp)`. Cleanup happens only in `onUp` (pointerup). There is no `pointercancel` handler (common on touch when the browser takes over the gesture) and no useEffect/unmount cleanup — if the drag is cancelled or the component unmounts mid-drag, the move/up listeners leak across the app and text selection stays disabled page-wide until reload. No pointer capture is used either, so the drag also breaks when the pointer leaves the window and is released outside.",
+ "recommendation": "Use `event.currentTarget.setPointerCapture(event.pointerId)` with onPointerMove/onPointerUp/onPointerCancel on the handle element (capture guarantees delivery), or at minimum register `pointercancel` alongside `pointerup` and store the cleanup in a ref that a useEffect cleanup invokes on unmount.",
+ "source": "react:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 155
+}

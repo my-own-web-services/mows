@@ -1,0 +1,12 @@
+{
+ "title": "AudioPlayer keeps stale duration/currentTime/error when the `src` prop changes",
+ "file": "lib/components/files/audioPlayer/AudioPlayer.tsx:218",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "The listener set (218-295) has no `emptied`/`loadstart` handler and nothing resets `status` when `src` changes — status is only ever updated by events from the new load. After swapping `src`, the UI keeps showing the previous track's duration, playhead position and any `error` state until `loadedmetadata`/`timeupdate` from the new source arrive. With `preload=\"none\"` (an explicitly supported prop, line 127) metadata never loads until the user presses play, so the old track's time/duration and progress stay on screen indefinitely for the new track.",
+ "recommendation": "Add an effect keyed on `src` that resets `status` to INITIAL_STATUS (preserving volume/muted/playbackRate), or listen for the element's `emptied`/`loadstart` events and reset currentTime/duration/error there. Add a test that rerenders with a new src and asserts the timestamp resets to 0:00.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 93
+}

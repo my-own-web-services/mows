@@ -1,0 +1,12 @@
+{
+ "title": "Stale duplicate Timeline in dateTime/timeline lacks the RTL dir=\"ltr\" fix that the exported input/timeline copy has",
+ "file": "lib/components/dateTime/timeline/Timeline.tsx:779",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "lib/main.ts:128-134 exports Timeline exclusively from `./components/input/timeline/Timeline`. `diff` shows lib/components/dateTime/timeline/Timeline.tsx is a diverged older copy: it is missing the `dir={`ltr`}` guard (input copy ~line 780-786, comment: \"Without this, flex reverses the scrubber handles' order … and pointer-delta math inverts\") and the edge-anchored tick labels. The stale copy still ships a Timeline.test.tsx, so the suite spends time validating dead divergent code, and any future import of the wrong path re-introduces the RTL scrubber inversion.",
+ "recommendation": "Delete lib/components/dateTime/timeline/ (component + test) or re-export the input/timeline implementation from there; ensure only one source of truth.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 174
+}

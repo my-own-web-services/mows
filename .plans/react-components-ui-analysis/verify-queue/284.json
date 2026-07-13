@@ -1,0 +1,12 @@
+{
+ "title": "Row handler instances are mutated with a list back-reference; wrong id in the not-found error",
+ "file": "lib/components/list/ResourceList/ResourceList.tsx:720",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "getRowHandlerById does `rowHandler.resourceList = this` under @ts-expect-error (726) — the handler object passed in via props is mutated, so one ColumnListRowHandler instance shared by two mounted lists silently binds to whichever mounted last (all its setState/forceUpdate calls then hit the wrong list). Handlers also keep view state (columns, gridColumnCount) as mutable instance fields driven by forceUpdate (Column.tsx:95-113, Grid.tsx:78-81), which React cannot track. The error message throws `No row handler found with name ${this.props.initialRowHandler}` even when called from updateRowHandler with a different id (723).",
+ "recommendation": "Interpolate the searched `id` in the error. Longer term, stop mutating the handler: pass the list instance (or callbacks) into headerRenderer/rowRenderer as arguments, and document that a handler instance must not be shared across lists until then.",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 284
+}

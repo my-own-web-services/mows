@@ -71,25 +71,53 @@ describe(`SectionHeading`, () => {
         expect(link.className).toMatch(/hover:underline/);
     });
 
-    it(`only the title text is clickable — the "#" marker sits outside the anchor`, () => {
+    it(`only the title text is clickable — the hash marker icon sits outside the anchor`, () => {
         render(<SectionHeading id={`alpha`}>Alpha</SectionHeading>);
         const link = screen.getByRole(`link`, { name: /Alpha/ });
-        // The link wraps only the title; querying inside it must NOT find
-        // a "#" span.
-        const markerInsideLink = Array.from(link.querySelectorAll(`span`)).find(
-            (s) => s.textContent === `#`
-        );
-        expect(markerInsideLink).toBeUndefined();
-        // …but the marker exists as the link's sibling.
+        // The link wraps only the title; the Hash icon must NOT be inside it.
+        const svgInsideLink = link.querySelector(`svg`);
+        expect(svgInsideLink).toBeNull();
+        // …but the marker (a lucide Hash SVG icon) exists as the link's sibling.
         const heading = link.closest(`h1,h2,h3,h4,h5,h6`)!;
-        const marker = Array.from(heading.querySelectorAll(`span`)).find(
-            (s) => s.textContent === `#`
-        );
+        const marker = heading.querySelector(`svg`);
         expect(marker).toBeTruthy();
         expect(marker?.getAttribute(`aria-hidden`)).toBe(`true`);
-        expect(marker?.className).toMatch(/opacity-0/);
-        expect(marker?.className).toMatch(/group-hover:opacity-100/);
-        expect(marker?.className).toMatch(/text-muted-foreground\/40/);
-        expect(marker?.className).toMatch(/inline-block/);
+        // The SVG itself carries the visibility and colour classes.
+        const markerClass = marker?.className.baseVal ?? ``;
+        expect(markerClass).toMatch(/opacity-0/);
+        expect(markerClass).toMatch(/group-hover:opacity-100/);
+        expect(markerClass).toMatch(/text-muted-foreground\/40/);
+    });
+
+    describe(`prefers-reduced-motion via SectionHeading`, () => {
+
+        it(`clicks use "auto" scroll when the user prefers reduced motion`, async () => {
+            // SectionHeading calls scrollToSection with the default "smooth"
+            // behavior; that should be downgraded when matchMedia reports
+            // prefers-reduced-motion: reduce.
+            vi.spyOn(window, `matchMedia`).mockImplementation((query) => ({
+                matches: query === `(prefers-reduced-motion: reduce)`,
+                media: query,
+                onchange: null,
+                addListener: vi.fn(),
+                removeListener: vi.fn(),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+                dispatchEvent: vi.fn()
+            }));
+
+            // Put a matching element in the DOM so scrollToSection fires.
+            document.body.innerHTML = `<section id="alpha" style="height:600px">alpha</section>`;
+
+            const user = userEvent.setup();
+            render(<SectionHeading id={`alpha`}>Alpha</SectionHeading>);
+            await user.click(screen.getByRole(`link`, { name: `Alpha` }));
+
+            const opts = (window.scrollTo as ReturnType<typeof vi.fn>).mock
+                .calls[0]?.[0] as ScrollToOptions | undefined;
+            expect(opts?.behavior).toBe(`auto`);
+
+            vi.restoreAllMocks();
+        });
     });
 });

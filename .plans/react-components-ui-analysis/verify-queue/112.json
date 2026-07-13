@@ -1,0 +1,12 @@
+{
+ "title": "NodeEditor colorMode=\"system\" ignores the MOWS theme (class-driven .theme-dark)",
+ "file": "lib/components/editor/nodeEditor/NodeEditorImpl.tsx:210",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`<ReactFlow ... colorMode={`system`}>` makes xyflow pick its light/dark palette from `prefers-color-scheme`. But the library's theming is class-driven: main.css declares `@custom-variant dark (&:is(.theme-dark *));` and MowsContext.tsx:331-342 toggles `theme-dark`/`theme-light` classes from the in-app ThemePicker. A user who picks the dark theme while their OS is light gets a light node-editor canvas (Controls, MiniMap, background dots, node chrome) inside an otherwise dark app — and vice versa. The inline CSS-variable overrides (REACT_FLOW_STYLE, lines 48-56) only fix edges/handles, not the control/minimap/background chrome.",
+ "recommendation": "Derive colorMode from the resolved MOWS theme instead of the OS: read the active theme from MowsContext (or observe the `theme-dark` class on the root) and pass `colorMode={isDark ? \"dark\" : \"light\"}`. Add a test that mounts NodeEditor under a forced `theme-dark` root with a light `prefers-color-scheme` and asserts the `.react-flow` element carries the dark class.",
+ "source": "visual:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 112
+}

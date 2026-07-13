@@ -1,0 +1,74 @@
+{
+ "component": "src/examples/harness",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 4,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "BehaviourList harness renders a raw <button> with a hardcoded-English aria-label",
+   "file": "src/examples/harness/docPage/BehaviourList.tsx:118",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "Lines 118-124: `<button type={\\`button\\`} onClick={() => openEntry(entry)} aria-label={\\`Show test source: ${entry.testName}\\`} className={\\`cursor-pointer rounded bg-muted px-1.5 py-0.5 font-mono text-[0.7rem] ...\\`}>`. Two rule hits in src (app/demo code where CLAUDE.md bans raw controls outright): rule 1 — raw button instead of a ui/ primitive or semantic wrapper; rule 4 — the aria-label is hardcoded English while the adjacent `verifiedByLabel` in the same paragraph is translated. The px-1.5/py-0.5/0.7rem chip is also far below the 44px touch target with no documented exemption.",
+   "recommendation": "Use `<Button variant=\"link\" size=\"sm\">` (or add a small code-chip-button primitive if none fits, per CLAUDE.md) and move the aria-label text into the translation files (en-US + de).",
+   "source": "rules-grep",
+   "mergedSources": [
+    "docs-site",
+    "rules-grep"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 183
+  },
+  {
+   "title": "registryIntegrity 'code shown == code that runs' gate silently skips 10 example registries",
+   "file": "src/examples/harness/registryIntegrity.test.ts:94",
+   "severity": "major",
+   "category": "DOC",
+   "evidence": "`ALL_REGISTRIES` is a hand-maintained import list. Diffing it against src/examples/* directories shows 10 registered example folders missing: collapsible, colorCurves, historyPanel, imageEditor, locationPicker, map, mapStylePicker, scheduler, shareDialog, weatherChip — including the brand-new imageEditor. For these components nothing pins the invariants the suite exists for ('the source shown in the Code tab is the exact source that runs', ?raw resolution, harness-scaffolding stripping), so their doc pages can drift/break without CI noticing. The sibling behaviourEntryIntegrity.test.ts already demonstrates the fix: it auto-discovers all DocPage files by walking the directory.",
+   "recommendation": "Replace the hand-maintained array with auto-discovery (import.meta.glob over src/examples/*/index.ts, or a fs walk like behaviourEntryIntegrity.test.ts) and add an assertion that every example directory is covered, so new components can never bypass the gate.",
+   "source": "docs-site",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 230
+  },
+  {
+   "title": "New enlarge affordance is half-wired: zero useExampleEnlarged consumers, example state lost on enlarge, and its motivating example rolls a duplicate dialog",
+   "file": "src/examples/harness/useExampleEnlarged.tsx:9",
+   "severity": "major",
+   "category": "DOC",
+   "evidence": "useExampleEnlarged's JSDoc names the image editor as the use case ('a big component like the image editor can actually be tried out at size'), but `grep -rln useExampleEnlarged src/examples` matches only the harness itself — no example consumes it, so enlarging any card just re-renders the same fixed-size content in a 92vh dialog; enlarging the ImageEditor card shows a lone centered 'Open editor' button. Instead, imageEditor/Default.tsx:62-64 duplicates ExampleCard's dialog markup verbatim (`className={`flex h-[92vh] w-[95vw] max-w-[95vw] flex-col gap-0 p-0 sm:max-w-[95vw]`}`). Additionally ExampleCard.tsx:58-62 renders `exampleNode` 'in exactly ONE place at a time', so toggling enlarge unmounts/remounts the Example — all interactive state a reader set up (slider values, chat messages, edits) silently resets on open AND on close. The enlarge DialogContent also has no DialogDescription/aria-describedby (Radix logs an a11y warning on every open).",
+   "recommendation": "Make the flagship examples (imageEditor, map, nodeEditor, scheduler) consume useExampleEnlarged and delete the duplicated dialog from Default.tsx; either preserve state across the move (render the dialog around the same mounted subtree) or document the reset; pass aria-describedby={undefined} or a DialogDescription.",
+   "source": "docs-site",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 231
+  },
+  {
+   "title": "Hardcoded English strings in the doc harness (aria-labels + loading text)",
+   "file": "src/examples/harness/docPage/BehaviourList.tsx:121",
+   "severity": "minor",
+   "category": "DOC",
+   "evidence": "BehaviourList.tsx:121 `aria-label={`Show test source: ${entry.testName}`}`, BehaviourList.tsx:186 `<span>Loading test source…</span>`, and renderInlineMarkup.tsx:77 `aria-label={`Open ${name} documentation`}` are user-facing (screen-reader and visible) strings that bypass the Translation system, while every sibling harness string (harness.enlarge, harness.enlargedNote, verifiedByLabel, …) is properly translated in both en-US.ts and de.ts. Violates rule 4 (aria-labels and loading messages are i18n surfaces).",
+   "recommendation": "Add keys under example.examples._harness (e.g. showTestSourceAriaLabel, loadingTestSource, openDocumentationAriaLabel with a {name} placeholder) in src/languages.ts + both language files, and consume them via MowsContext like the rest of the harness.",
+   "source": "docs-site",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 234
+  },
+  {
+   "title": "Dead harness component ExamplePage + stale CLAUDE.md claim that docs render through it",
+   "file": "src/examples/harness/ExamplePage.tsx:19",
+   "severity": "info",
+   "category": "DOC",
+   "evidence": "All 91 DocPages render `<ExampleCard hideHeader>` inside the DocPage shell; ExamplePage's only reference is its re-export in harness/index.ts:2 — no page uses it. Yet CLAUDE.md:113-115 still states 'The docs harness reads those files at build time via Vite's ?raw import and renders them through <ExamplePage>'. The dead component also carries a second, divergent copy of the right-rail layout (`lg:w-48` vs DocPage's `lg:w-56`, and — ironically — the correct mobile `flex-col` handling DocPage lacks), inviting future drift.",
+   "recommendation": "Delete ExamplePage.tsx (and its harness/index.ts export + serialize/anchor references if any) after porting its responsive flex-col pattern into DocPage, and update the CLAUDE.md paragraph to name the DocPage/ExampleCard pipeline.",
+   "source": "docs-site",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 236
+  }
+ ]
+}

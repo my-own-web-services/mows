@@ -1,0 +1,174 @@
+{
+ "component": "lib/components/list/ResourceList",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 12,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "ResourceList keyboard container uses focus:outline-none with no replacement focus indicator",
+   "file": "lib/components/list/ResourceList/ResourceList.tsx:966",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "The list's primary keyboard surface `<div className={`OuterResourceList relative h-full w-full focus:outline-none`} onKeyDown={this.onListKeyDown} tabIndex={0}>` (lines 966-968) suppresses the native outline and the className adds no ring/border/background replacement, so a keyboard user tabbing to the list gets no visual confirmation that list-level shortcuts are now active. Rule 6: never outline-none without a replacement. (Skim scope — flagged for the ResourceList deep-dive reviewer.)",
+   "recommendation": "Replace with `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring` (inset ring if the list is edge-to-edge), or rely on a visible selected-row indicator that appears on container focus.",
+   "source": "a11y:files-chat-list-console",
+   "mergedSources": [
+    "a11y:files-chat-list-console",
+    "deep:resourceList"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 75
+  },
+  {
+   "title": "Broken Tailwind class `bg-` on ResourceList column-resize handle",
+   "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:214",
+   "severity": "info",
+   "category": "UX",
+   "evidence": "`className={cn(`group-hover:bg-border bg- hover:bg-accent active:bg-accent h-3/4`)}` — the bare `bg-` token is an incomplete class that compiles to nothing, so the handle has no resting background and the string suggests an unfinished edit. The handle is invisible until the header is hovered, which also leaves the resize affordance undiscoverable.",
+   "recommendation": "Delete the stray `bg-` token or complete it (e.g. `bg-border/40`) so the handle has a subtle resting state; verify in both themes.",
+   "source": "visual:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 85
+  },
+  {
+   "title": "ResourceList cross-list overlay renders the subject-less fragment \"does not accept drops\"",
+   "file": "lib/components/list/ResourceList/ResourceList.tsx:859",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "The badge span contains only `{this.context!.t.resourceList.crossListDoesNotAcceptDrops}` — en-US value `does not accept drops` (en-US/default.ts:271), de `nimmt keine Drops an` (de/default.ts:272). No subject is rendered before it, so users literally see a lower-case sentence fragment floating over the list. Keys designed as concatenation fragments are also untranslatable into languages with different word order.",
+   "recommendation": "Make it a complete sentence with a token — `This list does not accept these items` / `{listName} does not accept drops` — and fill both locales accordingly.",
+   "source": "i18n",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 172
+  },
+  {
+   "title": "ResourceList selection checkbox: non-interactive <div onClick> wrapper that mutates the React synthetic event (e.ctrlKey = true)",
+   "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:478",
+   "severity": "major",
+   "category": "RULES",
+   "evidence": "Lines 478-490: `<div onClick={(e) => { e.ctrlKey = true; rowProps.data?.handlers.onItemClick?.(e as unknown as React.MouseEvent<HTMLDivElement, MouseEvent>, item, rowProps.index); }} className={\\`flex h-full w-8 cursor-pointer ...\\`}><Checkbox checked={isSelected}></Checkbox></div>`. Three problems: (1) the interactive surface is a bare div (rule 1); (2) the wrapped Radix `<Checkbox>` has `checked` but no `onCheckedChange` and no accessible label, so it presents as a checkbox to AT but toggling it directly does nothing; (3) assigning `e.ctrlKey = true` mutates a read-only-by-contract synthetic-event field and smuggles 'toggle' semantics through a fake modifier key, hidden behind an `as unknown as` double-cast.",
+   "recommendation": "Give the Checkbox an `onCheckedChange` that calls a dedicated toggle-selection handler (add one to the handlers API instead of faking ctrlKey) plus an aria-label from translations; make the 32px hit area a `<label>` for the checkbox rather than a div onClick.",
+   "source": "rules-grep",
+   "mergedSources": [
+    "deep:resourceList",
+    "rules-grep"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 178
+  },
+  {
+   "title": "ResourceList grid items are click-only <div>s — not focusable, no keyboard activation",
+   "file": "lib/components/list/ResourceList/rowHandlers/Grid.tsx:114",
+   "severity": "major",
+   "category": "RULES",
+   "evidence": "Lines 113-121: `<div onClick={(e) => onItemClick?.(e, item, actualListIndex)} onContextMenu={(e) => { onItemClick?.(e, item, actualListIndex, true); }} className={cn(\\`GridRowItem\\`, isSelected && \\`bg-secondary/60\\`, ...)}` — no role, no tabIndex, no key handler, no focus ring. Rule 1 (clickable div without role+tabIndex) and rule 6: grid-mode items cannot be reached or selected via keyboard.",
+   "recommendation": "Render items as buttons or divs with `role=\"option\"`/`gridcell` + `tabIndex` (roving tabindex at list level), Enter/Space activation wired to onItemClick, and `aria-selected`; add a focus-visible ring consistent with the ui/ primitives.",
+   "source": "rules-grep",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 179
+  },
+  {
+   "title": "Hardcoded 17px scrollbar-width magic number in ResourceList headers (already solved properly elsewhere in the codebase)",
+   "file": "lib/components/list/ResourceList/rowHandlers/Grid.tsx:69",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "Grid.tsx:69 and Column.tsx:123 both use `style={{ width: \\`calc(100% - 17px)\\` }}` to reserve space for the scrollbar. 17px is the classic Windows scrollbar; macOS/mobile overlay scrollbars are 0px and Linux themes vary, so headers misalign with rows by up to 17px on non-Windows platforms. The value is also a static inline style (rule 10). The same repo already measures the real width: dateTime/scheduler/TimeGridView.tsx:313 uses `style={{ paddingRight: scrollbarWidth }}` from a runtime measurement.",
+   "recommendation": "Measure the actual scrollbar width like TimeGridView does (or use `scrollbar-gutter: stable` on the scroll container) instead of the hardcoded 17px calc.",
+   "source": "rules-grep",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 185
+  },
+  {
+   "title": "19 exported components have Props interfaces that are not exported at all",
+   "file": "lib/components/list/ResourceList/ResourceList.tsx:32",
+   "severity": "major",
+   "category": "API",
+   "evidence": "`interface ResourceListProps<ResourceType> {` (ResourceList.tsx:32) has no `export` keyword and is not re-exported in main.ts — for the library's most complex generic component. Same for ActionDisplay.tsx:7, KeyComboDisplay.tsx:23, KeyboardShortcutEditor.tsx:20, CommandPalette.tsx:17, GlobalContextMenu.tsx:23, HistoryPanel.tsx:22, ModalHandler.tsx:23, CodeThemePicker.tsx:8, DateTimeDisplay.tsx:5, FileIcon.tsx:11, Avatar.tsx:5, ButtonSelect.tsx:12, CopyValueButton.tsx:7, OptionPicker.tsx:19, LanguagePicker.tsx:7, LoggingConfig.tsx:12, MapStylePicker.tsx:8, ThemePicker.tsx:8. Meanwhile ~40 other components do export their Props via main.ts (ChatProps, ImageEditorProps, SearchInputProps, ...). Consumers of the unexported ones cannot type wrapper components or prop objects without `ComponentProps<typeof X>` gymnastics (which loses the generic parameter for ResourceList).",
+   "recommendation": "Add `export` to each Props interface and re-export the type from main.ts, matching the pattern already used for KeyComboRecorderProps / ChatProps / SearchInputProps. ResourceListProps<T> is the highest-value one.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 189
+  },
+  {
+   "title": "ResourceList `initialRowHandler` is a required stringly-typed prop that throws at runtime on mismatch",
+   "file": "lib/components/list/ResourceList/ResourceList.tsx:51",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "`readonly initialRowHandler: string;` (:51) must \"match one of the names of the provided row handlers\"; a typo or rename surfaces only as the runtime `throw new Error(\\`No row handler found with name ...\\`)` (:723 via getRowHandlerById(...)! at :153). It is required even in the common single-handler case, where the value is pure ceremony duplicating `rowHandlers[0]`'s name.",
+   "recommendation": "Make it optional, defaulting to `rowHandlers[0].name`; long-term consider deriving a literal union from the handlers so TypeScript catches mismatches at compile time.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 200
+  },
+  {
+   "title": "Grid arrow-key off-by-ones make the first and last cells unreachable",
+   "file": "lib/components/list/ResourceList/rowHandlers/Grid.tsx:191",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "ArrowUp: `const mb = lastSelectedItemIndex - this.gridColumnCount; return mb > 0 ? mb : <wrap to bottom>` — when mb === 0 (moving up from the cell directly below item 0) it wraps to the bottom row instead of selecting item 0; should be mb >= 0. ArrowDown (199-202): `return mb < lastItemIndex ? mb : <wrap to top>` — when mb === lastItemIndex the very last item is skipped and selection wraps to the top; should be mb <= lastItemIndex.",
+   "recommendation": "Change the comparisons to `mb >= 0` and `mb <= lastItemIndex`; add grid keyboard-navigation tests covering the top-left and bottom-right cells (Grid currently has no rowHandler tests at all).",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 281
+  },
+  {
+   "title": "Hardcoded English UI strings: row-handler names and column-picker header bypass the translation system",
+   "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:227",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "OptionPicker gets `header={`Columns`}` (Column.tsx:227) — user-visible popover heading, hardcoded English. Handler display names `name = `Columns`` (Column.tsx:51) and `name = `Grid`` (Grid.tsx:30) surface as ButtonSelect option labels in the list header (ResourceList.tsx:927-933). The select-all checkbox's only label is the untranslated consumer prop selectAllTitle with no fallback (Column.tsx:139), and Grid's column-count Slider (Grid.tsx:72) has no label at all. Rule 4 requires every user-facing string in both en-US and de files; the existing t.resourceList group only has reload/crossListDoesNotAcceptDrops.",
+   "recommendation": "Add resourceList.columnsHeader, resourceList.columnLayoutName, resourceList.gridLayoutName, resourceList.selectAll, resourceList.gridColumnCount keys to lib/lib/languages.ts + both locales; row handlers can read them via resourceList.context or accept a t-backed label.",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 283
+  },
+  {
+   "title": "Row handler instances are mutated with a list back-reference; wrong id in the not-found error",
+   "file": "lib/components/list/ResourceList/ResourceList.tsx:720",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "getRowHandlerById does `rowHandler.resourceList = this` under @ts-expect-error (726) — the handler object passed in via props is mutated, so one ColumnListRowHandler instance shared by two mounted lists silently binds to whichever mounted last (all its setState/forceUpdate calls then hit the wrong list). Handlers also keep view state (columns, gridColumnCount) as mutable instance fields driven by forceUpdate (Column.tsx:95-113, Grid.tsx:78-81), which React cannot track. The error message throws `No row handler found with name ${this.props.initialRowHandler}` even when called from updateRowHandler with a different id (723).",
+   "recommendation": "Interpolate the searched `id` in the error. Longer term, stop mutating the handler: pass the list instance (or callbacks) into headerRenderer/rowRenderer as arguments, and document that a handler instance must not be shared across lists until then.",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 284
+  },
+  {
+   "title": "Column-resize onLayout calls forceUpdate once per column per pointer-move; scroll offset in state re-renders the whole tree per scroll event",
+   "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:146",
+   "severity": "minor",
+   "category": "PERF",
+   "evidence": "`onLayout={(l) => { l.forEach((widthPercent, index) => { ... col.widthPercent = widthPercent; this.resourceList?.forceUpdate(); }); }}` — react-resizable-panels fires onLayout continuously while dragging a handle, and this calls forceUpdate N times (N = column count) per event, each re-rendering the entire virtualized list (all visible + 20 overscan rows). Separately, onScroll (ResourceList.tsx:428-436) does setState({ scrollOffset }) on every scroll tick, re-rendering the full ResourceList subtree (header, AutoSizer, InfiniteLoader) on top of react-window's own internal row updates.",
+   "recommendation": "Hoist the forceUpdate out of the forEach (one call per layout event) and consider debouncing to animation frames. For scroll, keep scrollOffset in an instance field and only setState when something rendered actually depends on it (it is only read for the drop indicator and load-window math).",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 285
+  },
+  {
+   "title": "scrollToRow reaches into InfiniteLoader's private _listRef without a null guard",
+   "file": "lib/components/list/ResourceList/ResourceList.tsx:829",
+   "severity": "minor",
+   "category": "FW",
+   "evidence": "`scrollToRow = (index?) => { ... // @ts-expect-error\\n this.infiniteLoaderRef.current._listRef.scrollToItem(index); }` — unlike commitSearch/refreshList (which use `?.`), this dereferences `.current` unguarded and depends on the undocumented private `_listRef` field of react-window-infinite-loader; a call before the ref attaches (loadItems(NewId) runs from componentDidUpdate before AutoSizer has ever rendered children at 0x0 size) throws a TypeError, and any minor-version change to the library's internals breaks scrolling silently behind @ts-expect-error.",
+   "recommendation": "Guard with `this.infiniteLoaderRef.current?._listRef?.scrollToItem(index)` at minimum; better, keep a direct ref to the FixedSizeList (a ref callback can feed both InfiniteLoader's ref and a local one) and call its public scrollToItem.",
+   "source": "deep:resourceList",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 286
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 import * as React from "react";
 import CodeSnippet from "../../../../lib/components/code/codeSnippet/CodeSnippet";
+import { MowsContext } from "../../../../lib/lib/mowsContext/MowsContext";
 import { lookupComponentPath } from "../../../componentLinkRegistry";
 
 // Matches either a backtick-wrapped span ( `…` ) or a JSX-tag reference
@@ -52,11 +53,21 @@ interface ComponentDocLinkProps {
  * page back to itself adds noise without affordance.
  */
 const ComponentDocLink = ({ name, code, path }: ComponentDocLinkProps) => {
+    const mowsContext = React.useContext(MowsContext);
     // Same-page mention → render the chip without a link wrapper.
     // `window` guard keeps the SSR / vitest jsdom branches safe.
     if (typeof window !== `undefined` && window.location.pathname === path) {
         return <InlineCodeChip code={code} />;
     }
+
+    // `t.example` is added to the lib Translation via declaration merging in
+    // the docs app, so guard every hop: a lib-only context (unit tests) has
+    // no `example` subtree and must fall through to the English default.
+    const ariaLabelTemplate =
+        mowsContext?.t.example?.examples._harness.openDocumentationAriaLabel;
+    const ariaLabel = ariaLabelTemplate
+        ? ariaLabelTemplate.replace(`{name}`, name)
+        : `Open ${name} documentation`;
 
     const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
         if (event.defaultPrevented) return;
@@ -74,7 +85,7 @@ const ComponentDocLink = ({ name, code, path }: ComponentDocLinkProps) => {
             href={path}
             onClick={handleClick}
             data-component-doc-link={name}
-            aria-label={`Open ${name} documentation`}
+            aria-label={ariaLabel}
             className={`focus-visible:ring-ring decoration-muted-foreground/60 inline rounded-sm decoration-dotted underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none`}
         >
             <InlineCodeChip code={code} />

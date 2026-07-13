@@ -1,0 +1,12 @@
+{
+ "title": "HotkeyManager attaches a global document keydown listener that is never removed — leaks and double-dispatches",
+ "file": "lib/lib/mowsContext/HotkeyManager.tsx:79",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "`document.addEventListener(`keydown`, (event) => {...})` is called in the constructor with an anonymous closure and the class has no destroy()/removeEventListener path. MowsClientManagerBase constructs it in its own constructor (MowsContext.tsx:417) and componentWillUnmount (MowsContext.tsx:480-485) cleans up settingsManager but not hotkeyManager. React StrictMode double-invokes class constructors in dev, so two listeners are attached and every hotkey dispatches its action TWICE; any provider unmount/remount (tests, HMR, embedded apps) accumulates listeners permanently, each still dispatching into a dead manager.",
+ "recommendation": "Store the bound handler as a field, add a HotkeyManager.destroy() that removes it, call it from componentWillUnmount next to settingsManager.destroy(), and move listener attachment out of the React constructor (e.g. an attach() called from componentDidMount) so StrictMode double-construction cannot double-register.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 202
+}

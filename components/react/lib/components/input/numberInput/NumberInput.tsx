@@ -2,7 +2,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Minus, Plus } from "lucide-react";
-import { forwardRef, useCallback, type CSSProperties, type FocusEvent } from "react";
+import {
+    forwardRef,
+    useCallback,
+    useState,
+    type CSSProperties,
+    type FocusEvent,
+    type KeyboardEvent
+} from "react";
 
 export interface NumberInputProps {
     readonly value: number | null;
@@ -63,7 +70,19 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         },
         ref
     ) => {
-        const stringValue = value === null ? `` : String(value);
+        // While the field is focused we hold the raw keystrokes in a local
+        // draft string. A fully value-derived input cannot represent
+        // in-progress input like `-` or `1.` — React's controlled-input
+        // restore snaps the DOM back to the last committed number, so `-5`
+        // would type as `5` and (with `integerOnly={false}`) `1.5` would
+        // collapse to `15`. The draft decouples the on-screen text from the
+        // committed number until blur/Enter, mirroring SliderField's `draft`.
+        const [draft, setDraft] = useState<string | null>(null);
+
+        const committedString = value === null ? `` : String(value);
+        // When editing, show the raw draft; otherwise mirror the prop so
+        // external value changes (stepper, parent state) stay in sync.
+        const stringValue = draft !== null ? draft : committedString;
 
         const parse = useCallback(
             (raw: string): number | null => {
@@ -75,15 +94,63 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
             [integerOnly, min, max]
         );
 
-        const bump = (direction: 1 | -1) => {
+        const bump = (direction: 1 | -1, multiplier = 1) => {
             const base = value ?? (typeof min === `number` ? min : 0);
-            const next = clamp(base + direction * step, min, max);
+            const next = clamp(base + direction * step * multiplier, min, max);
+            // Discard any in-progress draft so the bumped value is shown.
+            setDraft(null);
             onChange(next);
         };
 
-        const handleBlur = (event: FocusEvent<HTMLInputElement>) => {
-            const next = parse(event.currentTarget.value);
+        const handleFocus = () => {
+            setDraft(committedString);
+        };
+
+        const handleChange = (event: FocusEvent<HTMLInputElement>) => {
+            const raw = event.currentTarget.value;
+            setDraft(raw);
+            if (raw.trim() === ``) {
+                onChange(null);
+                return;
+            }
+            // Propagate valid numbers as the user types, but do NOT clamp yet —
+            // clamping mid-keystroke would fight the draft. Partial input like
+            // `-` or `1.` parses to NaN and simply isn't committed until it
+            // becomes a finite number; the draft keeps it visible meanwhile.
+            const parsed = integerOnly ? parseInt(raw, 10) : parseFloat(raw);
+            if (Number.isFinite(parsed)) onChange(parsed);
+        };
+
+        const commit = (raw: string) => {
+            const next = parse(raw);
+            // Drop the draft first so the input reflects the clamped/committed
+            // value on the next render.
+            setDraft(null);
             if (next !== value) onChange(next);
+        };
+
+        const handleBlur = (event: FocusEvent<HTMLInputElement>) => {
+            commit(event.currentTarget.value);
+        };
+
+        const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+            if (event.key === `Enter`) {
+                commit(event.currentTarget.value);
+                return;
+            }
+            // Keyboard parity with the pointer-only ±steppers: ArrowUp/ArrowDown
+            // step by `step` (Shift ⇒ ×10), matching the spinbutton convention
+            // native `type="number"` gives for free. `type="text"` has no
+            // native stepping, so we drive the same clamped `bump()` the buttons
+            // use. preventDefault stops the caret from jumping to line
+            // start/end while stepping.
+            if (event.key === `ArrowUp`) {
+                event.preventDefault();
+                bump(1, event.shiftKey ? 10 : 1);
+            } else if (event.key === `ArrowDown`) {
+                event.preventDefault();
+                bump(-1, event.shiftKey ? 10 : 1);
+            }
         };
 
         return (
@@ -98,24 +165,21 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
                     type={`text`}
                     inputMode={integerOnly ? `numeric` : `decimal`}
                     pattern={integerOnly ? `-?[0-9]*` : undefined}
+                    role={`spinbutton`}
                     aria-label={ariaLabel}
+                    // Convey the numeric bounds + current value to AT so
+                    // keyboard users are not left to guess the min/max the
+                    // stepper enforces. Omitted when unbounded.
+                    aria-valuenow={value ?? undefined}
+                    aria-valuemin={typeof min === `number` ? min : undefined}
+                    aria-valuemax={typeof max === `number` ? max : undefined}
                     placeholder={placeholder}
                     value={stringValue}
                     disabled={disabled}
-                    onChange={(event) => {
-                        const raw = event.currentTarget.value;
-                        if (raw === ``) {
-                            onChange(null);
-                            return;
-                        }
-                        // While the user is typing accept any partially-valid
-                        // input ("-", "1.") and only clamp/coerce on blur.
-                        const parsed = integerOnly
-                            ? parseInt(raw, 10)
-                            : parseFloat(raw);
-                        if (Number.isFinite(parsed)) onChange(parsed);
-                    }}
+                    onFocus={handleFocus}
+                    onChange={handleChange}
                     onBlur={handleBlur}
+                    onKeyDown={handleKeyDown}
                     className={cn(
                         hideStepper ? `` : `pr-16`,
                         `tabular-nums`,

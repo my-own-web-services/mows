@@ -10,6 +10,35 @@ import { addDays, startOfDay } from "date-fns";
 import type { ScheduleItem } from "./types";
 import { byStartThenLength } from "./calendarMath";
 
+/**
+ * Wall-clock `Date` on `day` at `hour` (0–24). Built from the local
+ * calendar components so the result is DST-aware: on a spring-forward day
+ * `atHour(day, 10)` is the instant the wall clock reads 10:00 even though
+ * only 9 real hours elapsed since midnight. `hour === 24` yields the next
+ * midnight. The minute overflow (`hour * 60`) is normalised by the Date
+ * constructor on the wall clock, not on fixed milliseconds.
+ */
+const atHour = (day: Date, hour: number): Date =>
+    new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, hour * 60);
+
+/**
+ * Wall-clock minutes-of-day (0–1440) for an instant, relative to `day`.
+ * Instants at/before this day's midnight clamp to 0, and instants at/after
+ * the next midnight clamp to 1440, so a multi-day item fills the column
+ * top-to-bottom. Positions derive from wall-clock components rather than
+ * `getTime()` deltas so an event renders on the row whose ruler label
+ * matches its wall-clock time, even across a DST transition.
+ */
+const wallMinuteOfDay = (t: Date, dayStart: Date, nextDayStart: Date): number => {
+    if (t.getTime() <= dayStart.getTime()) {
+        return 0;
+    }
+    if (t.getTime() >= nextDayStart.getTime()) {
+        return 24 * 60;
+    }
+    return t.getHours() * 60 + t.getMinutes();
+};
+
 /** An event placed in the time grid, sized in percentages of the column. */
 export interface PositionedEvent {
     event: ScheduleItem;
@@ -82,16 +111,25 @@ export const layoutDayEvents = (
     maxHour: number
 ): PositionedEvent[] => {
     const base = startOfDay(day);
-    const windowStart = base.getTime() + minHour * 3_600_000;
-    const windowEnd = base.getTime() + maxHour * 3_600_000;
-    const windowMs = windowEnd - windowStart;
-    if (windowMs <= 0) {
+    const nextMidnight = addDays(base, 1);
+    // DST-aware window bounds: the instants the wall clock reads minHour /
+    // maxHour on this day (used only for the visibility filter).
+    const windowStart = atHour(base, minHour).getTime();
+    const windowEnd = atHour(base, maxHour).getTime();
+    // Vertical geometry is done in wall-clock minutes so events align with the
+    // equal-height hour ruler regardless of a 23h / 25h DST day.
+    const windowStartMin = minHour * 60;
+    const windowEndMin = maxHour * 60;
+    const windowMin = windowEndMin - windowStartMin;
+    if (windowMin <= 0) {
         return [];
     }
 
-    const dayEnd = addDays(base, 1).getTime();
     const visible = events.filter(
-        (e) => !e.allDay && e.start.getTime() < Math.min(windowEnd, dayEnd) && e.end.getTime() > windowStart
+        (e) =>
+            !e.allDay &&
+            e.start.getTime() < Math.min(windowEnd, nextMidnight.getTime()) &&
+            e.end.getTime() > windowStart
     );
 
     const cols = new Map<string, { col: number; cols: number }>();
@@ -101,12 +139,12 @@ export const layoutDayEvents = (
 
     const GAP = 1; // % gutter between concurrent columns
     return visible.map((event) => {
-        const rawStart = event.start.getTime();
-        const rawEnd = event.end.getTime();
-        const clampedStart = Math.max(rawStart, windowStart);
-        const clampedEnd = Math.min(rawEnd, windowEnd);
-        const topPct = ((clampedStart - windowStart) / windowMs) * 100;
-        const heightPct = ((clampedEnd - clampedStart) / windowMs) * 100;
+        const rawStartMin = wallMinuteOfDay(event.start, base, nextMidnight);
+        const rawEndMin = wallMinuteOfDay(event.end, base, nextMidnight);
+        const clampedStartMin = Math.max(rawStartMin, windowStartMin);
+        const clampedEndMin = Math.min(rawEndMin, windowEndMin);
+        const topPct = ((clampedStartMin - windowStartMin) / windowMin) * 100;
+        const heightPct = ((clampedEndMin - clampedStartMin) / windowMin) * 100;
         const { col, cols: colCount } = cols.get(event.id) ?? { col: 0, cols: 1 };
         const colWidth = 100 / colCount;
         return {
@@ -115,8 +153,8 @@ export const layoutDayEvents = (
             heightPct,
             leftPct: col * colWidth + (col === 0 ? 0 : GAP / 2),
             widthPct: colWidth - GAP,
-            clippedStart: rawStart < windowStart,
-            clippedEnd: rawEnd > windowEnd
+            clippedStart: rawStartMin < windowStartMin,
+            clippedEnd: rawEndMin > windowEndMin
         };
     });
 };

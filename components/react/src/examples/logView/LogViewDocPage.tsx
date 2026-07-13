@@ -76,9 +76,9 @@ const PROPS: PropRow[] = [
     },
     {
         name: `placeholders`,
-        type: `{ search?: string; clear?: string; empty?: string }`,
+        type: `{ search?: string; clear?: string; empty?: string; label?: string }`,
         default: `—`,
-        description: `Translation strings for the toolbar input placeholder, the clear button label, and the empty-state message.`
+        description: `Translation strings for the toolbar input placeholder, the clear button label (also its accessible name), the empty-state message, and the accessible name of the role="log" output region.`
     },
     {
         name: `className`,
@@ -172,10 +172,16 @@ const buildBehaviourEntries = (
         testLine: 58
     },
     {
+        statement: statements.stableRowKeys,
+        testFile: TEST_FILE,
+        testName: `keys rows by their original index so filtering out a leading line does not recreate the surviving rows`,
+        testLine: 63
+    },
+    {
         statement: statements.reflectsLineUpdates,
         testFile: TEST_FILE,
         testName: `reflects updated lines when the prop changes`,
-        testLine: 63
+        testLine: 81
     }
 ];
 

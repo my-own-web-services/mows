@@ -1,0 +1,12 @@
+{
+ "title": "Export has no busy state, allows double-trigger, and fails silently without onError",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:919",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "`exportImage` (lines 919-959) renders the full-resolution master (seconds on a 42 MP image) with zero pending feedback: the Export button (line 2836) is never disabled while a render is in flight, so double clicks start concurrent renders/downloads. On the JS fallback, `const src = ensureSourceImageData(); if (!src) return;` (943-944) silently does nothing, and the catch only calls the optional `onError?.(...)` — a consumer that omits `onError` gets completely silent export failures. Rule 8 requires loading feedback and text-based error states. `autoDetectSpots` at least disables its button but shows no progress either (2737-2747).",
+ "recommendation": "Track an `exporting` state that disables the button and swaps the icon for a spinner (same for auto-detect), and console.error as a floor when `onError` is not provided so failures are never fully swallowed.",
+ "source": "deep:imageEditor-ux",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 257
+}

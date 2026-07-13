@@ -1,0 +1,12 @@
+{
+ "title": "Monaco-based CodeViewer creates a keyboard trap on every code block (no tabFocusMode)",
+ "file": "lib/components/code/codeViewer/MonacoCodeEditor.tsx:248",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "The `options={{ readOnly: !editable, ... }}` object configures minimap, scrollbars, suggestions etc. but never sets `tabFocusMode` (the option exists in the bundled monaco-editor: `tabFocusMode?: boolean` in editor.api.d.ts:3982). Monaco captures the Tab key inside the editor by default; the only escape is the undocumented Ctrl+M toggle. Doc pages render many `<CodeViewer>` instances per page (CLAUDE.md mandates one per snippet), so a keyboard user tabbing through a docs page gets stuck in each block — WCAG 2.1.2 No Keyboard Trap.",
+ "recommendation": "Pass `tabFocusMode: true` at least when `!editable` (a read-only viewer never needs to insert tabs), so Tab/Shift+Tab move focus out of the editor. Consider also setting a translated `ariaLabel` in options — Monaco's default accessible name is the hardcoded English \"Editor content\".",
+ "source": "a11y:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 99
+}

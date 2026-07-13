@@ -224,20 +224,32 @@ export const WeatherChip = ({
                     data-testid={`weather-chip-metrics`}
                 >
                     {typeof precipitation === `number` ? (
-                        <span className={`inline-flex items-center gap-1`}>
+                        <span
+                            className={`inline-flex items-center gap-1`}
+                            data-testid={`weather-chip-precipitation`}
+                        >
                             <Droplet aria-hidden className={`size-3`} strokeWidth={2} />
+                            <span className={`sr-only`}>{`${t.precipitationLabel}: `}</span>
                             {`${precipitation.toFixed(1)}${t.precipitationUnit}`}
                         </span>
                     ) : null}
                     {typeof wind === `number` ? (
-                        <span className={`inline-flex items-center gap-1`}>
+                        <span
+                            className={`inline-flex items-center gap-1`}
+                            data-testid={`weather-chip-wind`}
+                        >
                             <Wind aria-hidden className={`size-3`} strokeWidth={2} />
+                            <span className={`sr-only`}>{`${t.windLabel}: `}</span>
                             {`${Math.round(wind)}${t.windUnit}`}
                         </span>
                     ) : null}
                     {typeof humidity === `number` ? (
-                        <span className={`inline-flex items-center gap-1`}>
+                        <span
+                            className={`inline-flex items-center gap-1`}
+                            data-testid={`weather-chip-humidity`}
+                        >
                             <Droplets aria-hidden className={`size-3`} strokeWidth={2} />
+                            <span className={`sr-only`}>{`${t.humidityLabel}: `}</span>
                             {`${Math.round(humidity)}${t.humidityUnit}`}
                         </span>
                     ) : null}

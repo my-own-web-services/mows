@@ -1,0 +1,7 @@
+{
+    "i": 86,
+    "lens": "FACTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified in current code and empirically. ConsoleManager.tsx:751-781 renders a TerminalSlot as a <div> and a SplitNode as <ResizablePanelGroup>; splitTerminal (499-531) swaps the slot for a SplitNode at the same tree position, so React remounts the subtree. A throwaway vitest run confirmed it: after split, the original body's componentWillUnmount fired and its DOM node left the document (mounts=3, unmounts=1); after killing a split sibling the survivor also remounted (unmountDelta=2). This contradicts ConsoleManager.md:148-151 ('splitting, or moving the terminal across groups never unmounts the body') and header comment lines 62-65. The only preservation test (ConsoleManager.test.tsx:227) covers group switches only. Live scrollback/websocket loss on a headline flow = critical."
+}

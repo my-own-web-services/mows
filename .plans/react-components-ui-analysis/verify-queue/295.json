@@ -1,0 +1,12 @@
+{
+ "title": "Raw <button> elements throughout MessageRow (reactions, quick-pick, retry, media attachments) bypass ui/ primitives; hover-toolbar targets are 20px",
+ "file": "lib/components/chat/Chat/MessageRow.tsx:408",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "Rule 1 (no raw HTML interactive controls outside lib/components/ui/) is violated by: reaction chips `<button type={`button`} data-chat-action={`reaction-toggle`}…>` (MessageRow.tsx:408-424, ~22px tall, no focus-visible class), quick-reaction picker buttons `className={`hover:bg-accent flex h-8 w-8 …`}` (457-467, 32px, no focus-visible class), retry `<button …>` (635-642, 731-738), and the image/video attachment `<button>`s (228-249, 254-284 — these at least have focus-visible rings). Rule 6 (≥44px touch target) is additionally violated by the row action toolbar built from ui Buttons with `size={`icon-xs`}` = `size-5` = 20×20px (button.tsx:29) with no documented exemption.",
+ "recommendation": "Replace the raw buttons with the ui/ Button (ghost/outline variants cover chips) or add a dedicated `ReactionChip` primitive in ui/; give the quick-pick and chip buttons explicit `focus-visible:ring-2`; either enlarge the toolbar hit areas (padding around 20px icons) or document the dense-chat-toolbar exemption.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 295
+}

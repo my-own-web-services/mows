@@ -1,0 +1,12 @@
+{
+ "title": "deselectAll and selectAll fetch the ENTIRE dataset (limit = totalItemCount)",
+ "file": "lib/components/list/ResourceList/ResourceList.tsx:751",
+ "severity": "major",
+ "category": "PERF",
+ "evidence": "deselectAll (lines 751-764) sets selectedItems to all-false and then calls `await this.loadItems(LoadItemMode.All)` — loadItems with mode All sets `startIndex = 0; limit = this.state.totalItemCount` (lines 222-225), i.e. unchecking the header checkbox on a 100k-row list issues a request for all 100k items even though deselecting needs no data at all. selectAll (736-749) does the same; there it at least needs the items for onSelect, but materializing an unbounded dataset in memory in one request defeats the virtualized/infinite design.",
+ "recommendation": "deselectAll should not fetch anything — clear selection and fire onSelect([], undefined). For selectAll, either page the fetch, cap it, or change the onSelect contract to signal an all-selected state without materializing every item.",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 278
+}

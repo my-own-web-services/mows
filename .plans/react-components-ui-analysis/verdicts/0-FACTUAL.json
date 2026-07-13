@@ -1,0 +1,7 @@
+{
+    "i": 0,
+    "lens": "FACTUAL",
+    "isReal": true,
+    "adjustedSeverity": "major",
+    "reasoning": "Verified in current code: CopyValueButton renders a clickable <div> with onClick, cursor-pointer, no role/tabIndex/onKeyDown, and aria-hidden icons (CopyValueButton.tsx:60-87); copied state is only a hardcoded-English title swap (line 75) and toast default 'Copied' (line 42). CommandBlock.tsx:79-82 uses it with no label and no title — zero accessible name, keyboard-unreachable, on every doc page. One nuance: the PrimaryMenu usage is wrapped in Radix DropdownMenuItem asChild (PrimaryMenu.tsx:250-263), which supplies role=menuitem and keyboard activation, so that surface works. Since the most prominent shipped surface is mitigated and copy has a manual select-text fallback, this is a severe but non-primary-flow a11y defect: major, not critical."
+}

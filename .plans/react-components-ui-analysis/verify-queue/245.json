@@ -1,0 +1,12 @@
+{
+ "title": "Pan math ignores the straighten rotation and cover-scale; wheel zoom is not cursor-anchored",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:2100",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "The live-edit wrapper transform is `rotate(${edits.rotation_deg}deg) scale(${zoom * rotationFillScale}) translate(${panX}px, ${panY}px)` (ImageEditor.tsx:2100-2103), so the pan translate is applied inside the rotated, fill-scaled frame — but the pan handler only divides the mouse delta by `zoom` (`setPanX(clamp(p.panX + (e.clientX - p.x) / zoom, ...))`, 2018-2019), with no counter-rotation and no `rotationFillScale` factor. With a straighten angle set (e.g. 10-15°), a horizontal drag pans the image diagonally and slightly too fast. Separately, wheel zoom multiplies about the fixed `transformOrigin: center` (1921-1923, 2103) instead of the cursor position, so zooming into a corner detail requires repeated zoom-then-pan cycles.",
+ "recommendation": "Rotate the pointer delta by -rotation_deg and divide by `zoom * rotationFillScale` before adding to pan; for wheel zoom, adjust pan so the image point under the cursor stays fixed (standard focal-point zoom).",
+ "source": "deep:imageEditor-core",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 245
+}

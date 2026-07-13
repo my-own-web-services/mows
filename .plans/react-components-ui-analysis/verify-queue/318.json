@@ -1,0 +1,12 @@
+{
+ "title": "startDrag has no pointer-button/isPrimary guard — right-/middle-click and secondary touches start drags and can commit unintended reschedules",
+ "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:207",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "startDrag (:207-224) checks only `!onItemMove || !event.editable || event.disabled` before `setDrag(...)`. `pointerdown` fires for every button and every touch point, so button=2 (right), button=1 (middle) and non-primary touches all begin a drag. On platforms where the context menu opens on mousedown (Linux/GTK Chrome), the matching pointerup is swallowed by the menu, the drag state stays active, the ghost preview follows the mouse after the menu closes, and the next pointerup commits an onItemMove — a data mutation the user never asked for. Two simultaneous touch drags also fight over the single `drag` state.",
+ "recommendation": "Bail out early in startDrag unless `e.isPrimary && e.button === 0` (and consider `e.pointerType !== 'mouse' || e.button === 0`). Add a test that a pointerdown with button:2 does not set the drag state.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 318
+}

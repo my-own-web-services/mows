@@ -1,0 +1,86 @@
+{
+ "component": "lib/components/dateTime (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 4,
+  "info": 2
+ },
+ "findings": [
+  {
+   "title": "Programmatic smooth scrolling ignores prefers-reduced-motion",
+   "file": "lib/components/dateTime/dateTimePicker/TimePicker.tsx:63",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "TimePicker auto-scrolls the selected value with `el.scrollIntoView({ block: `nearest`, behavior: `smooth` })` (line 63) on every selection change, and SettingsPanel's sidebar navigation uses `target.scrollIntoView({ behavior: `smooth`, block: `start` })` (SettingsPanel.tsx:221). Neither checks `prefers-reduced-motion` (rule 9), so motion-sensitive users get animated scrolls in three columns simultaneously when picking a time.",
+   "recommendation": "Gate behavior on `window.matchMedia(`(prefers-reduced-motion: reduce)`).matches` and fall back to `behavior: \"auto\"` (extract a shared helper — the same pattern is needed in both files).",
+   "source": "a11y:datetime-settings-actions",
+   "mergedSources": [
+    "a11y:datetime-settings-actions",
+    "visual:datetime-settings-actions"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 42
+  },
+  {
+   "title": "Date/time text input: invalid or out-of-order input is silently reverted with no error feedback",
+   "file": "lib/components/dateTime/dateTimePicker/useDateTimePicker.ts:122",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "`confirmInput` on parse failure does `} else { syncInputFromDate(date); }` (useDateTimePicker.ts:122-124) — the user's typed text is discarded and replaced by the previous value with zero explanation. The range hook repeats this (useDateTimeRangePicker.ts:146-149, 174-177) and even swallows the semantic validation `if (range.from && finalDate < range.from) { setEndInputValue(formatDate(range.to)); ... return; }` (lines 165-169): typing an end date before the start silently discards it. Rule 8 requires error states as text.",
+   "recommendation": "Surface a translated inline error (below the input, `text-destructive` text) when parsing fails or end < start, and keep the user's typed text in the field so they can correct it instead of retyping.",
+   "source": "visual:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 44
+  },
+  {
+   "title": "DateTimeDisplay constructs a new Intl.DateTimeFormat on every render — hot path in lists",
+   "file": "lib/components/dateTime/dateTimeDisplay/DateTimeDisplay.tsx:28",
+   "severity": "minor",
+   "category": "PERF",
+   "evidence": "`render = () => { const formatter = new Intl.DateTimeFormat(this.context!.currentLanguage?.code, {...}); ... }` — Intl formatter construction (locale resolution + ICU setup) is one of the more expensive per-call browser APIs and this component is exactly the kind of leaf that gets rendered hundreds of times inside ResourceList/table rows; every parent re-render re-pays the construction cost for identical options. The previous review fixed this same pattern in the scheduler (PERF-1) but this component still has it.",
+   "recommendation": "Cache the formatter in a module-level Map keyed by language code (options are static), or memoize it on the instance and invalidate when `context.currentLanguage.code` changes.",
+   "source": "react:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 57
+  },
+  {
+   "title": "openingHours/types.ts bündelt die komplette opening_hours-Runtime — das \"types\"-Modul ist 749KB (119KB gzip)",
+   "file": "lib/components/dateTime/openingHours/types.ts:1",
+   "severity": "minor",
+   "category": "DEP",
+   "evidence": "`import opening_hours from \"opening_hours\";` steht am Kopf einer Datei namens types.ts, weil `parseOsmOpeningHours` (Zeile 354, `new opening_hours(raw, null)`) dort lebt. Ergebnis: dist/components/dateTime/openingHours/types.js = 749.071 Bytes (enthält verifiziert die gebundelte suncalc/opening_hours-Library) und hängt statisch am Barrel (lib/main.ts:154). Tree-shaking entfernt es bei Nichtnutzung (Button-Szenario bleibt klein), aber jeder Consumer, der die Datei zur Laufzeit für einen Nicht-Typ-Export anfasst — und jeder Dev-Server-Prebundle des Barrels — zahlt 749KB für ein Modul, das laut Name nur Typen enthält.",
+   "recommendation": "Runtime-Helfer (`parseOsmOpeningHours`, Intervall-/Status-Builder) in ein eigenes Modul (z.B. parse.ts) verschieben und types.ts strikt typ-only halten (`import type`), damit die Chunk-Grenze der Semantik entspricht und Typ-Importe garantiert kostenlos bleiben.",
+   "source": "deps-bundle",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 219
+  },
+  {
+   "title": "DateTimeRangePicker writes refs during render (dragStateRef, handleDragEndRef)",
+   "file": "lib/components/dateTime/dateTimeRangePicker/DateTimeRangePicker.tsx:240",
+   "severity": "info",
+   "category": "REACT",
+   "evidence": "`const dragStateRef = React.useRef(dragState); dragStateRef.current = dragState;` (lines 239-240) and `handleDragEndRef.current = picker.handleDragEnd;` (line 245) mutate refs in the render body. Under React 19 concurrent rendering a render pass can be thrown away or replayed, so refs written during render can end up holding values from a discarded pass; the React docs explicitly forbid render-phase ref writes for this reason. Works today, but it is a latent hazard in a library that will run under Suspense/transitions in consumer apps.",
+   "recommendation": "Assign both refs inside a `useLayoutEffect` (the standard \"latest value\" pattern), or use the state value directly where the render-phase copy is not needed.",
+   "source": "react:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 60
+  },
+  {
+   "title": "DateTimeRangePicker endpoint drag only ends on window pointerup — pointercancel leaves a ghost drag active",
+   "file": "lib/components/dateTime/dateTimeRangePicker/DateTimeRangePicker.tsx:315",
+   "severity": "info",
+   "category": "REACT",
+   "evidence": "`React.useEffect(() => { if (!dragState.isDragging) return; const onPointerUp = () => finishDrag(); window.addEventListener(\\`pointerup\\`, onPointerUp); ... }, [...]);` — there is no `pointercancel` listener (grep confirms none in the file). On touch, a cancelled drag (scroll takeover) keeps `isDragging: true`, so hovering days keeps mutating the preview range until some later pointerup anywhere finishes the drag with whatever preview the ghost state accumulated. Unlike Timeline this self-heals (the effect cleanup on state change removes the listener), but the user can commit a range they never chose.",
+   "recommendation": "Listen for `pointercancel` in the same effect and route it to `cancelDrag()` (restore the original range) rather than `finishDrag()`.",
+   "source": "react:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 61
+  }
+ ]
+}

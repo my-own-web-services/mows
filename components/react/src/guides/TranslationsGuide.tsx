@@ -331,27 +331,34 @@ loadInitial().then((initial) => {
     );
 });`;
 
-const SWITCH_RUNTIME_SNIPPET = `import { useMows } from "@my-own-web-services/react-components";
+const SWITCH_RUNTIME_SNIPPET = `import { LanguagePicker } from "@my-own-web-services/react-components";
+
+// Recommended: the bundled <LanguagePicker> renders the full language
+// list with built-in keyboard navigation, focus rings, and dark mode.
+const Settings = () => <LanguagePicker />;
+
+// If you need a custom surface, drive it off the same setLanguage() API
+// and build it on the exported <Button> primitive — never a raw <button>.
+import { Button, useMows } from "@my-own-web-services/react-components";
 
 const LanguageButtons = () => {
     const { languages, setLanguage, currentLanguage } = useMows();
     return (
-        <div>
+        <div className="flex flex-col gap-1">
             {languages.map((lang) => (
-                <button
+                <Button
                     key={lang.code}
+                    variant="ghost"
                     onClick={() => setLanguage(lang)}
                     aria-pressed={currentLanguage?.code === lang.code}
                 >
-                    {lang.emoji} {lang.originalName}
-                </button>
+                    <span aria-hidden>{lang.emoji}</span>
+                    {lang.originalName}
+                </Button>
             ))}
         </div>
     );
-};
-
-// In most cases you don't need this — the bundled <LanguagePicker>
-// component does the same thing with built-in keyboard navigation.`;
+};`;
 
 const COMPLIANCE_TEST_SNIPPET = `// lib/lib/languages/localesAreCompliant.test.ts (mirror this pattern
 // in your app to lock the property in for your own locales)

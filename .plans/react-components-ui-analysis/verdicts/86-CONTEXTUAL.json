@@ -1,0 +1,7 @@
+{
+    "i": 86,
+    "lens": "CONTEXTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Empirically confirmed with a mount-probe vitest run: clicking Split unmounts and remounts the original terminal body (mounts=3 unmounts=1, DOM node identity lost), and killing the sibling remounts the survivor again (unmounts=3). Cause: renderGroupContent (ConsoleManager.tsx:751-781) swaps element type (slot div vs ResizablePanelGroup) at the same unkeyed tree position when splitTerminal/removeSlotFromLayout/moveTab rewrite the layout tree. Context does not neutralise it — the opposite: ConsoleManager.md:148-151 explicitly promises 'splitting, or moving the terminal across groups never unmounts the body', and the library's own Terminal disposes xterm on unmount (XtermTerminal.tsx:129 term.dispose()), so scrollback and the websocket are really destroyed. The tabId/tmux escape hatch (ConsoleManager.tsx:69-73) only mitigates reload for consumers who implement backend persistence, not this runtime teardown. Existing test only covers group switches (ConsoleManager.test.tsx:227). Documented core contract broken with data loss: critical stands."
+}

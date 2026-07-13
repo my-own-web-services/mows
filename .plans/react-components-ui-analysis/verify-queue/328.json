@@ -1,0 +1,12 @@
+{
+ "title": "Event chips are 18-20px tall with no documented touch-target exemption",
+ "file": "lib/components/dateTime/scheduler/MonthView.tsx:135",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "Month chips: `h-5 w-full` (:135, 20px); all-day chips `h-5` (TimeGridView.tsx:375); time-grid blocks `minHeight: 18` (TimeGridView.tsx:470). Rule 6 requires a >=44px touch target *or a documented exemption*; grep over SchedulerDocPage.tsx finds no mention of touch targets or a density exemption. Dense calendar chips are a defensible trade-off, but per the project rules the exemption must be written down, and short blocks are also the drag handles (touchAction none), making touch-drag of a 18px block genuinely fiddly.",
+ "recommendation": "Document the density exemption in the Scheduler doc page / a co-located .md (chips are duplicated by the >=44px day drill-down and agenda rows), and consider extending the hit area of draggable blocks (e.g. invisible before/after padding or a min drag-handle height on touch pointers).",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 328
+}

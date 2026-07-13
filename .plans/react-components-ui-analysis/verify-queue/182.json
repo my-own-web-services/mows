@@ -1,0 +1,12 @@
+{
+ "title": "Live alert() executed by the docs-site example action",
+ "file": "src/exampleActions.ts:177",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "`executeAction: () => { const t = exampleTranslationRef.current; alert(t?.example.greetAlert ?? \\`Hello\\`); }` — this is not snippet text; it runs when a user triggers the Greet action (command palette / context menu) on the published docs site. Rule 5 forbids alert()/confirm()/prompt() outright, and the library itself ships an imperative modal API (demonstrated in src/examples/modalHandler/Imperative.tsx) that this bypasses. The `?? \\`Hello\\`` hardcoded-English fallback also sidesteps i18n.",
+ "recommendation": "Replace the alert() with the ModalHandler imperative modal (or a toast) using the existing greetAlert translation key; drop the hardcoded fallback.",
+ "source": "rules-grep",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 182
+}

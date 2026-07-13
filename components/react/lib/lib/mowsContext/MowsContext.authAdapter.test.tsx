@@ -70,4 +70,19 @@ describe(`MowsProvider custom authAdapter`, () => {
         );
         expect(screen.getByTestId(`configured`)).toHaveTextContent(`false`);
     });
+
+    it(`serves an honest no-op auth stub when no auth is configured`, async () => {
+        render(
+            <MowsProvider storagePrefix={`no-auth-stub-test`} dnd={false}>
+                <Probe />
+            </MowsProvider>
+        );
+        // `auth` is a real object (non-optional per the type), not undefined:
+        // reading `isAuthenticated` returns false instead of throwing.
+        expect(screen.getByTestId(`authed`)).toHaveTextContent(`false`);
+        // The redirect actions are callable no-ops — clicking must not throw.
+        await userEvent.click(screen.getByText(`signin`));
+        await userEvent.click(screen.getByText(`signout`));
+        expect(screen.getByTestId(`authed`)).toHaveTextContent(`false`);
+    });
 });

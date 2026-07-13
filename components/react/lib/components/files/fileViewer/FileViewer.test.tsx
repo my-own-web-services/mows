@@ -110,4 +110,16 @@ describe(`FileViewer dispatch`, () => {
         );
         expect(screen.getByTestId(`custom-fallback`)).toBeInTheDocument();
     });
+
+    it(`truncates a long unbreakable fallback name so it can't overflow`, () => {
+        // Finding 270: the name fallback must not blow out the viewer bounds
+        // (e.g. inside a ResourceList grid cell) with an unbreakable filename.
+        const longName = `${`a`.repeat(300)}.bin`;
+        render(<FileViewer name={longName} mimeType={`application/octet-stream`} src={`/x.bin`} />);
+        const label = screen.getByText(longName);
+        expect(label).toHaveClass(`truncate`);
+        expect(label).toHaveClass(`max-w-full`);
+        // The full name stays available via the title attribute.
+        expect(label).toHaveAttribute(`title`, longName);
+    });
 });

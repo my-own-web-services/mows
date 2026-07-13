@@ -83,6 +83,23 @@ describe(`PlaybackRateControl`, () => {
         // Trigger has only the Gauge icon when rate is 1; no "1×" badge.
         expect(trigger.textContent).not.toContain(`×`);
     });
+
+    it(`popover content has maxWidth set to the Radix available-width var to prevent overflow on narrow viewports`, () => {
+        render(<Harness />);
+        const trigger = screen.getByRole(`button`, { name: `Playback speed` });
+        act(() => {
+            fireEvent.click(trigger);
+        });
+        // The PopoverContent is the element that carries the inline style.
+        // In jsdom Radix renders it into a portal; we query by role="dialog".
+        // Radix adds role="dialog" to the PopoverContent div.
+        const content = document.querySelector(`[role="dialog"]`);
+        expect(content).not.toBeNull();
+        // Inline style must include the Radix viewport-safe maxWidth.
+        expect((content as HTMLElement).style.maxWidth).toBe(
+            `var(--radix-popover-content-available-width)`
+        );
+    });
 });
 
 describe(`clampPlaybackRate`, () => {

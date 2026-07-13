@@ -3,7 +3,7 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { getDetectedTimeFormat, getPlaceholder } from "@/lib/dateTimeUtils";
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { cn } from "@/lib/utils";
-import { useContext } from "react";
+import { useContext, useRef } from "react";
 import DateTimeInput from "./DateTimeInput";
 import TimePicker from "./TimePicker";
 import TimezoneSelector from "./TimezoneSelector";
@@ -67,6 +67,20 @@ const DateTimePicker = ({
     const formatPlaceholder =
         placeholder ?? getPlaceholder({ timeFormat, showSeconds });
 
+    const inputErrorText = picker.inputError
+        ? (mowsContext?.t.dateTimePicker.errors.invalidInput ??
+          `Enter a valid date and time`)
+        : undefined;
+
+    // When the popover is opened from the keyboard we let Radix move focus into
+    // the calendar; when opened by clicking the input we keep focus in the text
+    // field (see `onOpenAutoFocus` below).
+    const keyboardOpenRef = useRef(false);
+    const openViaKeyboard = () => {
+        keyboardOpenRef.current = true;
+        picker.setIsOpen(true);
+    };
+
     return (
         <Popover open={picker.isOpen} onOpenChange={picker.setIsOpen}>
             <PopoverAnchor asChild={true}>
@@ -74,19 +88,32 @@ const DateTimePicker = ({
                     value={picker.inputValue}
                     onChange={picker.setInputValue}
                     onConfirm={picker.confirmInput}
-                    onCalendarClick={() => picker.setIsOpen(!picker.isOpen)}
+                    onCalendarClick={(viaKeyboard) => {
+                        if (viaKeyboard && !picker.isOpen) {
+                            keyboardOpenRef.current = true;
+                        }
+                        picker.setIsOpen(!picker.isOpen);
+                    }}
                     onInputClick={() => picker.setIsOpen(true)}
+                    onOpen={openViaKeyboard}
                     isDirty={picker.isDirty}
                     placeholder={formatPlaceholder}
                     disabled={disabled}
+                    error={inputErrorText}
                     className={cn(`w-full`, className)}
                     aria-label={mowsContext?.t.dateTimePicker.ariaLabel ?? `Date and time`}
                 />
             </PopoverAnchor>
             <PopoverContent
-                className={`w-auto overflow-clip p-0`}
+                className={`max-h-[var(--radix-popover-content-available-height)] w-auto overflow-y-auto p-0`}
                 align={`start`}
-                onOpenAutoFocus={(e) => e.preventDefault()}
+                onOpenAutoFocus={(e) => {
+                    // Keep focus in the text input when opened by pointer, but
+                    // let focus move into the calendar when opened via keyboard
+                    // so keyboard users land inside the popover.
+                    if (!keyboardOpenRef.current) e.preventDefault();
+                    keyboardOpenRef.current = false;
+                }}
             >
                 <div
                     className={cn(

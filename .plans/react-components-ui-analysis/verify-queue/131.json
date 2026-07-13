@@ -1,0 +1,12 @@
+{
+ "title": "HistoryPanel undoToHere is a fire-and-forget async loop with no concurrency guard or disabled state",
+ "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:118",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`undoToHere` starts `const performAll = async () => { while (true) { ... await manager.undo(); ... } }; void performAll();` — nothing disables the per-row undo buttons or tracks an in-flight loop, so two quick clicks on different rows run two interleaved `while(await undo())` loops against the same undo stack. Each loop's halt condition is only \"my target entry is gone\", so interleaved pops can undo past what the user intended before either loop notices, and the UI gives no busy feedback while a long chain of undos executes.",
+ "recommendation": "Track an `undoingToEntryId` in state: disable all undo buttons (and show progress) while a loop is running, and ignore/queue further clicks until it completes.",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 131
+}

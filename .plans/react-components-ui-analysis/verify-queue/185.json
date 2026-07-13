@@ -1,0 +1,12 @@
+{
+ "title": "Hardcoded 17px scrollbar-width magic number in ResourceList headers (already solved properly elsewhere in the codebase)",
+ "file": "lib/components/list/ResourceList/rowHandlers/Grid.tsx:69",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "Grid.tsx:69 and Column.tsx:123 both use `style={{ width: \\`calc(100% - 17px)\\` }}` to reserve space for the scrollbar. 17px is the classic Windows scrollbar; macOS/mobile overlay scrollbars are 0px and Linux themes vary, so headers misalign with rows by up to 17px on non-Windows platforms. The value is also a static inline style (rule 10). The same repo already measures the real width: dateTime/scheduler/TimeGridView.tsx:313 uses `style={{ paddingRight: scrollbarWidth }}` from a runtime measurement.",
+ "recommendation": "Measure the actual scrollbar width like TimeGridView does (or use `scrollbar-gutter: stable` on the scroll container) instead of the hardcoded 17px calc.",
+ "source": "rules-grep",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 185
+}

@@ -1,0 +1,12 @@
+{
+ "title": "ResourceList cross-list overlay renders the subject-less fragment \"does not accept drops\"",
+ "file": "lib/components/list/ResourceList/ResourceList.tsx:859",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "The badge span contains only `{this.context!.t.resourceList.crossListDoesNotAcceptDrops}` — en-US value `does not accept drops` (en-US/default.ts:271), de `nimmt keine Drops an` (de/default.ts:272). No subject is rendered before it, so users literally see a lower-case sentence fragment floating over the list. Keys designed as concatenation fragments are also untranslatable into languages with different word order.",
+ "recommendation": "Make it a complete sentence with a token — `This list does not accept these items` / `{listName} does not accept drops` — and fill both locales accordingly.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 172
+}

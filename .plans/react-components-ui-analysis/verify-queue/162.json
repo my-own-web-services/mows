@@ -1,0 +1,12 @@
+{
+ "title": "DataTable forces TanStack's default 150px width onto every header cell even when column sizing is not configured",
+ "file": "lib/components/ui/data-table.tsx:84",
+ "severity": "info",
+ "category": "FW",
+ "evidence": "`<TableHead key={h.id} style={{ width: h.getSize() }}>` (84) is unconditional; TanStack's `getSize()` returns the default 150 for every column when callers never opt into sizing, so all columns get `width:150px` inline styles — this distorts auto table layout (content-proportional widths are lost) and diverges from the canonical shadcn data-table recipe the header comment (lines 3-4) claims to follow, which sets no width.",
+ "recommendation": "Only set the width style when sizing is actually configured (e.g. `h.column.columnDef.size !== undefined` or `tableOptions?.enableColumnResizing`).",
+ "source": "react:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 162
+}

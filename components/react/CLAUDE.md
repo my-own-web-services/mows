@@ -66,11 +66,18 @@ bucket — every component lives in a semantic group:
   resolution to the upstream `vscode-material-icons` package and bundles
   that package's SVGs as Vite assets so consumers don't need to mirror
   anything in their own `public/`.
+- `chat/` — real-time messaging surface (`Chat` — composer, message rows,
+  typing indicator, media attachments, and tool-call display).
+- `display/` — generic visual embellishments that do not fit a richer group
+  (`IconBadge` — icon + badge count overlay).
 - `identity/` — user identity (`Avatar`).
 - `input/` — interactive form-style controls built on top of `ui/` primitives
   (`SearchInput`, `SearchSelectPicker`, `OptionPicker`, `ButtonSelect`,
   `CopyValueButton`, `NumberInput`, `InlineEdit`).
 - `list/` — large list / table surfaces (`ResourceList`).
+- `map/` — geospatial surfaces (`Map` over Mapbox GL, `CoordinateLinks`
+  open-in-map affordance, `WeatherChip` + `WeatherExpandable` weather
+  overlays).
 - `navigation/` — in-page / cross-page navigation aids (`PageIndex`
   "on this page" rail, `SectionHeading` permalink heading, `Compass`
   bearing indicator).
@@ -79,6 +86,8 @@ bucket — every component lives in a semantic group:
 - `ui/` — shadcn primitives (unchanged). Never edit these for project-specific
   behaviour — wrap them in a higher-level component in one of the groups
   above.
+- `utils/` — non-visual React utilities consumed internally and by app code
+  (`ErrorBoundary`).
 
 When adding a new component, pick the group it most clearly belongs to. If
 none fits, surface that to the user before inventing a new group — group
@@ -111,7 +120,8 @@ included if they are required).
 
 **The examples in the `.md` are the same examples that live in `src/examples/
 <component>/`.** The docs harness reads those files at build time via Vite's
-`?raw` import and renders them through `<ExamplePage>`, so the source a
+`?raw` import and renders them through `<ExampleCard>` (mounted inside
+each component's `<DocPage>`), so the source a
 reader sees in the docs is the source that runs. Concretely:
 
 - Every mode must have a corresponding `src/examples/<component>/<Mode>.tsx`
@@ -262,6 +272,66 @@ that exercises that mode is incomplete.
   *only when wrapping a non-control element*, etc.). Anything that produces a
   focusable / interactive control goes through the library.
 
+# Touch-target density exemption
+
+The 44px minimum touch target (WCAG 2.5.5, project webdesign rule) applies to
+standalone pointer/touch surfaces. A deliberate, documented exemption covers a
+small set of **dense, pointer-primary controls** where a 44px hit area would
+overlap and steal clicks from neighbouring controls:
+
+- `button` size `icon-xs` (`size-5`, 20px) — used only in tight toolbars/inline
+  affordances where targets sit shoulder-to-shoulder.
+- `checkbox` (`size-4`, 16px) and `switch` (`h-5 w-9`, 20px tall) — almost
+  always rendered next to a `<label>` (or wrapping label) that is itself
+  clickable, so the effective target is the row, not the box.
+- `ui/sidebar` action buttons (`w-5` + `after:-inset-2`, ~36px below `md`) —
+  hover-revealed, mouse-primary chrome.
+- `input/emojiPicker` grid cells (`aspect-square`, ~30px at the default
+  9-column width) and category toggle buttons (`h-8`, 32px) — a packed
+  emoji grid where a 44px cell would force multi-screen scrolling and steal
+  clicks from neighbours. Cells stay keyboard-reachable via roving tabindex
+  + arrow keys with visible focus rings; the tabs meet the WCAG 2.5.8 AA
+  24px intent. The clear-search control is NOT exempt — it is a standalone
+  `Button size="icon-sm"` (32px).
+- `files/fileViewer/formats/videoViewer` control-bar buttons (`Button
+  size="icon-sm"`, `size-8`, 32px) — a packed, pointer-primary media toolbar
+  (play, mute, quality, captions, PiP, fullscreen) overlaid on the video where
+  44px targets would overlap and cover a large slice of the picture on small
+  players. Documented in `VideoViewer.md`.
+- `dateTime/scheduler` event chips (month `h-5`/20px, all-day band `h-5`, time-grid
+  blocks `minHeight: 18`) — a dense calendar where a 44px chip would force each
+  day cell / hour row to hold at most one event and shove the rest behind "+N
+  more". Every chip is duplicated by a ≥44px affordance: the day-number button
+  drills into the day view and the agenda rows (`py-2`, ~44px) list the same
+  events at full size. Chips stay keyboard-focusable (they are library
+  `Button`s) with visible focus rings, and editable blocks are also reachable by
+  Arrow-key nudge, meeting the WCAG 2.5.8 AA 24px target-spacing intent.
+  Documented on the Scheduler doc page.
+- `map/Map` overlay control stack — zoom in/out, compass reset, 2D/3D
+  toggle, locate, and the attribution info button (`Button size="icon"`
+  forced to `h-8 w-8`, 32px) — the industry-standard map-widget control
+  size (MapLibre/Mapbox/Leaflet all ship ~29-32px controls). Growing them
+  to 44px would overlap the vertically-stacked buttons (`gap-1`), steal
+  clicks from neighbours, and cover a large slice of the map on small
+  embeds. Every control is keyboard-focusable with a visible focus ring;
+  zoom/rotate are also reachable via scroll + drag gestures on the canvas,
+  and the privacy-relevant "stop tracking" action has its own first-class
+  button. Documented on the Map doc page.
+- `console/consoleManager` dense terminal-panel chrome — per-row Split/Kill
+  buttons (`Button size="icon-xs"`, `size-4`/16px), toolbar `+` + type-picker
+  chevron (`size-6`/24px), and tab rows (`h-[22px]`) — a 1-for-1 VSCode
+  terminal-panel reproduction where 44px targets would overlap and cover the
+  tab label. Every per-row action has a full keyboard/context-menu alternative
+  (`F2`/`Delete`/`Alt+ArrowUp/Down`, and `Split Terminal`/`Kill Terminal`/
+  `Move Up`/`Move Down` in the right-click menu); rows are roving-tabindex
+  focus targets with visible focus rings. Documented in `ConsoleManager.md`.
+
+These stay keyboard-focusable with visible focus rings and meet the WCAG 2.5.8
+AA (24px, target-spacing exception) intent via adjacent spacing. Standalone
+controls that are NOT in this list (e.g. `slider`, which carries a `min-h-11`
+hit row) must still meet 44px. Do not grow these dense controls' hit areas to
+44px — it regresses click accuracy in packed layouts.
+
 # Building
 
 - `pnpm build` to produce the lib (and verify TypeScript).
@@ -309,6 +379,30 @@ readonly "data-testid"?: string;
 
 After any `pnpm lint:fix`, run `pnpm build` **and** `pnpm run build:site` — tsc
 alone misses `src/`-only breakage; esbuild/vite catch the invalid backticks.
+
+# E2E quality gates
+
+This project uses `@my-own-web-services/e2e-utils` (source:
+`../e2e-utils/`) for automated quality checks in Playwright. The test
+lives in `e2e/quality.spec.ts` and walks every page in the docs site,
+checking at all standard viewports (320–2560px) in both light and dark
+mode:
+
+- **Overflow detection** — flags elements where `scrollWidth >
+  clientWidth` or `scrollHeight > clientHeight` (skips intentional
+  `overflow: auto/scroll` containers).
+- **Accessibility (axe-core)** — full WCAG 2.0 AA audit including color
+  contrast, ARIA misuse, missing alt text, keyboard traps, form labels.
+
+The test runs automatically as part of `pnpm test:e2e`. When adding new
+components or pages, they are covered automatically (the test scrapes
+the sidebar for all links).
+
+To run only the quality gate: `pnpm exec playwright test quality`
+
+When a check fails, the error output includes the page URL, viewport,
+theme, and the specific element selector + failure detail — so the agent
+can locate and fix the issue directly.
 
 # Yalc workflow
 

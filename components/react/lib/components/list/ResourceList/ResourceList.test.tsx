@@ -23,6 +23,7 @@ vi.mock(`react-virtualized-auto-sizer`, () => ({
 
 import ResourceList from "./ResourceList";
 import ColumnListRowHandler, { type Column } from "./rowHandlers/Column";
+import GridListRowHandler from "./rowHandlers/Grid";
 import type {
     BaseResource,
     ListResourceRequestBody,
@@ -245,7 +246,7 @@ describe(`ResourceList`, () => {
     });
 
     it(`first fetch passes fromIndex=0 + a finite limit`, async () => {
-        const fetcher = vi.fn(async () => ({
+        const fetcher = vi.fn(async (_req: ListResourceRequestBody) => ({
             totalCount: 42,
             items: ITEMS
         }));
@@ -258,7 +259,7 @@ describe(`ResourceList`, () => {
     });
 
     it(`forwards a sortBy + sortDirection in the request body`, async () => {
-        const fetcher = vi.fn(async () => ({
+        const fetcher = vi.fn(async (_req: ListResourceRequestBody) => ({
             totalCount: ITEMS.length,
             items: ITEMS
         }));
@@ -1027,5 +1028,336 @@ describe(`ResourceList`, () => {
             expect(row.getAttribute(`data-actionscope`)).toBe(`testScope`);
             expect(row.getAttribute(`data-item-id`)).toBe(ITEMS[index]!.id);
         });
+    });
+
+    it(`does not preventDefault on Tab keydown but does on handled arrow keys`, async () => {
+        const fetcher = async () => ({ totalCount: ITEMS.length, items: ITEMS });
+        const { container } = renderList(fetcher, { hideSelectionCheckboxColumn: true });
+        const outer = await waitFor(() => {
+            const node = container.querySelector(`.OuterResourceList`);
+            if (!node) throw new Error(`list outer not yet rendered`);
+            return node as HTMLElement;
+        });
+        // Tab must bubble unprevented — a blanket preventDefault would trap
+        // keyboard focus inside the list (WCAG 2.1.2). fireEvent returns
+        // false when the event was cancelled (preventDefault called).
+        const tabNotPrevented = fireEvent.keyDown(outer, { key: `Tab` });
+        expect(tabNotPrevented).toBe(true);
+        // An arrow key the list actually handles is still prevented so the
+        // page doesn't scroll underneath the selection move.
+        const arrowNotPrevented = fireEvent.keyDown(outer, { key: `ArrowDown` });
+        expect(arrowNotPrevented).toBe(false);
+    });
+
+    it(`treats Cmd/meta+click as an additive toggle (macOS)`, async () => {
+        const onSelect = vi.fn();
+        const fetcher = async () => ({ totalCount: ITEMS.length, items: ITEMS });
+        const { container } = renderList(fetcher, {
+            hideSelectionCheckboxColumn: true,
+            handlers: { onSelect }
+        });
+        const rows = await waitFor(() => {
+            const r = container.querySelectorAll(`.ColumnListRowRenderer`);
+            if (r.length < ITEMS.length) throw new Error(`rows not yet rendered`);
+            return Array.from(r) as HTMLElement[];
+        });
+        const cell0 = rows[0]!.querySelector(`span[data-testid]`)!;
+        const cell1 = rows[1]!.querySelector(`span[data-testid]`)!;
+        fireEvent.click(cell0);
+        // metaKey must behave like ctrlKey — additive, not a destructive
+        // single-select. Before the fix Cmd+click wiped the selection.
+        fireEvent.click(cell1, { metaKey: true });
+        await waitFor(() => {
+            const last = onSelect.mock.calls.at(-1);
+            if (!last) throw new Error(`onSelect not called`);
+            const ids = (last[0] as Item[]).map((i) => i.id).sort();
+            expect(ids).toEqual([`1`, `2`]);
+        });
+    });
+
+    it(`ArrowDown past the loaded cache advances toward total_count, not back to row 0`, () => {
+        const handler = new ColumnListRowHandler<Item>({ columns });
+        // Only 50 rows loaded, but the dataset has 200 — the sparse cache
+        // length must NOT be used as the wrap boundary.
+        const loaded: (Item | undefined)[] = Array.from({ length: 50 }, (_v, i) => ({
+            id: String(i),
+            name: `n${i}`
+        }));
+        const selectedItems: (boolean | undefined)[] = [];
+        selectedItems[49] = true;
+        const e = { key: `ArrowDown`, shiftKey: false } as React.KeyboardEvent<HTMLDivElement>;
+        const res = handler.getSelectedItemsAfterKeypress(e, loaded, 200, selectedItems, 49, undefined);
+        expect(res?.nextSelectedItemIndex).toBe(50);
+    });
+
+    it(`deselectAll clears the selection without fetching the whole dataset`, async () => {
+        const fetcher = vi.fn(async () => ({ totalCount: ITEMS.length, items: ITEMS }));
+        const onSelect = vi.fn();
+        const { listRef } = renderList(fetcher, {
+            hideSelectionCheckboxColumn: true,
+            handlers: { onSelect }
+        });
+        await waitFor(() => expect(fetcher).toHaveBeenCalled());
+        const fetchCountAfterMount = fetcher.mock.calls.length;
+        preselect(listRef, [0, 1, 2]);
+        act(() => {
+            listRef.current!.deselectAll();
+        });
+        // No extra fetch was issued — deselecting needs no data.
+        expect(fetcher.mock.calls.length).toBe(fetchCountAfterMount);
+        expect(listRef.current!.state.selectedItems.filter(Boolean).length).toBe(0);
+        expect(onSelect).toHaveBeenLastCalledWith([], undefined);
+    });
+
+    it(`fires onRefresh when the list is refreshed`, async () => {
+        const onRefresh = vi.fn();
+        const fetcher = async () => ({ totalCount: ITEMS.length, items: ITEMS });
+        const { listRef } = renderList(fetcher, { handlers: { onRefresh } });
+        await waitFor(() => expect(listRef.current).not.toBeNull());
+        await act(async () => {
+            await listRef.current!.refreshList();
+        });
+        expect(onRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it(`fires onListTypeChange when the active row handler changes`, async () => {
+        const onListTypeChange = vi.fn();
+        const fetcher = async () => ({ totalCount: ITEMS.length, items: ITEMS });
+        const { listRef } = renderList(fetcher, { handlers: { onListTypeChange } });
+        await waitFor(() => expect(listRef.current).not.toBeNull());
+        act(() => {
+            listRef.current!.updateRowHandler(`ColumnListRowHandler`);
+        });
+        expect(onListTypeChange).toHaveBeenCalledWith(`ColumnListRowHandler`);
+    });
+
+    it(`commitSearch forwards the term via onSearch and in the request body`, async () => {
+        const onSearch = vi.fn();
+        const fetcher = vi.fn(async (_req: ListResourceRequestBody) => ({
+            totalCount: ITEMS.length,
+            items: ITEMS
+        }));
+        const { listRef } = renderList(fetcher, { handlers: { onSearch } });
+        await waitFor(() => expect(fetcher).toHaveBeenCalled());
+        await act(async () => {
+            listRef.current!.commitSearch(`hello`);
+        });
+        expect(onSearch).toHaveBeenCalledWith(`hello`);
+        await waitFor(() => {
+            const lastArg = fetcher.mock.calls.at(-1)![0];
+            expect(lastArg.search).toBe(`hello`);
+        });
+    });
+
+    it(`renders an empty state when the list has no items after loading`, async () => {
+        const fetcher = async () => ({ totalCount: 0, items: [] as Item[] });
+        const { container } = renderList(fetcher);
+        await waitFor(() => {
+            expect(container.querySelector(`.ResourceListEmptyState`)).not.toBeNull();
+        });
+    });
+
+    it(`renders skeleton placeholders for not-yet-loaded rows`, async () => {
+        // Only the first window resolves with data; later windows come
+        // back empty so those rows stay unloaded and must show skeletons
+        // rather than blank gaps.
+        const fetcher = vi.fn(async (req: ListResourceRequestBody) =>
+            req.fromIndex === 0
+                ? { totalCount: 100, items: ITEMS }
+                : { totalCount: 100, items: [] as Item[] }
+        );
+        const { container } = renderList(fetcher, { hideSelectionCheckboxColumn: true });
+        await waitFor(() => {
+            if (container.querySelectorAll(`.ColumnListRowRenderer`).length < ITEMS.length) {
+                throw new Error(`rows not yet rendered`);
+            }
+        });
+        await waitFor(() => {
+            expect(
+                container.querySelectorAll(`.ResourceListSkeletonRow`).length
+            ).toBeGreaterThan(0);
+        });
+    });
+
+    it(`renders the column sort control as a real, operable button`, async () => {
+        const fetcher = vi.fn(async () => ({ totalCount: ITEMS.length, items: ITEMS }));
+        const { container } = renderList(fetcher);
+        const sortButton = await waitFor(() => {
+            const btn = Array.from(container.querySelectorAll(`button`)).find((b) =>
+                b.textContent?.includes(`Name`)
+            );
+            if (!btn) throw new Error(`sort button not yet rendered`);
+            return btn;
+        });
+        // A real <button> is inherently keyboard-focusable and Enter/Space
+        // activates it — the previous clickable <span> was neither.
+        expect(sortButton.tagName).toBe(`BUTTON`);
+        const callsBefore = fetcher.mock.calls.length;
+        fireEvent.click(sortButton);
+        // Toggling the sort re-requests the list with a new direction.
+        await waitFor(() => expect(fetcher.mock.calls.length).toBeGreaterThan(callsBefore));
+    });
+
+    it(`exposes listbox + option roles with aria-selected + aria-activedescendant`, async () => {
+        const fetcher = async () => ({ totalCount: ITEMS.length, items: ITEMS });
+        const { container, listRef } = renderList(fetcher, {
+            hideSelectionCheckboxColumn: true
+        });
+        await waitFor(() => {
+            if (container.querySelectorAll(`[role="option"]`).length < ITEMS.length) {
+                throw new Error(`options not yet rendered`);
+            }
+        });
+        const listbox = container.querySelector(`[role="listbox"]`);
+        expect(listbox).not.toBeNull();
+        expect(listbox!.getAttribute(`aria-multiselectable`)).toBe(`true`);
+        // Nothing selected on first render → no active option, no activedescendant.
+        expect(container.querySelector(`[role="option"][aria-selected="true"]`)).toBeNull();
+        expect(listbox!.getAttribute(`aria-activedescendant`)).toBeNull();
+        preselect(listRef, [1]);
+        await waitFor(() => {
+            const selected = container.querySelectorAll(`[role="option"][aria-selected="true"]`);
+            expect(selected.length).toBe(1);
+        });
+        expect(listbox!.getAttribute(`aria-activedescendant`)).toBe(`test-list-option-1`);
+    });
+
+    it(`toggles a row's selection via its checkbox without faking a modifier event`, async () => {
+        const onSelect = vi.fn();
+        const fetcher = async () => ({ totalCount: ITEMS.length, items: ITEMS });
+        const { container, listRef } = renderList(fetcher, { handlers: { onSelect } });
+        await waitFor(() => {
+            if (container.querySelectorAll(`.ColumnListRowRenderer`).length < ITEMS.length) {
+                throw new Error(`rows not yet rendered`);
+            }
+        });
+        const firstRow = container.querySelector(`.ColumnListRowRenderer`)!;
+        const checkbox = firstRow.querySelector(`[role="checkbox"]`) as HTMLElement;
+        expect(checkbox).not.toBeNull();
+        // The checkbox carries a real accessible name from translations.
+        expect(checkbox.getAttribute(`aria-label`)).toBe(baseEn.resourceList.selectRow);
+        // Toggling selects the row additively (no destructive single-select).
+        fireEvent.click(checkbox);
+        await waitFor(() => expect(listRef.current!.state.selectedItems[0]).toBe(true));
+        // Toggling again clears it.
+        fireEvent.click(checkbox);
+        await waitFor(() => expect(listRef.current!.state.selectedItems[0]).toBeUndefined());
+    });
+
+    it(`defaults to the first row handler when initialRowHandler is omitted`, async () => {
+        const handler = new ColumnListRowHandler<Item>({ columns });
+        const listRef = React.createRef<ResourceList<Item>>();
+        render(
+            <MowsContext.Provider value={buildContext()}>
+                <div style={{ width: 800, height: 600 }}>
+                    <ResourceList<Item>
+                        ref={listRef}
+                        listInstanceId={`default-handler`}
+                        resourceType={`item`}
+                        rowHandlers={[handler]}
+                        getResourcesList={async () => ({
+                            totalCount: ITEMS.length,
+                            items: ITEMS
+                        })}
+                    />
+                </div>
+            </MowsContext.Provider>
+        );
+        await waitFor(() => expect(listRef.current).not.toBeNull());
+        expect(listRef.current!.state.currentRowHandler.id).toBe(handler.id);
+    });
+
+    it(`throws with the searched handler id when no matching row handler exists`, async () => {
+        const fetcher = async () => ({ totalCount: ITEMS.length, items: ITEMS });
+        const { listRef } = renderList(fetcher);
+        await waitFor(() => expect(listRef.current).not.toBeNull());
+        expect(() => listRef.current!.getRowHandlerById(`does-not-exist`)).toThrowError(
+            /does-not-exist/
+        );
+    });
+
+    it(`keeps scrollOffset off React state so a plain scroll does not setState`, async () => {
+        const fetcher = async () => ({ totalCount: ITEMS.length, items: ITEMS });
+        const { listRef } = renderList(fetcher);
+        await waitFor(() => expect(listRef.current).not.toBeNull());
+        act(() => {
+            listRef.current!.onScroll({
+                scrollDirection: `forward`,
+                scrollOffset: 123,
+                scrollUpdateWasRequested: false
+            });
+        });
+        expect(listRef.current!.scrollOffsetRef).toBe(123);
+        expect(
+            (listRef.current!.state as unknown as Record<string, unknown>).scrollOffset
+        ).toBeUndefined();
+    });
+
+    it(`renders a focus-visible ring on the keyboard container, never a bare outline-none`, async () => {
+        const fetcher = async () => ({ totalCount: ITEMS.length, items: ITEMS });
+        const { container } = renderList(fetcher);
+        const outer = await waitFor(() => {
+            const node = container.querySelector(`.OuterResourceList`);
+            if (!node) throw new Error(`list outer not yet rendered`);
+            return node as HTMLElement;
+        });
+        expect(outer.className).toContain(`focus-visible:ring-2`);
+        expect(outer.className).toContain(`focus-visible:outline-none`);
+        // The previous bare `focus:outline-none` (no replacement indicator) is gone.
+        expect(outer.className).not.toContain(`focus:outline-none`);
+    });
+
+    it(`renders the cross-list reject overlay as a complete, translated sentence`, async () => {
+        const ITEMS_A: Item[] = [{ id: `a1`, name: `A1` }];
+        const ITEMS_C: Item[] = [{ id: `c1`, name: `C1` }];
+        const { container, refs } = renderMultiList([
+            { id: `list-A`, items: ITEMS_A },
+            { id: `list-C`, items: ITEMS_C }
+        ]);
+        await waitFor(() => {
+            if (container.querySelectorAll(`.ColumnListRowRenderer`).length < 2) {
+                throw new Error(`rows not yet rendered`);
+            }
+        });
+        const sourceRow = refs[`list-A`]!.current!.listOuterRef.current!.querySelector<HTMLElement>(
+            `.ColumnListRowRenderer`
+        )!;
+        const dt = new FakeDataTransfer();
+        fireDrag(`dragstart`, sourceRow, dt);
+        const overlayC = container.querySelector(
+            `[data-list-instance-id="list-C"] .ResourceListCrossListOverlay`
+        );
+        expect(overlayC?.textContent).toBe(baseEn.resourceList.crossListDoesNotAcceptDrops);
+        // A full sentence, not a lower-case dangling fragment.
+        expect(baseEn.resourceList.crossListDoesNotAcceptDrops.split(` `).length).toBeGreaterThan(2);
+        fireDrag(`dragend`, sourceRow, dt);
+    });
+
+    it(`grid ArrowUp from the second row's first cell reaches the top-left cell (index 0)`, () => {
+        const handler = new GridListRowHandler<Item>({
+            cellRenderer: () => <span />,
+            defaultGridColumnCount: 5
+        });
+        // 20 items, 5 columns. Selected cell is index 5 (row 1, col 0);
+        // ArrowUp must land on index 0, not wrap to the bottom row.
+        const selectedItems: (boolean | undefined)[] = [];
+        selectedItems[5] = true;
+        const e = { key: `ArrowUp`, shiftKey: false } as React.KeyboardEvent<HTMLDivElement>;
+        const res = handler.getSelectedItemsAfterKeypress(e, [], 20, selectedItems, 5, undefined);
+        expect(res?.nextSelectedItemIndex).toBe(0);
+    });
+
+    it(`grid ArrowDown onto the very last cell selects it instead of wrapping to the top`, () => {
+        const handler = new GridListRowHandler<Item>({
+            cellRenderer: () => <span />,
+            defaultGridColumnCount: 5
+        });
+        // 20 items → lastItemIndex 19. From index 14 (row 2, col 4) ArrowDown
+        // must land on 19, not skip it and wrap to the top.
+        const selectedItems: (boolean | undefined)[] = [];
+        selectedItems[14] = true;
+        const e = { key: `ArrowDown`, shiftKey: false } as React.KeyboardEvent<HTMLDivElement>;
+        const res = handler.getSelectedItemsAfterKeypress(e, [], 20, selectedItems, 14, undefined);
+        expect(res?.nextSelectedItemIndex).toBe(19);
     });
 });

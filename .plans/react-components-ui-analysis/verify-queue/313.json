@@ -1,0 +1,12 @@
+{
+ "title": "Search row uses physical left/right utilities, so the layout does not mirror in RTL despite a shipped RTL example",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:312",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "Search icon: `absolute top-1/2 left-4` (line 312), input padding `pr-8 pl-7` (line 322), clear button `absolute top-1/2 right-4` (line 330) — all physical properties. Under `dir=\"rtl\"` (the docs ship src/examples/emojiPicker/Rtl.tsx as a supported mode) the magnifier stays on the visual left instead of the inline-start and the clear affordance sits where RTL text begins. Other lib components already use logical/rtl-aware classes (e.g. InlineEdit, OpeningHours, SettingsPanel).",
+ "recommendation": "Switch to logical utilities: `start-4`/`end-4`, `ps-7 pe-8`, so the search row mirrors automatically in RTL.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 313
+}

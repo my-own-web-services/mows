@@ -1,0 +1,12 @@
+{
+ "title": "CLAUDE.md component taxonomy is missing the map/, chat/, display/ and utils/ groups",
+ "file": "CLAUDE.md:51",
+ "severity": "minor",
+ "category": "DOC",
+ "evidence": "The 'Component taxonomy' section (CLAUDE.md:51-81) enumerates actions/, appShell/, code/, console/, dateTime/, files/, identity/, input/, list/, navigation/, settings/, ui/ — but lib/components/ also contains committed, main.ts-exported groups `map/` (Map, WeatherChip, WeatherExpandable — main.ts:411-417), `chat/` (Chat), `display/` (IconBadge), plus the new `utils/`. CLAUDE.md itself warns that group sprawl 'defeats the point of the taxonomy', yet the canonical list no longer reflects reality, so agents following it will miss existing groups or re-ask about them.",
+ "recommendation": "Add map/, chat/, display/ (and utils/ once its purpose is settled) with one-line purpose descriptions to the taxonomy list in CLAUDE.md.",
+ "source": "rules-grep",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 186
+}

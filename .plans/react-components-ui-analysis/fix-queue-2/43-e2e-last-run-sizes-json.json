@@ -1,0 +1,21 @@
+{
+ "component": "e2e/last-run-sizes.json",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 1
+ },
+ "findings": [
+  {
+   "title": "9,67MB Monaco-Worker-Assets landen als Orphans im Produktions-Build JEDES Consumers — auch bei reinem Button-Import",
+   "file": "e2e/treeshake/last-run-sizes.json:19-27",
+   "severity": "minor",
+   "category": "DEP",
+   "evidence": "Treeshake-Messung: Szenario \"button\" hat eager+reachable = 333KB, aber `\"total\": { \"raw\": 9701979 }` — Differenz ~9,37MB. Das entspricht exakt den Worker-Assets in dist/assets (ts.worker 7,0MB + css.worker 1,0MB + html.worker 0,69MB + json.worker 0,38MB + editor.worker 0,25MB + editEngine.worker 0,3MB = 9,67MB): Vites Asset-Emission folgt den `new URL(..., import.meta.url)`-Referenzen der `?worker`-Imports (lib/components/code/codeViewer/MonacoCodeEditor.tsx:5-6) eager, selbst wenn das referenzierende Modul weggeshaked ist. Der Browser lädt sie nie, aber jedes Consumer-Deploy-Artefakt (CDN/Container) wächst um ~9,4MB. e2e/treeshake/README.md dokumentiert das nur als non-blocking Warning; verify.mjs asserted keinerlei Obergrenze auf `total`.",
+   "recommendation": "Worker-Registrierung hinter den lazy MonacoCodeEditor-Chunk verschieben, so dass die Worker-URLs erst im dynamisch geladenen Modulgraph auftauchen (z.B. Worker-Setup in ein eigenes dynamisch importiertes Modul auslagern) — dann kopiert der Consumer-Build sie nur, wenn Monaco tatsächlich erreichbar ist. Zusätzlich in verify.mjs eine harte Assertion `button.total - button.reachable < X` ergänzen, damit Regressionen auffallen.",
+   "source": "deps-bundle",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 218
+  }
+ ]
+}

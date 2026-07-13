@@ -51,6 +51,12 @@ bar.
 </Steps>
 ```
 
+A `<Step>` with an `onClick` renders its indicator and label inside a real
+`<button type="button">`, so each clickable step is focusable and
+keyboard-operable (Enter / Space) with a visible focus-visible ring — you get
+this for free, no `role`/`tabIndex`/key-handler wiring on your side. The click
+bubbles from the button to the `<li>`, so your `onClick` still fires.
+
 ## Status resolution
 
 For each `<Step>`, the status is derived from its index relative to `current`:
@@ -67,8 +73,10 @@ Pass `status` on `<Step>` to override the derived value (e.g. to force an
 `error`-like presentation by setting `current` on a step that index-wise is
 `upcoming`).
 
-The current step gets `aria-current="step"`; the list gets
-`aria-orientation`.
+The current step gets `aria-current="step"`. Orientation is exposed only as a
+`data-orientation` styling hook on the `<ol>` — never as `aria-orientation`,
+which is not a valid attribute for the implicit `list` role and would fail the
+accessibility gate.
 
 ## Orientation
 
@@ -84,10 +92,16 @@ Each step can render a loading ring around its indicator:
 
 - `loading={true}` — indeterminate spinner (continuous rotation). Use while
   the step is waiting for an external result with no progress to report.
-- `loading={n}` where `n` is `0..100` — determinate progress ring. The ring
-  is exposed as `role="progressbar"` with `aria-valuenow`. Values are
+- `loading={n}` where `n` is `0..100` — determinate progress ring. Values are
   clamped to the valid range.
 - `loading={false}` or omitted — no ring.
+
+The loading state is exposed to screen readers via `role="progressbar"` on the
+visible indicator wrapper (the spinning SVG itself stays `aria-hidden`, so its
+semantics would never be announced). The determinate variant adds
+`aria-valuenow` / `aria-valuemin` / `aria-valuemax`. Pass `loadingLabel` (e.g. a
+translated `"Loading"`) to set the announced accessible name; it defaults to
+`"Loading"`.
 
 ```tsx
 // Indeterminate
@@ -176,6 +190,11 @@ return (
   a full wizard.
 - Indices on `<Step>` are injected by `<Steps>` via `React.cloneElement`. The
   `index` and `isLast` props are reserved — do not pass them manually.
+- `<Step>` must be a **direct** child of `<Steps>`. Index/first/last injection
+  only reaches direct `<Step>` elements; a `<Step>` nested inside a wrapper
+  component would be misnumbered (index 0, connectors on both ends). `<Steps>`
+  emits a `console.warn` in development when it receives a non-`<Step>` child so
+  the contract fails loudly rather than silently.
 - Demos: `src/examples/steps/StepsDocPage.tsx` — Horizontal / Vertical /
   Selection / Wizard / Icons / RTL / Disabled / StatusOverride examples
   registered via `src/examples/steps/index.ts` and mounted at

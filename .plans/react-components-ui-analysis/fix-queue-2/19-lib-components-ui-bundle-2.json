@@ -1,0 +1,70 @@
+{
+ "component": "lib/components/ui (bundle 2)",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 3,
+  "info": 2
+ },
+ "findings": [
+  {
+   "title": "Touch targets well below 44px on locally-added variants with no documented exemption",
+   "file": "lib/components/ui/button.tsx:29",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "Locally-added `\"icon-xs\": \\`size-5\\`` (20px) button variant; slider.tsx Root collapses to the 16px thumb height (`h-4 w-4` thumb, no min-height on the track row); checkbox.tsx:14 `h-4 w-4` (16px); switch.tsx:12 `h-5 w-9` (20px tall). Sidebar action buttons are `w-5` with an `after:-inset-2` expansion that only reaches ~36px and only below md. Project rule 6 demands >=44px or a documented exemption — none of these documents one, and the sliders ship in the touch-centric imageEditor.",
+   "recommendation": "Give Slider a `min-h-11` (44px) interactive row (visuals unchanged, Radix hit-testing spans the Root), add an `after:` inset hit-area to icon-xs buttons/checkbox/switch (or document the density exemption for pointer-only surfaces in CLAUDE.md), and extend the mobile inset on sidebar actions to reach 44px.",
+   "source": "a11y:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 141
+  },
+  {
+   "title": "CommandInput has no accessible label mechanism — naming relies on placeholder only",
+   "file": "lib/components/ui/command.tsx:42-57",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "The wrapper renders the decorative Search icon plus `<CommandPrimitive.Input ...>` (a role=combobox input) with no label element and no `aria-label`; cmdk's built-in `label` prop (which renders an sr-only label) is not surfaced or defaulted. Consumers that skip `placeholder` produce an unnamed combobox, and placeholder-as-name disappears once text is entered.",
+   "recommendation": "Surface cmdk's `label` prop on the `Command` wrapper with a translated default (\"Command menu search\"), or set a translated `aria-label` on CommandInput when the caller provides none.",
+   "source": "a11y:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 143
+  },
+  {
+   "title": "Calendar freezes 'today' at mount — disableFuture boundary and year picker go stale across midnight",
+   "file": "lib/components/ui/calendar.tsx:34",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`const today = React.useMemo(() => new Date(), [])` (34) feeds `mergedDisabled` (`{ after: today }`, 37-46) and `currentYear` (35) which disables future years in the year picker (362). In a long-lived SPA (dashboards stay open for days) a calendar mounted before midnight keeps treating the new day as 'future' and disabled, so a user cannot pick today's date after midnight without remounting the component.",
+   "recommendation": "Recompute the boundary when the month view changes (derive inside mergedDisabled from `new Date()` on each evaluation keyed by currentMonth), or set up a timer/visibilitychange refresh for the day boundary.",
+   "source": "react:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 159
+  },
+  {
+   "title": "Dialog and Sheet are different shadcn generations — inconsistent scrims and focus styles in the same modal family",
+   "file": "lib/components/ui/sheet.tsx:24",
+   "severity": "info",
+   "category": "UX",
+   "evidence": "SheetOverlay is `bg-black/80` old-style without data-slot (sheet.tsx:24) while DialogOverlay is `bg-black/50` new-style with data-slot (dialog.tsx:31); Sheet's close button uses `focus:ring-2` + `rounded-sm` + h-4 w-4 icon (sheet.tsx:67-68) vs Dialog's `focus:ring-2 ... rounded-xs` + svg-size selectors (dialog.tsx:62). Opening a Sheet dims the app noticeably darker than opening a Dialog, and close affordances render differently — visible inconsistency between sibling overlays (calendar.tsx relies on `[[data-slot=popover-content]_&]` selectors, so missing data-slots in sheet.tsx also breaks that pattern's uniformity).",
+   "recommendation": "Regenerate sheet.tsx to the same shadcn generation as dialog.tsx (data-slot attributes, matching scrim opacity and close-button styling), or consciously align both to one scrim value.",
+   "source": "visual:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 153
+  },
+  {
+   "title": "ResizablePanelGroup collectDefaults matches children by element type — wrapped panels break double-click reset, partially-found panels produce a wrong-length setLayout call",
+   "file": "lib/components/ui/resizable.tsx:22",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`React.Children.forEach(children, (child) => { ... if (child.type === ResizablePanel) sizes.push(...) })` (24-29) only sees direct `<ResizablePanel>` elements. A panel wrapped in a Fragment or an intermediate component (e.g. a `<SidebarPanel>` that renders ResizablePanel) is invisible; if SOME panels are direct and others wrapped, `resetLayout` calls `groupRef.current?.setLayout(defaults)` (56) with an array shorter than the actual panel count, which react-resizable-panels rejects/misapplies — the double-click reset silently misbehaves instead of no-oping.",
+   "recommendation": "Validate at reset time against `groupRef.current.getLayout().length` and bail (or warn in dev) on mismatch; longer term, collect defaults via Panel registration (context callback from ResizablePanel) instead of children introspection.",
+   "source": "react:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 160
+  }
+ ]
+}

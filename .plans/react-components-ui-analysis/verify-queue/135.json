@@ -1,0 +1,12 @@
+{
+ "title": "Slider thumb loses its accessible name when only `aria-label` is passed — the role=\"slider\" element is unnamed",
+ "file": "lib/components/ui/slider.tsx:82",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`aria-labelledby={thumbs.length === 1 ? ariaLabelledBy : undefined}` forwards only `aria-labelledby` to the Thumb; `aria-label` stays on the Root (line 62), which is a plain span with no role, so ARIA never exposes it. Verified in node_modules/@radix-ui/react-slider: the Thumb is the `role: \"slider\"` element and gets `aria-label: props[\"aria-label\"] || label` where `label` is undefined for single-thumb sliders (getLabel). SliderField's no-visible-label path does exactly this (`aria-label: ariaLabel ?? \\`value\\``, SliderField.tsx:73), producing an unnamed slider. For two-thumb sliders the wrapper offers no per-thumb label API at all, so thumbs fall back to Radix's hardcoded English \"Minimum\"/\"Maximum\".",
+ "recommendation": "Forward `aria-label` to the Thumb for single-thumb sliders (the code comment's `[aria-label=\"X\"]` test-selector concern should be solved in the tests, not by breaking the accessible name), and add a `thumbLabels?: string[]` prop for multi-thumb sliders so callers can pass translated per-thumb names.",
+ "source": "a11y:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 135
+}

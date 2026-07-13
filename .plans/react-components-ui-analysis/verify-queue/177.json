@@ -1,0 +1,12 @@
+{
+ "title": "ResourceList column-header sort trigger is a clickable <span> with no keyboard access or focus indicator",
+ "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:173",
+ "severity": "major",
+ "category": "RULES",
+ "evidence": "Lines 173-197: `<span className={cn(\\`flex items-center gap-2 ... whitespace-nowrap\\`, disableColumnSorting ? \\`cursor-default\\` : \\`cursor-pointer\\`)} onClick={() => { ... this.setColumSorting(...) }}>` — no role, no tabIndex, no onKeyDown, no focus-visible style, no aria-sort on the header. Violates rule 1 (clickable span without role+tabIndex) and rule 6 (focus indicator + keyboard operability): keyboard and screen-reader users cannot sort ResourceList columns at all, in the central list component used across 7 apps.",
+ "recommendation": "Replace the span with a real button (e.g. `<Button variant=\"ghost\">` or a semantic wrapper) carrying `aria-sort` on the columnheader, Enter/Space activation, and the standard focus-visible ring.",
+ "source": "rules-grep",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 177
+}

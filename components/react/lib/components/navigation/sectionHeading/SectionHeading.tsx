@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Hash } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { scrollToSection } from "../pageIndex/PageIndex";
 
@@ -70,12 +71,10 @@ export const SectionHeading = ({
             >
                 {children}
             </a>
-            <span
+            <Hash
                 aria-hidden
-                className={`inline-block text-muted-foreground/40 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100`}
-            >
-                #
-            </span>
+                className={`inline-block size-[0.6em] shrink-0 text-muted-foreground/40 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100`}
+            />
         </span>
     );
 };

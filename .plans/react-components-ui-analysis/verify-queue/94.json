@@ -1,0 +1,12 @@
+{
+ "title": "XtermTerminal mutates document.body during render via resolveCssVar in a useState initializer",
+ "file": "lib/components/console/terminal/XtermTerminal.tsx:52",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`const [themeColors, setThemeColors] = React.useState<ITheme>(() => buildXtermTheme(codeTheme));` (52-54) runs during the render phase, and buildXtermTheme → resolveCssVar (19-28) does `document.body.appendChild(probe)` + `getComputedStyle(probe)` + `removeChild` — three times (background, foreground, selection). Render-phase side effects violate React's purity contract: StrictMode double-invokes initializers (six DOM mutations + forced style recalcs per mount) and concurrent rendering may run renders that are later discarded. getComputedStyle on a freshly attached node also forces synchronous style recalculation during render.",
+ "recommendation": "Move the initial theme resolution into the mount effect (initialize state to a static fallback ITheme, then `setThemeColors(buildXtermTheme(codeTheme))` alongside the existing theme effect), or memoize resolveCssVar results per CSS variable so the probe runs at most once outside render.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 94
+}

@@ -1,0 +1,12 @@
+{
+ "title": "ImageViewer has no error or loading state — broken src renders a blank region",
+ "file": "lib/components/files/fileViewer/formats/imageViewer/ImageViewer.tsx:36",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "The `<img>` has no onError handler and no skeleton/placeholder: a 404/unreachable `src` leaves an empty h-full/w-full box with no text, and a slow non-embedded load shows nothing until pixels arrive. Rule 8 requires skeletons for predictable-layout loading and text-based error states; VideoViewer and Image360Viewer both have error/loading affordances, ImageViewer has neither.",
+ "recommendation": "Add an onError → translated inline error state (icon + text, e.g. reuse the FileIcon/AlertTriangle pattern) and a Skeleton shown until onLoad fires when width/height are known.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 269
+}

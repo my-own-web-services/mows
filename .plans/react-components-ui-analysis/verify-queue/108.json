@@ -1,0 +1,12 @@
+{
+ "title": "Imperative alert() replacement conveys severity only via an aria-hidden colored icon",
+ "file": "lib/components/appShell/modalHandler/ImperativeModalSlot.tsx:25",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`severityIcon` returns `<AlertTriangle className={`text-amber-500 ...`} aria-hidden />` / `<XCircle className={`text-destructive ...`} aria-hidden />` etc., rendered next to the caller-supplied title (lines 92-96). Because the icon is aria-hidden and there is no sr-only text, a screen-reader user cannot distinguish an error alert from a success alert unless the caller happens to encode it in the title; sighted users must rely on icon shape + color alone (rule 8: error states must use text, not color alone).",
+ "recommendation": "Prepend visually-hidden severity text (`<span className=\"sr-only\">{t.severityError}</span>` etc., keys in both locales) inside the DialogTitle, and consider `role=\"alertdialog\"` semantics for `severity: \"error\"` requests.",
+ "source": "a11y:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 108
+}

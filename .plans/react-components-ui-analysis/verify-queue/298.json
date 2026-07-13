@@ -1,0 +1,12 @@
+{
+ "title": "Chat animations ignore prefers-reduced-motion (rule 9) — no motion-reduce handling anywhere in the lib",
+ "file": "lib/components/chat/Chat/TypingIndicator.tsx:34",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "Typing dots use `animate-pulse` with staggered `animationDelay` inline styles (TypingIndicator.tsx:34-42); spinners use `animate-spin` (Chat.tsx:508, MessageRow.tsx:606/727); the staged-upload placeholder uses `animate-pulse` (MessageRow.tsx:293). A repo-wide grep for `prefers-reduced-motion|motion-reduce|motion-safe` across lib/ and the css returns nothing, so none of these are gated.",
+ "recommendation": "Add `motion-reduce:animate-none` (dots/skeleton pulse) and keep spinners but consider `motion-reduce:[animation-duration:1.5s]` or a static state; ideally add a global `@media (prefers-reduced-motion: reduce)` rule in main.css so the whole library complies at once.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 298
+}

@@ -2,7 +2,7 @@
  *  first" of the views and the one that answers "just show me the events". */
 
 import { useMemo } from "react";
-import { addDays, getISOWeek } from "date-fns";
+import { addDays, getWeek } from "date-fns";
 import { CalendarRange } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -21,17 +21,31 @@ import {
 } from "./calendarMath";
 import { eventAccent } from "./eventStyle";
 import type { SchedulerStrings } from "./strings";
-import type { ScheduleItem } from "./types";
+import type { ScheduleItem, WeekStart } from "./types";
 
 export interface AgendaViewProps {
     date: Date;
     events: ScheduleItem[];
     locale: string;
     strings: SchedulerStrings;
+    /** First day of the week — the week label must count weeks the same way
+     *  the month/week views draw them, or a Sunday-start locale sees numbers
+     *  that disagree with its own week rows. */
+    weekStartsOn: WeekStart;
     onSelectItem?: (event: ScheduleItem) => void;
 }
 
-const AgendaView = ({ date, events, locale, strings, onSelectItem }: AgendaViewProps) => {
+/** Week-of-year that matches `weekStartsOn`. For a Monday start we use the ISO
+ *  rule (`firstWeekContainsDate: 4`); every other start uses the local rule
+ *  where week 1 is the one containing Jan 1 — the same convention the grid
+ *  views draw. */
+const weekOfYear = (day: Date, weekStartsOn: WeekStart): number =>
+    getWeek(day, {
+        weekStartsOn,
+        firstWeekContainsDate: weekStartsOn === 1 ? 4 : 1
+    });
+
+const AgendaView = ({ date, events, locale, strings, weekStartsOn, onSelectItem }: AgendaViewProps) => {
     const start = startOfDay(date);
     const today = new Date();
 
@@ -78,7 +92,7 @@ const AgendaView = ({ date, events, locale, strings, onSelectItem }: AgendaViewP
                         >
                             <span>{dayHeadingLabel(day, locale)}</span>
                             <span className={`tabular-nums opacity-70`}>
-                                {strings.weekAbbrev} {getISOWeek(day)}
+                                {strings.weekAbbrev} {weekOfYear(day, weekStartsOn)}
                             </span>
                         </header>
                         <ul className={`flex flex-col gap-0.5`}>

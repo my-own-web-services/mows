@@ -1,7 +1,8 @@
-import { RotateCcw } from "lucide-react";
+import { Plus, RotateCcw } from "lucide-react";
 import {
     forwardRef,
     useCallback,
+    useEffect,
     useId,
     useMemo,
     useRef,
@@ -31,6 +32,8 @@ export interface ColorCurvesStrings {
     readonly channelRed: string;
     readonly channelGreen: string;
     readonly channelBlue: string;
+    /** Accessible label for the channel radio-group. */
+    readonly channelSelector: string;
     readonly resetChannel: string;
     readonly resetAll: string;
     readonly addPoint: string;
@@ -43,6 +46,7 @@ export const DEFAULT_COLOR_CURVES_STRINGS: ColorCurvesStrings = {
     channelRed: `R`,
     channelGreen: `G`,
     channelBlue: `B`,
+    channelSelector: `Channel`,
     resetChannel: `Reset channel`,
     resetAll: `Reset all`,
     addPoint: `Add point`,
@@ -82,7 +86,9 @@ interface ChannelStyle {
     readonly point: string;
     readonly histogram: string;
     readonly histogramOpacity: number;
-    readonly label: keyof ColorCurvesStrings;
+    // Only the string-valued channel-name keys are valid labels here; the
+    // function-valued keys (e.g. `pointAriaLabel`) are not renderable nodes.
+    readonly label: `channelRgb` | `channelRed` | `channelGreen` | `channelBlue`;
 }
 
 const CHANNEL_STYLES: Record<ColorCurvesChannel, ChannelStyle> = {
@@ -219,18 +225,60 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
         const [internalChannel, setInternalChannel] =
             useState<ColorCurvesChannel>(`rgb`);
         const activeChannel = channel ?? internalChannel;
+
+        const svgRef = useRef<SVGSVGElement | null>(null);
+        const dragRef = useRef<DragState | null>(null);
+        const channelListRef = useRef<HTMLDivElement | null>(null);
+        const [activePointIndex, setActivePointIndex] = useState<number | null>(
+            null
+        );
+        // Tracks which point has keyboard focus — separate from activePointIndex
+        // so the focus ring (SVG outline) is cleared on blur while the drag halo
+        // remains for pointer interactions.
+        const [focusedPointIndex, setFocusedPointIndex] = useState<number | null>(
+            null
+        );
+        // Index of a point that should receive DOM focus after the next
+        // render — set by the keyboard "Add point" affordance so a keyboard
+        // user lands directly on the freshly-created point and can nudge it
+        // with the arrow keys.
+        const [pendingFocusIndex, setPendingFocusIndex] = useState<number | null>(
+            null
+        );
+
         const setActiveChannel = useCallback(
             (next: ColorCurvesChannel) => {
                 if (channel === undefined) setInternalChannel(next);
                 onChannelChange?.(next);
+                // Reset point interaction state on channel switch so the active
+                // halo and focus ring do not bleed across channels (finding 24).
+                setActivePointIndex(null);
+                setFocusedPointIndex(null);
             },
             [channel, onChannelChange]
         );
 
-        const svgRef = useRef<SVGSVGElement | null>(null);
-        const dragRef = useRef<DragState | null>(null);
-        const [activePointIndex, setActivePointIndex] = useState<number | null>(
-            null
+        // Arrow-key navigation for the channel radio-group (finding 10).
+        const handleChannelKeyDown = useCallback(
+            (event: KeyboardEvent<HTMLDivElement>) => {
+                if (disabled) return;
+                if (event.key !== `ArrowLeft` && event.key !== `ArrowRight`) return;
+                event.preventDefault();
+                const idx = COLOR_CURVES_CHANNELS.indexOf(activeChannel);
+                const len = COLOR_CURVES_CHANNELS.length;
+                const nextIdx =
+                    event.key === `ArrowRight`
+                        ? (idx + 1) % len
+                        : (idx - 1 + len) % len;
+                const next = COLOR_CURVES_CHANNELS[nextIdx]!;
+                setActiveChannel(next);
+                // Move DOM focus to the now-active radio button.
+                const btn = channelListRef.current?.querySelector<HTMLButtonElement>(
+                    `[data-channel="${next}"]`
+                );
+                btn?.focus();
+            },
+            [disabled, activeChannel, setActiveChannel]
         );
 
         const activePoints = useMemo(
@@ -446,6 +494,50 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
             setActivePointIndex(null);
         };
 
+        // Keyboard-accessible alternative to click-on-surface point creation
+        // (which is pointer-only). Inserts a point in the middle of the widest
+        // gap between existing points — snapped onto the current curve so the
+        // shape is unchanged — then queues focus onto it.
+        const handleAddPoint = useCallback(() => {
+            if (disabled) return;
+            const pts = normaliseCurvePoints(value[activeChannel]);
+            if (pts.length < 2) return;
+            let gapIndex = 0;
+            let gapSize = -1;
+            for (let i = 0; i < pts.length - 1; i++) {
+                const size_ = pts[i + 1]!.x - pts[i]!.x;
+                if (size_ > gapSize) {
+                    gapSize = size_;
+                    gapIndex = i;
+                }
+            }
+            const x = (pts[gapIndex]!.x + pts[gapIndex + 1]!.x) / 2;
+            const y = sampleCurve(pts, x);
+            const normalised = normaliseCurvePoints([...pts, { x, y }]);
+            const insertedAt = normalised.findIndex(
+                (p) => Math.abs(p.x - x) < 1e-6 && Math.abs(p.y - y) < 1e-6
+            );
+            onChange(replaceChannel(value, activeChannel, normalised));
+            const target = Math.max(0, insertedAt);
+            setActivePointIndex(target);
+            setPendingFocusIndex(target);
+        }, [disabled, value, activeChannel, onChange]);
+
+        // Move DOM focus onto a point queued by handleAddPoint once it has
+        // rendered. Reading against `activePoints` guarantees the target
+        // circle exists in the committed DOM before we focus it.
+        useEffect(() => {
+            if (pendingFocusIndex === null) return;
+            const svg = svgRef.current;
+            if (svg) {
+                const node = svg.querySelector<SVGCircleElement>(
+                    `[data-point-index="${pendingFocusIndex}"]`
+                );
+                node?.focus();
+            }
+            setPendingFocusIndex(null);
+        }, [pendingFocusIndex, activePoints]);
+
         const histPath = useMemo(
             () =>
                 showHistogram && histogram
@@ -486,27 +578,43 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                 <div
                     className={`flex flex-wrap items-center justify-between gap-2`}
                 >
+                    {/* Channel selector — radiogroup with roving tabindex and
+                        Left/Right arrow navigation per the ARIA radio pattern.
+                        Uses ui/Button so theming, focus rings, and
+                        disabled state are consistent (finding 10). */}
                     <div
+                        ref={channelListRef}
                         className={`inline-flex items-center rounded-md border bg-muted/40 p-0.5 text-xs`}
-                        role={`tablist`}
+                        role={`radiogroup`}
+                        aria-label={mergedStrings.channelSelector}
+                        onKeyDown={handleChannelKeyDown}
                     >
                         {COLOR_CURVES_CHANNELS.map((ch) => {
                             const styleEntry = CHANNEL_STYLES[ch];
                             const label = mergedStrings[styleEntry.label];
                             const isActive = ch === activeChannel;
                             return (
-                                <button
+                                <Button
                                     type={`button`}
-                                    role={`tab`}
-                                    aria-selected={isActive}
+                                    // Override role to "radio" — the ARIA radio pattern
+                                    // fits better than "tab" here because there is no
+                                    // tabpanel counterpart and the options are mutually
+                                    // exclusive channel selectors.
+                                    role={`radio`}
+                                    aria-checked={isActive}
                                     key={ch}
+                                    // Roving tabindex: only the active item is in the
+                                    // tab sequence; arrow keys move within the group.
+                                    tabIndex={isActive ? 0 : -1}
+                                    data-channel={ch}
                                     onClick={() => setActiveChannel(ch)}
                                     disabled={disabled}
+                                    variant={`ghost`}
                                     className={cn(
-                                        `relative inline-flex h-7 w-9 items-center justify-center rounded-sm font-mono text-[11px] tracking-wider transition`,
+                                        `relative h-7 w-9 rounded-sm p-0 font-mono text-[11px] tracking-wider transition`,
                                         isActive
-                                            ? `bg-background text-foreground shadow-sm`
-                                            : `text-muted-foreground hover:text-foreground`
+                                            ? `bg-background text-foreground shadow-sm hover:bg-background hover:text-foreground`
+                                            : `text-muted-foreground hover:bg-transparent hover:text-foreground`
                                     )}
                                 >
                                     <span
@@ -518,11 +626,24 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                                         aria-hidden
                                     />
                                     <span className={`relative`}>{label}</span>
-                                </button>
+                                </Button>
                             );
                         })}
                     </div>
                     <div className={`flex items-center gap-1`}>
+                        <Button
+                            type={`button`}
+                            variant={`ghost`}
+                            size={`sm`}
+                            onClick={handleAddPoint}
+                            disabled={disabled}
+                            className={`h-7 gap-1 px-2 text-xs`}
+                            title={mergedStrings.addPoint}
+                            data-testid={`color-curves-add-point`}
+                        >
+                            <Plus className={`size-3`} aria-hidden />
+                            <span>{mergedStrings.addPoint}</span>
+                        </Button>
                         <Button
                             type={`button`}
                             variant={`ghost`}
@@ -551,8 +672,7 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                 </div>
 
                 <div
-                    className={`relative w-full overflow-hidden rounded-md border bg-card`}
-                    style={{ aspectRatio: `1 / 1` }}
+                    className={`relative aspect-square w-full overflow-hidden rounded-md border bg-card`}
                 >
                     <svg
                         ref={svgRef}
@@ -660,8 +780,14 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                             const cx = p.x * size;
                             const cy = (1 - p.y) * size;
                             const isActivePoint = i === activePointIndex;
+                            // Stable key: points are sorted and deduplicated by x
+                            // in normaliseCurvePoints, so x uniquely identifies a
+                            // point within a channel (finding 24).
+                            const pointKey = p.x.toFixed(6);
+                            const isFocused = i === focusedPointIndex;
                             return (
-                                <g key={i}>
+                                <g key={pointKey}>
+                                    {/* Drag/click active halo */}
                                     <circle
                                         cx={cx}
                                         cy={cy}
@@ -672,6 +798,22 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                                         strokeWidth={`8`}
                                         pointerEvents={`none`}
                                     />
+                                    {/* Keyboard focus ring — SVG outline drawn as a
+                                        dedicated circle because Tailwind ring
+                                        (box-shadow) is not painted on SVG elements
+                                        by browsers (finding 9). */}
+                                    {isFocused && (
+                                        <circle
+                                            cx={cx}
+                                            cy={cy}
+                                            r={9}
+                                            fill={`none`}
+                                            stroke={`var(--ring)`}
+                                            strokeWidth={`2`}
+                                            strokeDasharray={`3 2`}
+                                            pointerEvents={`none`}
+                                        />
+                                    )}
                                     <circle
                                         cx={cx}
                                         cy={cy}
@@ -680,6 +822,8 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                                         stroke={channelStyle.point}
                                         strokeWidth={`2`}
                                         tabIndex={0}
+                                        data-point-index={i}
+                                        data-testid={`color-curves-point`}
                                         role={`slider`}
                                         aria-label={mergedStrings.pointAriaLabel(
                                             i,
@@ -689,7 +833,20 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                                         aria-valuemax={100}
                                         aria-valuenow={Math.round(p.y * 100)}
                                         aria-orientation={`vertical`}
-                                        onFocus={() => setActivePointIndex(i)}
+                                        onFocus={() => {
+                                            setActivePointIndex(i);
+                                            setFocusedPointIndex(i);
+                                        }}
+                                        onBlur={() => {
+                                            // Always clear the keyboard focus ring.
+                                            setFocusedPointIndex(null);
+                                            // Clear the active halo only when the
+                                            // blur is not caused by an ongoing drag
+                                            // on this point (finding 9).
+                                            if (dragRef.current?.pointIndex !== i) {
+                                                setActivePointIndex(null);
+                                            }
+                                        }}
                                         onKeyDown={(event) =>
                                             handlePointKeyDown(event, i)
                                         }
@@ -706,8 +863,11 @@ const ColorCurves = forwardRef<HTMLDivElement, ColorCurvesProps>(
                                                 event.pointerId
                                             );
                                         }}
+                                        // outline-none: UA default is suppressed
+                                        // because a custom SVG focus ring is drawn
+                                        // above (box-shadow does not render on SVG).
                                         className={cn(
-                                            `outline-none focus-visible:ring-2 focus-visible:ring-ring`,
+                                            `outline-none`,
                                             disabled
                                                 ? `cursor-not-allowed`
                                                 : `cursor-grab active:cursor-grabbing`

@@ -79,13 +79,22 @@ const InlineEdit = ({
 }: InlineEditProps) => {
     const ref = useRef<HTMLElement | null>(null);
     const [editing, setEditing] = useState(false);
+    // While an async `onCommit` is in flight we keep the user's typed text on
+    // screen (instead of snapping back to the stale `value` prop) and hold the
+    // pending text so a rejection can restore it. `null` = no commit pending.
+    const [pending, setPending] = useState<string | null>(null);
+    // Last commit-rejection message, surfaced through an aria-live region so
+    // AT users learn the save failed. `null` = no error.
+    const [error, setError] = useState<string | null>(null);
 
     // Mirror the controlled `value` into the contentEditable element whenever
-    // we are NOT actively editing. Doing it during editing would move the
-    // caret on every keystroke.
+    // we are NOT actively editing AND no async commit is in flight. Mirroring
+    // during a pending commit would flash the OLD prop value over the user's
+    // just-accepted edit until the round-trip resolves.
     useEffect(() => {
         const element = ref.current;
         if (!element) return;
+        if (pending !== null) return;
         if (!editing && element.textContent !== value) {
             element.textContent = value;
         }
@@ -96,7 +105,7 @@ const InlineEdit = ({
         if (!editing) {
             element.scrollLeft = 0;
         }
-    }, [value, editing]);
+    }, [value, editing, pending]);
 
     const selectAll = useCallback(() => {
         const element = ref.current;
@@ -127,8 +136,30 @@ const InlineEdit = ({
             element.textContent = value;
             return;
         }
-        await onCommit(next);
-    }, [onCommit, value]);
+        // Keep the just-typed text on screen while the (possibly async)
+        // onCommit runs, so an accepted edit never visibly reverts to the
+        // stale prop value mid-flight.
+        setPending(next);
+        setError(null);
+        element.textContent = next;
+        try {
+            await onCommit(next);
+            // Success: drop the pending hold. If the parent updated `value`
+            // the mirror effect keeps it; if not, the typed text stays.
+            setPending(null);
+        } catch (err) {
+            // The commit was rejected — do NOT lose the user's typed text.
+            // Re-enter edit mode with the value restored so they can retry,
+            // and announce the failure through the aria-live region.
+            setPending(null);
+            setEditing(true);
+            element.textContent = next;
+            // Focus first (it fires onFocus which clears any prior error),
+            // then set the new error so it survives the re-focus.
+            focusAndSelect();
+            setError(err instanceof Error ? err.message : String(err));
+        }
+    }, [onCommit, value, focusAndSelect]);
 
     const cancel = useCallback(() => {
         const element = ref.current;
@@ -137,6 +168,8 @@ const InlineEdit = ({
             element.blur();
         }
         setEditing(false);
+        setPending(null);
+        setError(null);
     }, [value]);
 
     const onKeyDown = useCallback(
@@ -200,11 +233,17 @@ const InlineEdit = ({
                 suppressContentEditableWarning
                 spellCheck={false}
                 onFocus={() => {
-                    if (!disabled) setEditing(true);
+                    if (!disabled) {
+                        setEditing(true);
+                        setError(null);
+                    }
                 }}
                 onKeyDown={onKeyDown}
                 onBlur={() => {
-                    if (editing) commit();
+                    // `commit` handles its own rejections, so the returned
+                    // promise never rejects — `void` it to satisfy the
+                    // no-floating-promises lint without an empty catch.
+                    if (editing) void commit();
                 }}
                 className={cn(
                     `min-w-[1ch] rounded-md outline-none transition-colors`,
@@ -256,20 +295,23 @@ const InlineEdit = ({
                             aria-label={editAriaLabel}
                             tabIndex={showPencil ? 0 : -1}
                             aria-hidden={!showPencil}
-                            // onMouseDown (before focus) so the pencil click
-                            // doesn't blur-then-refocus the editor.
-                            onMouseDown={(e) => {
-                                e.preventDefault();
-                                focusAndSelect();
-                            }}
+                            // preventDefault on mousedown only preserves the
+                            // caret / avoids stealing focus from the editor;
+                            // the actual action lives on onClick so keyboard
+                            // Enter / Space (which synthesise a click, never a
+                            // mousedown) activate the affordance too.
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={focusAndSelect}
                             className={cn(
                                 slotButtonBase,
                                 `text-muted-foreground hover:text-foreground`,
-                                // Visible only in idle+hover. The opacity
-                                // transition keeps the same DOM node so the
-                                // row never reflows.
+                                // Visible in idle+hover AND whenever the button
+                                // itself receives keyboard focus, so a
+                                // keyboard user never lands on an invisible
+                                // control. The opacity transition keeps the
+                                // same DOM node so the row never reflows.
                                 showPencil
-                                    ? `opacity-0 group-hover/inline-edit:opacity-100`
+                                    ? `opacity-0 group-hover/inline-edit:opacity-100 focus-visible:opacity-100`
                                     : `opacity-0 pointer-events-none`
                             )}
                         >
@@ -282,10 +324,8 @@ const InlineEdit = ({
                             aria-label={saveAriaLabel}
                             tabIndex={showCheck ? 0 : -1}
                             aria-hidden={!showCheck}
-                            onMouseDown={(e) => {
-                                e.preventDefault();
-                                commit();
-                            }}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => void commit()}
                             className={cn(
                                 slotButtonBase,
                                 `text-emerald-500`,
@@ -303,10 +343,8 @@ const InlineEdit = ({
                             aria-label={cancelAriaLabel}
                             tabIndex={showCancel ? 0 : -1}
                             aria-hidden={!showCancel}
-                            onMouseDown={(e) => {
-                                e.preventDefault();
-                                cancel();
-                            }}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={cancel}
                             className={cn(
                                 slotButtonBase,
                                 `text-muted-foreground hover:text-destructive`,
@@ -318,6 +356,18 @@ const InlineEdit = ({
                     </span>
                 </span>
             )}
+            {/* Commit-failure announcement. Always mounted so AT registers the
+                live region; only shows text when a commit was rejected. */}
+            <span
+                role={`alert`}
+                aria-live={`assertive`}
+                className={cn(
+                    error ? `text-destructive text-xs` : `sr-only`
+                )}
+                data-testid={`inline-edit-error`}
+            >
+                {error}
+            </span>
         </span>
     );
 };

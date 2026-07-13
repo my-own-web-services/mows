@@ -1,0 +1,12 @@
+{
+ "title": "loadThemeCSS appends a new <link> per theme switch — stylesheets accumulate without dedupe or removal",
+ "file": "lib/lib/themes.ts:7",
+ "severity": "minor",
+ "category": "FW",
+ "evidence": "loadThemeCSS unconditionally does `document.createElement(`link`)` + `document.head.appendChild(link)`; nothing in lib/ removes previous theme links or checks whether the href is already present (grep confirms no querySelector/removal). setTheme awaits it for every theme with a url (MowsContext.tsx:577), so toggling between two URL-based themes N times leaves 2N <link> elements in <head>, all permanently applied, with later duplicates winning by cascade order — accumulating memory and making theme CSS precedence order-dependent.",
+ "recommendation": "Track the appended link (or query by a data-mows-theme attribute), resolve immediately when the href is already loaded, and remove the previous theme's link after the new one loads.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 214
+}

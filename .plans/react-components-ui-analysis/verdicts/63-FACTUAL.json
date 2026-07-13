@@ -1,0 +1,7 @@
+{
+    "i": 63,
+    "lens": "FACTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified in current code. The tab row div has role=tab with onClick/onDoubleClick but no tabIndex and no onKeyDown (ConsoleManager.tsx:813-834); grep confirms no tabIndex anywhere in consoleManager/. The Split/Kill action bar is `hidden ... group-hover:flex group-focus-within:flex` (ConsoleManager.tsx:911-912) — display:none children can never receive focus, so focus-within is unreachable. The tablist declares aria-orientation=vertical (ConsoleManager.tsx:1040-1041) but implements no roving tabindex, and there is no HotkeyManager/ActionManager fallback. Switching, splitting, killing, and renaming terminals are all mouse-only; per rubric a primary flow unusable via keyboard is critical."
+}

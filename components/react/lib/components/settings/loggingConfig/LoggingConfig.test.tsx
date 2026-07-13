@@ -66,6 +66,23 @@ describe(`LoggingConfig`, () => {
         }
     });
 
+    it(`gives the default-level slider an accessible name and announces the level, not a bare index`, () => {
+        renderConfig();
+        // The thumb (role="slider") is named by the visible "Default Log
+        // Level" label via aria-labelledby, and announces the mapped level
+        // name through aria-valuetext instead of the numeric index it is
+        // really driven by.
+        const slider = screen.getByRole(`slider`, { name: `Default Log Level` });
+        expect(slider).toHaveAttribute(`aria-valuetext`, Logger.defaultLevel);
+        // Sanity: the raw index is still present but is not what names the value.
+        expect(slider).toHaveAttribute(`aria-valuenow`);
+    });
+
+    it(`names the add-filter level slider via an explicit accessible name`, () => {
+        renderConfig();
+        expect(screen.getByRole(`slider`, { name: `Log level` })).toBeInTheDocument();
+    });
+
     it(`exposes an input for adding a per-file filter`, () => {
         renderConfig();
         const input = screen.getByRole(`textbox`);
@@ -92,5 +109,19 @@ describe(`LoggingConfig`, () => {
         // Cleanup so we don't leak into later tests.
         Logger.fileFilter = before;
         Logger.saveConfig();
+    });
+
+    it(`stacks the add-filter row below sm so narrow viewports don't overflow`, () => {
+        renderConfig();
+        // jsdom can't measure layout, so guard the responsive contract at the
+        // class level: the pattern input, level slider and Add button share a
+        // row that stacks vertically below `sm` (avoiding the fixed 208px
+        // slider overflowing the input at 320px) and only becomes a flex row
+        // from `sm` up.
+        const input = screen.getByRole(`textbox`);
+        const row = input.parentElement;
+        expect(row).not.toBeNull();
+        expect(row).toHaveClass(`flex-col`);
+        expect(row).toHaveClass(`sm:flex-row`);
     });
 });

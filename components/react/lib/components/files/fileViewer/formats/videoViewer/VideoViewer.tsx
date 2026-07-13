@@ -33,6 +33,40 @@ const VOLUME_CLAMP_MAX = 4;
 const clampVolume = (volume: number): number =>
     Math.max(VOLUME_CLAMP_MIN, Math.min(VOLUME_CLAMP_MAX, volume));
 
+/** Substitute `{token}` placeholders in a translated template with the given
+ * params. Unknown tokens are left verbatim so drift is visible, not silent. */
+const interpolate = (template: string, params: Record<string, string | number>): string =>
+    template.replace(/\{(\w+)\}/g, (_match, key: string) =>
+        key in params ? String(params[key]) : `{${key}}`);
+
+/**
+ * Structured playback error. Kept as data (not a pre-formatted English
+ * string) so the visible overlay text is produced from the merged, translated
+ * `VideoViewerStrings` at render time — matching every other user-facing
+ * string in the viewer.
+ */
+type VideoError =
+    | { readonly kind: `shaka`; readonly code: number; readonly category: number }
+    | { readonly kind: `media`; readonly code: number; readonly message: string }
+    | { readonly kind: `message`; readonly message: string }
+    | { readonly kind: `unknown` };
+
+const formatVideoError = (error: VideoError, strings: VideoViewerStrings): string => {
+    switch (error.kind) {
+        case `shaka`:
+            return interpolate(strings.errorShaka, {
+                code: error.code,
+                category: error.category
+            });
+        case `media`:
+            return error.message || interpolate(strings.errorMedia, { code: error.code });
+        case `message`:
+            return error.message;
+        case `unknown`:
+            return strings.errorUnknown;
+    }
+};
+
 const supportsPip = (): boolean =>
     typeof document !== `undefined` && `pictureInPictureEnabled` in document
         && Boolean((document as Document & { pictureInPictureEnabled: boolean }).pictureInPictureEnabled);
@@ -82,7 +116,7 @@ interface VideoViewerState {
     readonly imageTracks: ReadonlyArray<ImageTrackOption>;
     readonly autoVariantActive: boolean;
     readonly controlsVisible: boolean;
-    readonly error: string | null;
+    readonly error: VideoError | null;
     /** Splash icon shown momentarily at the centre of the player when the
      * user toggles playback by clicking the surface. Cleared once the CSS
      * animation completes. Null when no splash is active. */
@@ -90,6 +124,11 @@ interface VideoViewerState {
     /** Monotonically increasing key so each splash starts a fresh CSS
      * animation even when the same icon would otherwise be reused. */
     readonly splashKey: number;
+    /** Set once a media load fails while the `<video>` is in CORS mode
+     * (`crossOrigin="anonymous"`). We then drop the `crossOrigin` attribute
+     * and retry the load so cross-origin sources without CORS headers still
+     * play — frame capture degrades gracefully afterwards. */
+    readonly disableCaptureCors: boolean;
 }
 
 const toVariantOption = (track: shaka.extern.Track): VariantOption => ({
@@ -173,7 +212,8 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
         controlsVisible: true,
         error: null,
         splash: null,
-        splashKey: 0
+        splashKey: 0,
+        disableCaptureCors: false
     };
 
     componentDidMount = (): void => {
@@ -236,6 +276,20 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
             this.frameGrabber = null;
             this.frameGrabberSrc = null;
         }
+        // Release the Web Audio volume-boost graph. Browsers cap concurrent
+        // AudioContexts per tab, so leaking one on every mount/unmount of a
+        // boosted player eventually exhausts them and holds the audio
+        // hardware — matching the documented contract on `audioContext`.
+        if (this.audioContext) {
+            void this.audioContext.close().catch(() => {
+                // close() rejects if the context is already closed; nothing
+                // left to release, so swallow it.
+            });
+        }
+        this.audioContext = null;
+        this.mediaElementSource = null;
+        this.compressorNode = null;
+        this.gainNode = null;
         const player = this.player;
         this.player = null;
         if (player) void player.destroy();
@@ -264,18 +318,48 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
     };
 
     private handleLoadError = (err: unknown): void => {
-        const message =
+        const error: VideoError =
             err instanceof shaka.util.Error
-                ? `Shaka error (code ${err.code}, category ${err.category})`
+                ? { kind: `shaka`, code: err.code, category: err.category }
                 : err instanceof Error
-                  ? err.message
-                  : `Unknown playback error`;
-        this.setState({ error: message });
+                  ? { kind: `message`, message: err.message }
+                  : { kind: `unknown` };
+        this.setState({ error });
     };
 
     private handleShakaError = (e: Event): void => {
         const detail = (e as Event & { detail?: shaka.util.Error }).detail;
         if (detail) this.handleLoadError(detail);
+    };
+
+    /**
+     * A `<video>` element in CORS mode (`crossOrigin="anonymous"`) fetches its
+     * media as a CORS request. A cross-origin server that omits
+     * `Access-Control-Allow-Origin` then fails the load entirely
+     * (`MEDIA_ERR_SRC_NOT_SUPPORTED`) — the video never plays. Since URL
+     * resolution is the consumer's responsibility, CORS-less cross-origin CDN
+     * URLs are an expected input, so playback must win over frame capture:
+     * retry the load once without `crossOrigin` and mark capture blocked for
+     * the session. Only after that fallback also fails do we surface an error.
+     */
+    private handleVideoError = (): void => {
+        const videoElement = this.videoRef.current;
+        if (!videoElement) return;
+        if (!this.state.disableCaptureCors) {
+            this.captureBlocked = true;
+            this.setState({ disableCaptureCors: true }, () => this.reload(this.props.src));
+            return;
+        }
+        const mediaError = videoElement.error;
+        if (mediaError) {
+            this.setState({
+                error: {
+                    kind: `media`,
+                    code: mediaError.code,
+                    message: mediaError.message
+                }
+            });
+        }
     };
 
     private handleBufferingEvent = (e: Event): void => {
@@ -668,9 +752,19 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
         }));
     };
 
+    /** True while a control-bar widget (button, slider, menu) currently holds
+     * keyboard focus. We must not auto-hide the toolbar in that case, or the
+     * focus ring would sit on an invisible off-screen control (WCAG 2.4.7). */
+    private isFocusWithinControls = (): boolean => {
+        const wrapper = this.wrapperRef.current;
+        const active = typeof document !== `undefined` ? document.activeElement : null;
+        if (!wrapper || !active || active === wrapper) return false;
+        return wrapper.contains(active);
+    };
     private scheduleControlsHide = (): void => {
         if (this.hideTimer !== null) clearTimeout(this.hideTimer);
         if (!this.state.status.playing) return;
+        if (this.isFocusWithinControls()) return;
         this.hideTimer = setTimeout(() => {
             if (this.cancelled) return;
             this.setState({ controlsVisible: false });
@@ -682,8 +776,15 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
     };
     private handlePointerMove = (): void => this.showControls();
     private handlePointerLeave = (): void => {
-        if (this.state.status.playing) this.setState({ controlsVisible: false });
+        if (this.state.status.playing && !this.isFocusWithinControls()) {
+            this.setState({ controlsVisible: false });
+        }
     };
+    // Reveal the controls whenever focus lands anywhere inside the player
+    // (onFocus bubbles from the control-bar children), and re-arm the
+    // auto-hide once focus leaves them.
+    private handleFocus = (): void => this.showControls();
+    private handleBlur = (): void => this.scheduleControlsHide();
     private handleSurfaceClick = (e: MouseEvent<HTMLDivElement>): void => {
         if (e.target !== e.currentTarget && e.target !== this.videoRef.current) return;
         // Pick the icon BEFORE toggling: a click while playing transitions
@@ -698,9 +799,19 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
         this.toggleFullscreen();
     };
     private handleKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+        // Only handle shortcuts when the wrapper or the bare video surface owns
+        // the event. Keydowns bubbling up from focused control-bar widgets
+        // (Mute/Fullscreen buttons, seek/volume Slider thumbs, portaled
+        // quality/captions menus) must reach their native handlers untouched —
+        // otherwise Space double-fires play, arrows double-seek the slider, and
+        // typing in a menu toggles fullscreen. Mirrors handleSurfaceClick.
+        if (e.target !== e.currentTarget && e.target !== this.videoRef.current) return;
         const action = resolveVideoKeyAction(e);
         if (!action) return;
         e.preventDefault();
+        // Keyboard interaction re-reveals the auto-hidden control bar so a
+        // keyboard-only user doesn't permanently lose it mid-playback.
+        this.showControls();
         switch (action.kind) {
             case `togglePlay`:
                 return this.togglePlay();
@@ -735,6 +846,7 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
         // they see the same locale.
         const childStrings: Partial<VideoViewerStrings> = { ...(contextStrings ?? {}), ...strings };
         const useNative = this.state.status.nativeFallback;
+        const errorText = this.state.error ? formatVideoError(this.state.error, t) : null;
         return (
             <div
                 ref={this.wrapperRef}
@@ -747,6 +859,8 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
                 onClick={this.handleSurfaceClick}
                 onDoubleClick={this.handleSurfaceDoubleClick}
                 onKeyDown={this.handleKeyDown}
+                onFocus={this.handleFocus}
+                onBlur={this.handleBlur}
                 className={cn(
                     `VideoViewer relative flex h-full w-full items-center justify-center overflow-hidden bg-black select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`,
                     className
@@ -762,12 +876,13 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
                     loop={loop}
                     poster={poster}
                     playsInline
-                    // Anonymous-CORS the element so `captureCurrentFrame`
-                    // (canvas.drawImage(video) + toBlob) doesn't taint
-                    // the canvas. Cross-origin sources that don't return
-                    // CORS headers still play — the capture just fails
-                    // gracefully via captureBlocked.
-                    crossOrigin={`anonymous`}
+                    // Request the media in CORS mode so `captureCurrentFrame`
+                    // (canvas.drawImage(video) + toBlob) doesn't taint the
+                    // canvas. A cross-origin server that omits CORS headers
+                    // would otherwise fail the load outright, so `onError`
+                    // (handleVideoError) retries once without `crossOrigin`
+                    // for playback and gives up frame capture for the session.
+                    crossOrigin={this.state.disableCaptureCors ? undefined : `anonymous`}
                     aria-label={name ? `${name} (${mimeType})` : mimeType}
                     onTimeUpdate={this.handleTimeUpdate}
                     onLoadedMetadata={this.handleLoadedMetadata}
@@ -776,6 +891,7 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
                     onVolumeChange={this.handleVolumeChange}
                     onRateChange={this.handleRateChange}
                     onEnded={this.handleEnded}
+                    onError={this.handleVideoError}
                 />
 
                 {this.state.status.buffering && !this.state.error && (
@@ -825,7 +941,7 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
                     >
                         <AlertTriangle className={`h-8 w-8 text-red-400`} />
                         <p className={`text-sm font-medium`}>{t.errorTitle}</p>
-                        <p className={`max-w-md text-xs text-white/70`}>{this.state.error}</p>
+                        <p className={`max-w-md text-xs text-white/70`}>{errorText}</p>
                         <Button
                             size={`sm`}
                             variant={`outline`}

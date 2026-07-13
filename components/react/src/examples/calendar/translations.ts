@@ -40,6 +40,11 @@ export interface CalendarTranslation {
         firesOnSelect: string;
         disableFutureDisables: string;
         navigatesMonths: string;
+        selectsDayKeyboard: string;
+        navigatesMonthsKeyboard: string;
+        yearPickerDialog: string;
+        selectsYearKeyboard: string;
+        localizesCaption: string;
       };
     };
     rtl: { title: string; body: string };
@@ -94,6 +99,11 @@ export const calendarEn: CalendarTranslation = {
         firesOnSelect: `Fires onSelect when the user picks a day in single mode.`,
         disableFutureDisables: `disableFuture disables every day after today.`,
         navigatesMonths: `Navigates to the next month when the next-month button is clicked.`,
+        selectsDayKeyboard: `Selects a day via the keyboard (Enter or Space on a focused day).`,
+        navigatesMonthsKeyboard: `Navigates months via the keyboard (Enter on the next-month button).`,
+        yearPickerDialog: `Opens the year picker as a focus-managed dialog and restores focus to the caption button on close.`,
+        selectsYearKeyboard: `Selects a year via the keyboard and closes the picker.`,
+        localizesCaption: `Localizes the month caption via the active language or an explicit locale prop.`,
       },
     },
     rtl: {
@@ -154,6 +164,11 @@ export const calendarDe: CalendarTranslation = {
         firesOnSelect: `Feuert onSelect, wenn der Nutzer einen Tag im single-Modus auswählt.`,
         disableFutureDisables: `disableFuture deaktiviert jeden Tag nach heute.`,
         navigatesMonths: `Wechselt zum nächsten Monat beim Klick auf den Nächster-Monat-Button.`,
+        selectsDayKeyboard: `Wählt einen Tag per Tastatur aus (Enter oder Leertaste auf einem fokussierten Tag).`,
+        navigatesMonthsKeyboard: `Wechselt Monate per Tastatur (Enter auf dem Nächster-Monat-Button).`,
+        yearPickerDialog: `Öffnet die Jahresauswahl als fokusverwalteten Dialog und stellt den Fokus beim Schließen auf den Caption-Button zurück.`,
+        selectsYearKeyboard: `Wählt ein Jahr per Tastatur aus und schließt die Auswahl.`,
+        localizesCaption: `Lokalisiert die Monatsüberschrift über die aktive Sprache oder ein explizites locale-Prop.`,
       },
     },
     rtl: {

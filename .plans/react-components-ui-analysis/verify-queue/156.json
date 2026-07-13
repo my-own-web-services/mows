@@ -1,0 +1,12 @@
+{
+ "title": "Sidebar resize is a re-render hot path: every pointermove writes document.cookie and pushes a new context value to every sidebar consumer",
+ "file": "lib/components/ui/sidebar.tsx:130",
+ "severity": "major",
+ "category": "PERF",
+ "evidence": "`onMove` calls `setWidthPx(next)` per pointermove (338), and `setWidthPx` synchronously writes `document.cookie = \\`${SIDEBAR_WIDTH_COOKIE_NAME}=${next}; ...\\`` on every event (130-137). `widthPx` is part of the single memoized `contextValue` (190-223), so each 1px of drag invalidates SidebarContext and re-renders every `useSidebar()` consumer — SidebarMenuButton (742), SidebarHeader, SidebarFooter, SidebarGroup, SidebarMenuSubButton — i.e. the entire menu tree, at pointer-move frequency, plus a cookie serialization each time.",
+ "recommendation": "During drag, write the width to the wrapper's `--sidebar-width` CSS variable via a ref (no React state), then commit state + cookie once on pointerup. Alternatively split widthPx into its own context and debounce the cookie write.",
+ "source": "react:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 156
+}

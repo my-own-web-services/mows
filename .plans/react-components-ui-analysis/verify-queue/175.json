@@ -1,0 +1,12 @@
+{
+ "title": "devPanel + devTools translation sections (40+ keys, both locales) are orphaned — no component consumes them and the devTools modal is never rendered",
+ "file": "lib/lib/languages.ts:212",
+ "severity": "info",
+ "category": "I18N",
+ "evidence": "Grep across lib/ and src/ finds zero consumers of `t.devPanel` or `t.devTools` (all other sections have 1-35 call sites). Related: coreActions.ts:211 `executeAction: () => provider.changeActiveModal(CoreModalTypes.devTools)` but ModalHandler.tsx:36-102 registers keyboardShortcutEditor/themeSelector/languageSelector/codeThemeSelector/settings/history only — no devTools case, so the OPEN_DEV_TOOLS action (translated, in the palette, in PrimaryMenu as `developerTools`) opens nothing inside this library. The dead keys also embed a concatenation antipattern (`noTasksFound: 'No tasks found matching'` + query appended, `tasksCount: 'tasks'`).",
+ "recommendation": "Either ship the DevTools modal in ModalHandler (and consume the keys), or remove the dead sections and the dangling CoreModalTypes.devTools wiring; if kept, convert count/search keys to `{token}` sentences.",
+ "source": "i18n",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 175
+}

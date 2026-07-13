@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultCodeThemes } from "../../../lib/codeThemes";
@@ -101,5 +101,77 @@ describe(`ThemePicker`, () => {
         );
         const trigger = screen.getByTitle(baseEn.themePicker.selectTheme);
         expect(trigger).toHaveTextContent(`Light`);
+    });
+
+    it(`updates the System hint reactively when the OS colour scheme changes`, () => {
+        // Controllable matchMedia mock that captures the `change` listener so
+        // the test can flip the OS preference and fire the event, proving the
+        // hint is subscribed (not read once during render).
+        let changeListener: (() => void) | null = null;
+        let dark = false;
+        window.matchMedia = ((query: string) => ({
+            get matches() {
+                return dark;
+            },
+            media: query,
+            addEventListener: (_type: string, cb: () => void) => {
+                changeListener = cb;
+            },
+            removeEventListener: () => {
+                changeListener = null;
+            },
+            addListener: () => undefined,
+            removeListener: () => undefined,
+            onchange: null,
+            dispatchEvent: () => false
+        })) as unknown as typeof window.matchMedia;
+
+        render(
+            <MowsContext.Provider value={buildContext()}>
+                <ThemePicker standalone />
+            </MowsContext.Provider>
+        );
+        expect(screen.getByText(`(${baseEn.themePicker.systemThemeLight})`)).toBeInTheDocument();
+
+        dark = true;
+        act(() => {
+            changeListener?.();
+        });
+        expect(screen.getByText(`(${baseEn.themePicker.systemThemeDark})`)).toBeInTheDocument();
+    });
+
+    it(`renders the system theme hint using the translation contract, not a raw string`, () => {
+        // Verify that the System row hint is driven by t.themePicker.systemThemeLight /
+        // systemThemeDark and not a hardcoded English literal.
+        render(
+            <MowsContext.Provider value={buildContext()}>
+                <ThemePicker standalone />
+            </MowsContext.Provider>
+        );
+        // matchMedia.matches = false (mocked in beforeEach) → systemThemeLight
+        expect(
+            screen.getByText(`(${baseEn.themePicker.systemThemeLight})`)
+        ).toBeInTheDocument();
+    });
+
+    it(`fires onValueChange only on selection and reports open/close via onOpenChange`, async () => {
+        const user = userEvent.setup();
+        const onValueChange = vi.fn();
+        const onOpenChange = vi.fn();
+        render(
+            <MowsContext.Provider value={buildContext()}>
+                <ThemePicker onValueChange={onValueChange} onOpenChange={onOpenChange} />
+            </MowsContext.Provider>
+        );
+        await user.click(screen.getByTitle(baseEn.themePicker.selectTheme));
+        expect(onOpenChange).toHaveBeenLastCalledWith(true);
+
+        await user.click(screen.getByText(`Dark`));
+        // Selection surfaces the concrete theme...
+        expect(onValueChange).toHaveBeenCalledWith(THEMES[1]);
+        // ...and never a bogus `undefined` close sentinel.
+        expect(onValueChange).not.toHaveBeenCalledWith(undefined);
+        // Closing after the pick is reported through onOpenChange(false).
+        expect(onOpenChange).toHaveBeenLastCalledWith(false);
     });
 });

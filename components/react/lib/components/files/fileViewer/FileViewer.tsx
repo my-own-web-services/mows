@@ -78,7 +78,20 @@ export default class FileViewer extends PureComponent<FileViewerProps, FileViewe
                             </Suspense>
                         );
                     }
-                    return fallback ?? <span>{name}</span>;
+                    return (
+                        fallback ?? (
+                            // `name` is arbitrary user file-name text — truncate
+                            // it so a long unbreakable name can't overflow the
+                            // viewer bounds (e.g. inside a ResourceList grid cell).
+                            <span
+                                className={`flex h-full w-full items-center justify-center px-2 text-center`}
+                            >
+                                <span className={`block max-w-full truncate`} title={name}>
+                                    {name}
+                                </span>
+                            </span>
+                        )
+                    );
                 })()}
             </div>
         );

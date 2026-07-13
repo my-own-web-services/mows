@@ -1,0 +1,118 @@
+{
+ "component": "lib/components/chat/Chat",
+ "sharedRisk": true,
+ "counts": {
+  "critical": 1,
+  "major": 8
+ },
+ "findings": [
+  {
+   "title": "Every `messages` update remounts all visible rows (react-window children identity) — in-progress edits/popovers are destroyed and streaming rebuilds full row DOM per update",
+   "file": "lib/components/chat/Chat/Chat.tsx:374",
+   "severity": "critical",
+   "category": "REACT",
+   "evidence": "`renderRow` is passed as the VariableSizeList children (`{renderRow}`, Chat.tsx:493) and is a `useCallback` whose deps include `renderRows`, `messageById`, and `setMeasured` (Chat.tsx:431-452) — all of which get new identities on every `messages` prop change. react-window v1 (pinned 1.8.11) uses children as the element TYPE: `react.createElement(children, {...})` (node_modules/react-window/dist/index.cjs.js:492/1376). A new function identity is a new component type, so React unmounts and remounts every rendered row on each messages update. Consequences: (a) MessageRow local state (`isEditing`, `editValue`, `reactionPopoverOpen`, MessageRow.tsx:140-142) is wiped — a user typing an edit loses their draft the moment ANY message arrives, a reaction lands, or a read receipt updates; (b) during streaming (tail message body growing per token) the entire visible row DOM incl. <img>/<video> elements is torn down and rebuilt on every token, plus all ResizeObservers (MessageRow.tsx:150-161) disconnect/reattach.",
+   "recommendation": "Make the row renderer identity-stable: define a module-level `Row` component and pass per-render data via react-window's `itemData` prop (renderRows, users, strings, callbacks in one memoized object), or at minimum hoist `renderRow` out of the messages-dependent closure. Wrap MessageRow in `React.memo`. Add a regression test: open the edit textarea, rerender with an appended message, assert the textarea and its value survive.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "i": 287
+  },
+  {
+   "title": "No scroll-position preservation when older messages are prepended — viewport jumps and pagination chain-loads the whole history",
+   "file": "lib/components/chat/Chat/Chat.tsx:268",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "`maybeLoadOlder` (Chat.tsx:268-280) awaits `loadOlder()`; the consumer prepends messages. Nothing compensates `outer.scrollTop` for the height of the prepended rows (rows are absolutely positioned inside react-window's inner div, so browser overflow-anchoring does not help). The user's anchor message shifts down by the prepended height while scrollTop stays numerically unchanged → the reading position jumps to older content. Worse, after the prepend scrollTop is still ≤ NEAR_TOP_TRIGGER_PX (80), so `handleItemsRendered` (`if (info.visibleStartIndex > 3) return;` Chat.tsx:300-306) immediately fires the next page — pages chain-load until `hasMore` is false, with the viewport never settling.",
+   "recommendation": "After a prepend, measure the total height of the newly inserted rows (sum of `getItemSize` for the new leading indices after `resetAfterIndex(0)`) and add it to `outer.scrollTop` in the same frame. Track the previous first-row key across renders to detect prepends. Only re-arm `maybeLoadOlder` once the anchor is restored.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 288
+  },
+  {
+   "title": "Message list has no list/log semantics and no live region — `role=\"listitem\"` rows are ARIA-orphaned and new messages are silent for screen readers",
+   "file": "lib/components/chat/Chat/Chat.tsx:481",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "MessageRow sets `role={`listitem`}` (MessageRow.tsx:541 and 661) but the VariableSizeList (Chat.tsx:481-494) renders plain divs — no `innerElementType` supplies `role=\"list\"`, so every row violates aria-required-parent (axe failure). There is also no `role=\"log\"`/`aria-live` anywhere around the message stream, so assistive tech is never notified of incoming messages; the only live regions in the whole chat are the Composer's recording/error announcements (Composer.tsx:280-288). TypingIndicator (TypingIndicator.tsx:26-45) likewise appears with no aria-live.",
+   "recommendation": "Pass `innerElementType` to VariableSizeList that renders `role=\"list\"` (or `role=\"log\"` with `aria-live=\"polite\"` on the scroll container), keep `listitem` on rows, and add a visually-hidden polite live region that announces new incoming messages (author + body excerpt) when they arrive — including while the user is scrolled up.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 289
+  },
+  {
+   "title": "MediaLightbox is a hand-rolled modal without focus trap, focus management, or the ui/ Dialog primitive",
+   "file": "lib/components/chat/Chat/media.tsx:62",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "`<div role={`dialog`} aria-modal={`true`} onClick={onClose} …>` (media.tsx:63-70) with a document-level Escape listener (media.tsx:46-58). Focus is never moved into the dialog on open nor restored on close, and there is no focus trap — Tab walks straight into the background content that `aria-modal` claims is inert. Rule 1 also applies: a modal dialog primitive exists in lib/components/ui/ (Radix Dialog) which provides trap/restore/inert for free, but this component re-implements it with raw divs.",
+   "recommendation": "Rebuild MediaLightbox on the ui/ Dialog primitive (full-screen variant), or add focus management manually: focus the close button on open, trap Tab within the overlay, restore focus to the triggering attachment button on close.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 290
+  },
+  {
+   "title": "Chat is not wired into the library Translation system — German (or any non-English) apps get English chat UI by default",
+   "file": "lib/components/chat/Chat/types.ts:219",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "`DEFAULT_CHAT_STRINGS` (types.ts:219-259) hardcodes ~35 English strings; Chat merges them with an optional `strings` prop (Chat.tsx:132-135) and never reads `MowsContext.t` (grep for MowsContext/useMows in lib/components/chat/ is empty), and lib/lib/languages/{en-US,de} contain no chat section (grep -i chat is empty). Rule 4 requires every user-facing string in BOTH locale files. The precedent fix already exists in this codebase: A11Y-4 made Map read `this.context?.t.map` with a bundled-English fallback for standalone use. None of the doc examples pass `strings=` either, so the docs site shows English chat chrome in German mode.",
+   "recommendation": "Add a `chat` section to lib/lib/languages/en-US and de, read it from MowsContext (fallback to the bundled English `DEFAULT_CHAT_STRINGS` when standalone), keep the `strings` prop as a per-instance override. Add the locale-compliance test entry (localesAreCompliant.test.ts covers the key parity).",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 291
+  },
+  {
+   "title": "Voice recording is not stopped on Composer unmount — microphone stream stays live",
+   "file": "lib/components/chat/Chat/Composer.tsx:152",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "`toggleRecording` (Composer.tsx:152-187) stores the MediaRecorder in `recorderRef` and stops tracks only inside `recorder.onstop`. The sole unmount cleanup is `useEffect(() => () => stagedRef.current.forEach((s) => URL.revokeObjectURL(s.url)), [])` (Composer.tsx:101). If Chat unmounts mid-recording (route change, panel closed), `recorder.stop()` is never called: the recorder keeps recording and `stream.getTracks()` are never stopped — the browser's mic-in-use indicator stays on indefinitely. Privacy-relevant leak.",
+   "recommendation": "Add an unmount cleanup that calls `recorderRef.current?.stop()` and stops all tracks of the captured stream (keep the stream in a ref); guard `onstop`'s `setRecording`/`stageFile` against post-unmount execution.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 292
+  },
+  {
+   "title": "Inline edit textarea submits on Enter during IME composition — Composer guards this, the edit path does not",
+   "file": "lib/components/chat/Chat/MessageRow.tsx:195",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "`handleEditKeyDown`: `if (e.key === `Enter` && !e.shiftKey) { e.preventDefault(); handleEditSubmit(); }` (MessageRow.tsx:195-198) — no `isComposing` check. The Composer's own handler correctly has `!e.nativeEvent.isComposing` (Composer.tsx:207). For CJK/IME users, confirming a conversion candidate with Enter while editing a message commits the half-composed edit and closes the editor.",
+   "recommendation": "Mirror the Composer guard: `if (e.key === `Enter` && !e.shiftKey && !e.nativeEvent.isComposing)`. Add a test firing keyDown with `isComposing: true` and asserting no submit.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 293
+  },
+  {
+   "title": "Clickable message-row div has no keyboard path (no tabIndex, no key handler, no interactive role)",
+   "file": "lib/components/chat/Chat/MessageRow.tsx:549",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "When `onMessageClick` is provided, the row root div gets `onClick={onClick ? handleClick : undefined}` (MessageRow.tsx:549 bubbles, 669 rows) while carrying only `role={`listitem`}` — no `tabIndex`, no `onKeyDown`, no visible focus state. Rule 1 explicitly bans clickable div/span without role+tabIndex; keyboard-only users cannot invoke whatever the consumer wires to message clicks.",
+   "recommendation": "When `onClick` is set, add `tabIndex={0}`, Enter/Space key handling, an appropriate role (or an inner semantic button overlay), and a `focus-visible` ring; otherwise document that `onMessageClick` is pointer-supplementary only and the same action must be reachable via the row action menu.",
+   "source": "deep:chat",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 294
+  },
+  {
+   "title": "Chat's embedded EmojiPicker cannot be localized — Composer passes no strings and ChatStrings has no passthrough",
+   "file": "lib/components/chat/Chat/Composer.tsx:406",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "`<EmojiPicker onSelect={insertEmoji} onClose={() => setEmojiOpen(false)} />` — no `strings` prop, so the picker falls back to `DEFAULT_EMOJI_PICKER_STRINGS` (hardcoded English: \"Search emojis…\", \"Recently used\", \"Smileys & emotion\", …, types.ts:18-36). `ChatStrings` (chat/Chat/types.ts:176-216) contains `insertEmoji` for the trigger button but no field to forward picker strings, so an app that fully translates Chat into German still shows an English emoji picker with no API to fix it (rule 4).",
+   "recommendation": "Add `emojiPickerStrings?: Partial<EmojiPickerStrings>` to ChatStrings/ChatProps (with German defaults documented) and forward it in Composer; alternatively have EmojiPicker read strings from the Mows Translation context with the prop as override.",
+   "source": "deep:emojiPicker",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 305
+  }
+ ]
+}

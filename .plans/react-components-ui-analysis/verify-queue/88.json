@@ -1,0 +1,12 @@
+{
+ "title": "Unvalidated localStorage hydration can throw in the constructor, causing a persistent crash-loop on every mount",
+ "file": "lib/components/console/consoleManager/ConsoleManager.tsx:385",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "hydrateFromStorage try/catches only `localStorage.getItem` (364-368) and `JSON.parse` (370-374). The parsed value is then trusted structurally: `for (const group of parsed.groups ?? []) { const pruned = pruneLayout(group.layout, validTabIds); ... }` (385-387). pruneLayout immediately reads `node.kind` and `node.children[0]` (347-352). Any malformed persisted value — a schema change, `groups: [null]`, a layout node missing `children` — throws a TypeError inside `constructor(props)` (line 433 `this.state = hydrateFromStorage(props) ?? initialState(props)`), which crashes the whole React tree. Because the bad value stays in localStorage, the crash repeats on every reload until the user manually clears storage.",
+ "recommendation": "Wrap the whole hydrate body (or at least the pruning loop) in try/catch returning null on any failure, and validate node shape in pruneLayout (`if (!node || (node.kind !== 'terminal' && node.kind !== 'split') || !Array.isArray(node.children)) return null`). On catch, remove the corrupt key so the next mount starts clean. Add a test feeding garbage JSON shapes through persistenceKey.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 88
+}

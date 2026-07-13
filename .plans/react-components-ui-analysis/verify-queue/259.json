@@ -1,0 +1,12 @@
+{
+ "title": "captureCurrentFrame leaks a blob object URL on every drag tick — never revoked",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/VideoViewer.tsx:492",
+ "severity": "major",
+ "category": "PERF",
+ "evidence": "captureCurrentFrame resolves `uri: URL.createObjectURL(blob)` for each 160×90 JPEG capture. ControlBar's drag-preview effect (ControlBar.tsx:323-330) is keyed on `status.currentTime` and calls `setPreviewThumbnail(frame)` on every timeupdate during a scrub, replacing the previous frame without ever calling URL.revokeObjectURL. A repo-wide grep confirms revokeObjectURL exists only in frameGrabber.ts (which manages its own LRU); the live-capture URLs from VideoViewer are never revoked, so every seek-bar drag accumulates dozens of blob URLs that live until document unload.",
+ "recommendation": "Track the previously displayed live-capture URI in ControlBar (or in VideoViewer) and revoke it when a new frame replaces it and when the preview closes/unmounts. Alternatively have captureCurrentFrame reuse a data URL or revoke the prior blob before resolving the next one.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 259
+}

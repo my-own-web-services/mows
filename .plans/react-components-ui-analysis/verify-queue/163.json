@@ -1,0 +1,16 @@
+{
+ "title": "10+ components ship English-only DEFAULT_*_STRINGS and never bridge to the MowsContext translation system — German apps render English UI",
+ "file": "lib/components/input/imageEditor/strings.ts:1",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "strings.ts header states the design: \"the component ships English defaults ... The component never touches a global i18n provider\". Chat (types.ts:219 DEFAULT_CHAT_STRINGS, ~45 strings), ImageEditor (strings.ts:77, ~60 strings), EmojiPicker (types.ts:19), AudioPlayer, Lyrics, PlaybackRateControl, ShareDialog (ShareDialog.tsx:130), ColorCurves (ColorCurves.tsx:48), WeatherChip, OpeningHours all have zero `MowsContext`/`ctx?.t` references (verified by grep). By contrast Scheduler.tsx:97 (`ctx?.t.scheduler ?? DEFAULT_SCHEDULER_STRINGS`) and VideoViewer.tsx:733 correctly merge context translations because their sections exist in BaseTranslation. None of the other components have keys in lib/lib/languages.ts, so no `de` translation exists anywhere in the library — every consumer app must hand-translate each component via its `strings` prop or German users see English. This violates project rule 4 (keys present in BOTH en-US and de).",
+ "recommendation": "Adopt the Scheduler/VideoViewer pattern for every strings-based component: add a BaseTranslation section per component, fill en-US + de locale files, and resolve strings as `props.strings > ctx?.t.<component> > DEFAULT`. The prop override stays for portability, but the library-level de translation must exist.",
+ "source": "i18n",
+ "mergedSources": [
+  "deep:imageEditor-core",
+  "i18n"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 163
+}

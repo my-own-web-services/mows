@@ -1,0 +1,1755 @@
+{
+ "gates": {
+  "results": [
+   {
+    "gate": "lint",
+    "status": "green",
+    "detail": "eslint src lib exit 0 — 0 errors, 2 warnings (unused eslint-disable directives in imageEditor/wasm/edit_engine.d.ts and edit_engine_bg.wasm.d.ts; warnings do not fail the gate)."
+   },
+   {
+    "gate": "tsc",
+    "status": "green",
+    "detail": "pnpm exec tsc --noEmit exit 0 — no type errors emitted."
+   },
+   {
+    "gate": "vitest",
+    "status": "red",
+    "detail": "7 failed / 2861 passed (2868), plus 11 errors; 1 failed file. First failure in src/examples/harness/docPage/behaviourEntryIntegrity.test.ts: 'no test named \"renders the editing surface and opens the tabbed sidebar via the FAB\" in lib/components/input/imageEditor/ImageEditor.test.tsx: expected undefined to be truthy' — ImageEditor + chart DocPage BehaviourList entries have stale testName/testLine references. Separately, 11 unhandled errors from lib/components/input/locationPicker/LocationPicker.test.tsx: 'TypeError: map.isStyleLoaded is not a function' at LocationPicker.tsx:156."
+   },
+   {
+    "gate": "build",
+    "status": "green",
+    "detail": "pnpm build (TARGET=lib vite build) exit 0 — built in 50.80s, dist emitted."
+   },
+   {
+    "gate": "build:site",
+    "status": "green",
+    "detail": "pnpm build:site (TARGET=site vite build) exit 0 — built in 48.03s, dist-site emitted (only chunk-size >500kB warnings, non-fatal)."
+   }
+  ],
+  "yalcPushed": true
+ },
+ "tally": {
+  "confirmed": 277,
+  "refuted": 8,
+  "unverified": 0
+ },
+ "confirmedBySeverity": {
+  "major": 95,
+  "minor": 155,
+  "critical": 6,
+  "info": 21
+ },
+ "results": [
+  {
+   "i": 0,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 1,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 2,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 3,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 4,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 5,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 6,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 7,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 8,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 14,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 15,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 20,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 21,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 22,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 30,
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "votes": 3
+  },
+  {
+   "i": 31,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 32,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 33,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 34,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 35,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 36,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 37,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 43,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 44,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 45,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 52,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 53,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 54,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 55,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 63,
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "votes": 3
+  },
+  {
+   "i": 64,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 65,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 66,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 67,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 68,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 76,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 77,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 78,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 80,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 82,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 83,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 84,
+   "status": "refuted",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 86,
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "votes": 3
+  },
+  {
+   "i": 87,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 88,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 89,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 90,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 91,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 92,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 93,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 94,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 95,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 97,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 98,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 99,
+   "status": "refuted",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 100,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 101,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 102,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 103,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 104,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 105,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 106,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 107,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 108,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 109,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 1
+  },
+  {
+   "i": 110,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 111,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 112,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 113,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 114,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 115,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 116,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 117,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 118,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 119,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 120,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 121,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 122,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 123,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 124,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 125,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 126,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 127,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 128,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 129,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 130,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 131,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 132,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 133,
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "votes": 3
+  },
+  {
+   "i": 134,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 135,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 136,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 137,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 138,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 139,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 140,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 141,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 142,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 143,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 144,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 145,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 146,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 147,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 148,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 149,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 150,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 151,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 152,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 153,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 154,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 155,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 156,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 157,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 158,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 159,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 160,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 161,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 162,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 163,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 164,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 165,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 166,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 167,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 168,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 169,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 170,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 171,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 172,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 173,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 174,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 175,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 176,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 177,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 178,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 179,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 180,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 181,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 182,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 183,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 184,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 185,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 186,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 187,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 188,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 189,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 190,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 191,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 192,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 193,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 194,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 195,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 196,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 197,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 198,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 199,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 200,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 201,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 202,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 203,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 204,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 205,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 206,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 207,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 208,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 209,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 210,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 211,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 212,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 213,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 214,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 215,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 216,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 217,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 218,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 219,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 220,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 221,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 222,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 223,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 224,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 225,
+   "status": "refuted",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 226,
+   "status": "refuted",
+   "finalSeverity": "critical",
+   "votes": 3
+  },
+  {
+   "i": 227,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 228,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 229,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 230,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 231,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 232,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 233,
+   "status": "refuted",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 234,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 235,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 236,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 237,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 238,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 239,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 240,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 241,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 242,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 243,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 244,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 245,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 246,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 247,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 248,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 249,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 250,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 251,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 252,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 253,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 254,
+   "status": "refuted",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 255,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 256,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 257,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 258,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 259,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 260,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 261,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 262,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 263,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 264,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 265,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 266,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 267,
+   "status": "refuted",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 268,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 269,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 270,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 271,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 272,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 273,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 274,
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "votes": 3
+  },
+  {
+   "i": 275,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 276,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 277,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 278,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 279,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 280,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 281,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 282,
+   "status": "refuted",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 283,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 284,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 285,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 286,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 287,
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "votes": 3
+  },
+  {
+   "i": 288,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 289,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 290,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 291,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 292,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 293,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 294,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 295,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 296,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 297,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 298,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 299,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 300,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 301,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 302,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 303,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 304,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 305,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 306,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 307,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 308,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 309,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 310,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 311,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 312,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 313,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 314,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 315,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  },
+  {
+   "i": 316,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 317,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 318,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 319,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 320,
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "votes": 3
+  },
+  {
+   "i": 321,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 3
+  },
+  {
+   "i": 322,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 323,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 324,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 325,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 326,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 327,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 328,
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "votes": 1
+  },
+  {
+   "i": 329,
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "votes": 1
+  }
+ ]
+}

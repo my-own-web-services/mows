@@ -269,7 +269,11 @@ export const CheckboxDocPage = () => {
                 id={ANCHOR.rtl}
                 title={doc.rtl.title}
                 description={doc.rtl.body}
-            />
+            >
+                <div dir={`rtl`}>
+                    <ExampleCard example={checkboxExampleById(`default`)} hideHeader />
+                </div>
+            </DocSection>
 
             <DocSection
                 id={ANCHOR.definedBehaviour}

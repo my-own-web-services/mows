@@ -1,5 +1,13 @@
 import { Globe, Server, User as UserIcon, Users } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type CSSProperties,
+    type ReactNode
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,10 +28,13 @@ import {
     TabsTrigger
 } from "@/components/ui/tabs";
 import { SearchSelectPicker } from "@/components/input/searchSelectPicker/SearchSelectPicker";
+import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { cn } from "@/lib/utils";
 
+import { DEFAULT_SHARE_DIALOG_STRINGS } from "./types";
 import type {
     ShareActionOption,
+    ShareDialogStrings,
     ShareDialogSubmit,
     ShareEffect,
     ShareSubjectKind,
@@ -44,8 +55,11 @@ import type {
  * that kind), action checkboxes with implication propagation, and
  * an optional Allow / Deny effect toggle gated behind `allowDeny`.
  *
- * Translations live with the consuming app, not here — every
- * user-facing string is a prop so the dialog stays i18n-neutral.
+ * Copy is localised through the mounting `<MowsProvider>`: the dialog
+ * reads its defaults from the active locale (`t.shareDialog.*`), so a
+ * German app gets a German dialog with no per-instance wiring. The
+ * optional `strings` prop stays as a highest-precedence override for
+ * one-off copy — same i18n model as `<AudioPlayer>` / `<VideoViewer>`.
  */
 export interface ShareDialogProps {
     readonly open: boolean;
@@ -83,71 +97,18 @@ export interface ShareDialogProps {
      * retry without re-entering the form. Resolve to close the
      * dialog and reset state. */
     readonly onShare: (input: ShareDialogSubmit) => Promise<void>;
-    /** Strings the dialog renders. Defaults are English. Replace
-     * via the consuming app's i18n layer if you need localisation;
-     * the dialog itself never imports a translation table. */
+    /** Per-instance string overrides. Highest precedence — wins over
+     * both the `<MowsProvider>` locale bundle (`t.shareDialog.*`) and
+     * the English defaults. Supply this only when a single dialog
+     * needs copy that differs from the app's active language. */
     readonly strings?: Partial<ShareDialogStrings>;
+    /** Extra class names forwarded to the `DialogContent` wrapper so
+     * callers can constrain the dialog width / height (e.g. for
+     * e2e targeting) without wrapping the portal. */
+    readonly className?: string;
+    /** Inline styles forwarded to the `DialogContent` wrapper. */
+    readonly style?: CSSProperties;
 }
-
-export interface ShareDialogStrings {
-    titlePrefix: string;
-    /** Section heading above the subject tabs. */
-    subjectHeading: string;
-    subjectTabUser: string;
-    subjectTabUserGroup: string;
-    subjectTabPublic: string;
-    subjectTabServerMember: string;
-    subjectPickerPlaceholder: string;
-    subjectPickerEmpty: string;
-    subjectPickerTriggerEmpty: string;
-    publicCardTitle: string;
-    publicCardBody: string;
-    serverMemberCardTitle: string;
-    serverMemberCardBody: string;
-    actionsHeading: string;
-    effectHeading: string;
-    effectAllow: string;
-    effectDeny: string;
-    errorPickSubject: string;
-    errorPickAction: string;
-    /** Shown when the caller passes `subjects={[]}`. The dialog
-     * otherwise renders an empty tab bar with no picker — a silent
-     * footgun for a caller who forgot to fetch the share targets.
-     * Review R6 / QA-4. */
-    noSubjectsAvailable: string;
-    cancel: string;
-    submit: string;
-    submitting: string;
-}
-
-const DEFAULT_STRINGS: ShareDialogStrings = {
-    titlePrefix: `Share`,
-    subjectHeading: `Share with`,
-    subjectTabUser: `User`,
-    subjectTabUserGroup: `User group`,
-    subjectTabPublic: `Anyone with the link`,
-    subjectTabServerMember: `Anyone on this server`,
-    subjectPickerPlaceholder: `Search…`,
-    subjectPickerEmpty: `No match.`,
-    subjectPickerTriggerEmpty: `Pick one…`,
-    publicCardTitle: `Public access`,
-    publicCardBody:
-        `Anyone, signed in or not, gains the actions below. Use only when the resource is meant to be open to the internet.`,
-    serverMemberCardTitle: `Any signed-in user`,
-    serverMemberCardBody:
-        `Every authenticated member of this server gains the actions below. Anonymous visitors do not.`,
-    actionsHeading: `Grant`,
-    effectHeading: `Effect`,
-    effectAllow: `Allow`,
-    effectDeny: `Deny (override)`,
-    errorPickSubject: `Pick someone to share with.`,
-    errorPickAction: `Grant at least one action.`,
-    noSubjectsAvailable:
-        `Nothing to share with — no users, groups, or sentinels were supplied.`,
-    cancel: `Cancel`,
-    submit: `Share`,
-    submitting: `Sharing…`
-};
 
 const SUBJECT_TAB_ORDER: readonly ShareSubjectKind[] = [
     `user`,
@@ -170,9 +131,24 @@ export const ShareDialog = ({
     initialActionIds,
     allowDeny = false,
     onShare,
-    strings
+    strings,
+    className,
+    style
 }: ShareDialogProps) => {
-    const s = { ...DEFAULT_STRINGS, ...strings };
+    // Pull the translated copy (`t.shareDialog.*`) from the mounting
+    // <MowsProvider>; fall back to the English defaults when rendered
+    // without one. An explicit `strings` prop wins over both — same
+    // precedence as AudioPlayer / VideoViewer (finding 190).
+    const mows = useContext(MowsContext);
+    const contextStrings = mows?.t?.shareDialog;
+    const s = useMemo<ShareDialogStrings>(
+        () => ({
+            ...DEFAULT_SHARE_DIALOG_STRINGS,
+            ...(contextStrings ?? {}),
+            ...strings
+        }),
+        [contextStrings, strings]
+    );
 
     // Group subjects by kind, filtering out the excluded ids once
     // at the top so every downstream selector starts from the same
@@ -239,17 +215,35 @@ export const ShareDialog = ({
     // resolution. Review R1.
     const submissionIdRef = useRef(0);
 
+    // Tracks the previous `open` value so the reset below only runs on
+    // the closed→open transition, never on an in-place re-render while
+    // the dialog stays open.
+    const prevOpenRef = useRef(false);
+
     // Reset the form every time the dialog re-opens. Without this,
     // closing then re-opening would leak the prior selection — fine
     // for a settings dialog but surprising in a share flow where
     // each open is conceptually a new policy.
+    //
+    // The reset is gated on `open` flipping false→true, NOT on the
+    // identities of the derived inputs. `initialSubject`,
+    // `availableKinds` and `implicationsByAction` are useMemo results
+    // keyed on the `subjects` / `actions` / `initialActionIds` prop
+    // arrays, so a parent that passes inline array literals (the
+    // normal case) hands them fresh identities on every render. Gating
+    // on identity would re-run this effect — and wipe the user's
+    // in-progress subject / actions / effect / error — mid-interaction
+    // while the dialog is open (finding 124). Gating on the transition
+    // keeps a live edit intact.
     //
     // Also bump the submission id so an in-flight onShare from the
     // previous open knows it's stale: when it finally resolves it
     // won't fire the post-await close or wipe state on the second
     // open (review R1).
     useEffect(() => {
-        if (!open) return;
+        const wasOpen = prevOpenRef.current;
+        prevOpenRef.current = open;
+        if (!open || wasOpen) return;
         submissionIdRef.current += 1;
         setSelectedKind(initialSubject?.kind ?? availableKinds[0] ?? `user`);
         setSelectedSubject(initialSubject);
@@ -356,7 +350,7 @@ export const ShareDialog = ({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className={className} style={style}>
                 <DialogHeader>
                     <DialogTitle>
                         {s.titlePrefix} {resourceLabel}
@@ -372,7 +366,7 @@ export const ShareDialog = ({
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className={`flex flex-col gap-4 py-2`}>
+                <div className={`min-h-0 flex flex-col gap-4 py-2 overflow-y-auto`}>
                     {availableKinds.length === 0 ? (
                         <p
                             className={`text-muted-foreground py-6 text-center text-sm`}

@@ -14,6 +14,7 @@
 export interface AudioPlayerTranslation {
   bar: { title: string; description: string };
   card: { title: string; description: string };
+  minimal: { title: string; description: string };
   peaks: { title: string; description: string };
   rtl: { title: string; description: string };
   doc: {
@@ -31,6 +32,7 @@ export interface AudioPlayerTranslation {
       title: string;
       bar: { title: string; description: string };
       card: { title: string; description: string };
+      minimal: { title: string; description: string };
       peaks: { title: string; description: string };
     };
     definedBehaviour: {
@@ -45,6 +47,8 @@ export interface AudioPlayerTranslation {
         durationLoad: string;
         keyboardSpace: string;
         keyboardSkip: string;
+        waveformKeyboard: string;
+        variantChangeListeners: string;
         errorAlert: string;
         peaksOverride: string;
       };
@@ -123,6 +127,8 @@ export const audioPlayerEn: AudioPlayerTranslation = {
         durationLoad: `Displays the total duration once \`loadedmetadata\` fires.`,
         keyboardSpace: `Space on the player root toggles playback.`,
         keyboardSkip: `ArrowRight skips forward by 5 seconds; ArrowLeft skips backward by the same.`,
+        waveformKeyboard: `The waveform is a focusable \`role="slider"\` — Arrow keys nudge, Home/End jump to the ends.`,
+        variantChangeListeners: `Status listeners survive a \`variant\` change: the shared \`<audio>\` is preserved and keeps updating.`,
         errorAlert: `Surfaces an inline error row with a Retry button when the media element emits \`error\`.`,
         peaksOverride: `Renders one bar per entry in the \`peaks\` prop instead of the procedural waveform.`,
       },
@@ -207,6 +213,8 @@ export const audioPlayerDe: AudioPlayerTranslation = {
         durationLoad: `Zeigt die Gesamtdauer, sobald \`loadedmetadata\` feuert.`,
         keyboardSpace: `Die Leertaste auf dem Player-Root steuert Wiedergabe und Pause.`,
         keyboardSkip: `Pfeil-Rechts spult 5 s vor, Pfeil-Links 5 s zurück.`,
+        waveformKeyboard: `Die Wellenform ist ein fokussierbarer \`role="slider"\` — Pfeiltasten schrittweise, Home/End springen an die Enden.`,
+        variantChangeListeners: `Status-Listener überleben einen \`variant\`-Wechsel: das gemeinsame \`<audio>\`-Element bleibt erhalten und aktualisiert weiter.`,
         errorAlert: `Zeigt eine Inline-Fehlermeldung samt Retry-Button, wenn das Media-Element \`error\` feuert.`,
         peaksOverride: `Rendert eine Bar pro Eintrag im \`peaks\`-Array statt der prozeduralen Wellenform.`,
       },

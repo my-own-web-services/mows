@@ -1,0 +1,49 @@
+{
+ "component": "lib/components/dateTime/dateTimePicker",
+ "sharedRisk": false,
+ "counts": {
+  "major": 3
+ },
+ "findings": [
+  {
+   "title": "DateTimePicker/DateTimeRangePicker calendar cannot be opened with the keyboard — calendar button only handles onPointerDown",
+   "file": "lib/components/dateTime/dateTimePicker/DateTimeInput.tsx:69",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "The calendar toggle is `<InputGroupButton ... onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); onCalendarClick(); }}>` (lines 69-73) — keyboard activation of a button fires `click`, not `pointerdown`, so Enter/Space on the focused button does nothing. The only other opener is `onClick={onInputClick}` on the text input (line 86), which also never fires from keyboard focus. Result: the calendar/time-picker popover of both DateTimePicker and DateTimeRangePicker is mouse-only (typing into the input remains the sole keyboard path). The button is also `size={`icon-xs`}` = `size-5` (20×20px, ui/button.tsx:29), far below the 44px touch-target rule, and `PopoverContent onOpenAutoFocus={(e) => e.preventDefault()}` (DateTimePicker.tsx:89) means focus is never moved into the popover even when it opens.",
+   "recommendation": "Use `onClick` (optionally plus onPointerDown with a guard for the focus-stealing case) so keyboard activation works; enlarge the hit area; add an Alt+ArrowDown/Down-arrow opener on the input (standard combobox-with-calendar pattern) and move focus into the calendar when opened via keyboard.",
+   "source": "a11y:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 33
+  },
+  {
+   "title": "TimePicker columns are fake listboxes: 24/60/60 individually tabbable buttons with no roving tabindex, and `disabled` only blocks the pointer, not the keyboard",
+   "file": "lib/components/dateTime/dateTimePicker/TimePicker.tsx:79",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "Each column renders `role={`listbox`}` (line 81) containing up to 60 `<Button role={`option`} aria-selected ...>` children (lines 84-98) that are all in the tab order — with seconds shown that is 144 tab stops between the calendar and whatever follows, and no arrow-key navigation as the listbox role promises. Separately, the disabled state is `disabled && `pointer-events-none opacity-50`` on the wrapper (line 165) while the Buttons never receive the `disabled` prop — so a 'disabled' TimePicker (e.g. DateTimeRangePicker before a date is chosen, line 501/515) is still fully focusable and operable via keyboard.",
+   "recommendation": "Implement roving tabindex per column (one tab stop, ArrowUp/Down to move, Home/End to jump) or drop the listbox/option roles and group semantics; pass `disabled` through to every Button so keyboard and pointer behavior match.",
+   "source": "a11y:datetime-settings-actions",
+   "mergedSources": [
+    "a11y:datetime-settings-actions",
+    "visual:datetime-settings-actions"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 34
+  },
+  {
+   "title": "Controlled-value resync in useDateTimePicker/useDateTimeRangePicker keys on Date reference identity — parent re-renders wipe in-progress input text",
+   "file": "lib/components/dateTime/dateTimePicker/useDateTimePicker.ts:97",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "`if (isControlled && controlledValue !== prevControlledRef.current) { syncInputFromDate(controlledValue); ... }` compares Date OBJECTS by reference. A parent that derives the value in render (the common `value={new Date(timestampMs)}` pattern) produces a new instance every render, so any unrelated parent re-render (context update, polling, sibling state) re-enters the branch, calls `setInputValue(formatted)` + `setIsDirty(false)` and discards whatever the user was typing into the text field mid-edit. Conversely a parent that mutates and re-passes the SAME instance is never detected. useDateTimeRangePicker.ts:104 has the identical pattern for both range inputs.",
+   "recommendation": "Compare by value (`controlledValue?.getTime() !== prevControlledRef.current?.getTime()`), and additionally skip the resync while the input is dirty/focused (as SettingsPanel's JSON tab already does with its activeElement guard).",
+   "source": "react:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 55
+  }
+ ]
+}

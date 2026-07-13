@@ -87,11 +87,11 @@ const TEST_FILE = `lib/components/dateTime/dateTimePicker/TimePicker.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.rendersColumns24h, testFile: TEST_FILE, testName: `renders an hours column and a minutes column in 24h mode`, testLine: 11 },
-    { statement: statements.secondsColumn, testFile: TEST_FILE, testName: `renders a seconds column when showSeconds is set`, testLine: 25 },
-    { statement: statements.firesOnHourPick, testFile: TEST_FILE, testName: `fires onChange with a new Date when an hour cell is picked`, testLine: 42 },
-    { statement: statements.fullyControllable, testFile: TEST_FILE, testName: `is fully controllable via date + onChange`, testLine: 63 },
-    { statement: statements.amPmColumn, testFile: TEST_FILE, testName: `renders an AM/PM column in 12h mode`, testLine: 84 }
+    { statement: statements.rendersColumns24h, testFile: TEST_FILE, testName: `renders an hours column and a minutes column in 24h mode`, testLine: 16 },
+    { statement: statements.secondsColumn, testFile: TEST_FILE, testName: `renders a seconds column when showSeconds is set`, testLine: 30 },
+    { statement: statements.firesOnHourPick, testFile: TEST_FILE, testName: `fires onChange with a new Date when an hour cell is picked`, testLine: 47 },
+    { statement: statements.fullyControllable, testFile: TEST_FILE, testName: `is fully controllable via date + onChange`, testLine: 68 },
+    { statement: statements.amPmColumn, testFile: TEST_FILE, testName: `renders an AM/PM column in 12h mode`, testLine: 89 }
 ];
 
 export const TimePickerDocPage = () => {

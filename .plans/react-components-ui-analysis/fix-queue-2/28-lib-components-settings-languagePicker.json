@@ -1,0 +1,45 @@
+{
+ "component": "lib/components/settings/languagePicker",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 3
+ },
+ "findings": [
+  {
+   "title": "LanguagePicker/ThemePicker leak untranslated strings and an unhidden flag emoji into picker rows",
+   "file": "lib/components/settings/languagePicker/LanguagePicker.tsx:48",
+   "severity": "minor",
+   "category": "I18N",
+   "evidence": "LanguagePicker renders the hardcoded English tag `(system)` (lines 48-51) and ThemePicker renders `({systemTheme})` where systemTheme is the raw string `dark`/`light` (ThemePicker.tsx:41-45) — neither goes through the Translation contract. LanguagePicker also renders `<span className={`text-lg leading-none`}>{language.emoji}</span>` (line 38) without aria-hidden, so screen readers announce e.g. 'flag: Germany Deutsch' redundantly.",
+   "recommendation": "Add translation keys for the '(system)' tag and localized light/dark names; mark the emoji span aria-hidden (the adjacent originalName already names the language).",
+   "source": "a11y:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 41
+  },
+  {
+   "title": "LanguagePicker declares a `value` prop and silently ignores it",
+   "file": "lib/components/settings/languagePicker/LanguagePicker.tsx:8",
+   "severity": "major",
+   "category": "API",
+   "evidence": "Props declare `readonly value?: string;` (line 8) but the implementation destructures it away: `value: _value, ...rest` (line 27) and instead renders `selected={currentLanguage ?? undefined}` from `useMows()`. A consumer passing `value=\"de\"` expecting a controlled selection gets a silent no-op — the prop exists in the type surface but has zero effect. No other picker (ThemePicker, MapStylePicker, CodeThemePicker) declares `value` at all.",
+   "recommendation": "Remove the `value` prop from LanguagePickerProps (the destructure-and-drop is only there to keep it out of `...rest`), or actually implement controlled selection. A typed prop that does nothing is worse than no prop.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 187
+  },
+  {
+   "title": "`autofocus` (lowercase f) breaks the library's own `autoFocus` casing",
+   "file": "lib/components/settings/languagePicker/LanguagePicker.tsx:12",
+   "severity": "minor",
+   "category": "API",
+   "evidence": "LanguagePicker declares `readonly autofocus?: boolean;` while SearchSelectPicker.tsx:45 and SearchInput.tsx:15 declare `readonly autoFocus?: boolean;` — same concept, same picker family, different casing from both the siblings and the React DOM convention. Autocomplete offers both spellings depending on which component you're on; passing `autoFocus` to LanguagePicker lands in `...rest` and hits the trigger div instead of the search input.",
+   "recommendation": "Rename to `autoFocus` and forward it the same way SearchSelectPicker does.",
+   "source": "api-consistency",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 194
+  }
+ ]
+}

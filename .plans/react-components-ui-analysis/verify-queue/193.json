@@ -1,0 +1,12 @@
+{
+ "title": "ImageEditor low-level canvas internals flood the public API surface",
+ "file": "lib/main.ts:296",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "main.ts:296-322 exports 20+ imageEditor internals: `fillBlackRect`, `boxBlurRect`, `blurRadiusPx`, `revealSpotsHighPass`, `coverScaleForRotation`, `BLUR_MAX_FRAC`, `BLUR_DEFAULT_STRENGTH`, `applyCensorRegion`, `applyBrushStroke`, ... plus `apiCurvesToMows`/`mowsCurvesToApi` whose doc comment says \"The API stores curves as number[][] arrays\" — a specific consumer app's wire format baked into the generic library's public names (CLAUDE.md: package must stay free of app-specific concepts). Every export is frozen API that consumers can start depending on; none of these helpers are documented on the ImageEditor doc page.",
+ "recommendation": "Trim the public surface to what consumers demonstrably need (`renderEditedBlob`, `downloadEditedImage`, the types, maybe `applyAdjustmentsToImageData`). Keep pixel-level helpers module-internal, and rename `apiCurvesToMows`/`mowsCurvesToApi` to neutral names (`curvesFromArrays`/`curvesToArrays`) if they must stay public.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 193
+}

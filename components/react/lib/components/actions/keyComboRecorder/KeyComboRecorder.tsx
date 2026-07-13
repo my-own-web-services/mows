@@ -76,6 +76,21 @@ export const KeyComboRecorder = ({ className, style, onCombo }: KeyComboRecorder
                 }
                 return;
             }
+            // Escape is the documented keyboard escape hatch: while recording,
+            // every non-modifier key is swallowed (preventDefault + capture),
+            // which would otherwise trap keyboard users on the Stop button
+            // (Tab/Enter/Space never reach it). A bare Escape therefore stops
+            // recording instead of being captured, satisfying WCAG 2.1.2. To
+            // still allow recording an Escape-containing combo, Escape pressed
+            // together with a modifier (e.g. Ctrl+Escape) is captured normally.
+            const hasModifier =
+                event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
+            if (event.key === `Escape` && !hasModifier) {
+                event.preventDefault();
+                event.stopPropagation();
+                setRecording(false);
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
             lastNonModifierAt = performance.now();
@@ -133,6 +148,11 @@ export const KeyComboRecorder = ({ className, style, onCombo }: KeyComboRecorder
                     <span className={`text-muted-foreground text-xs`}>{t.listening}</span>
                 )}
             </div>
+            {/* Visually-hidden live region: screen readers get spoken feedback
+                for each captured combo (the visible list alone is silent). */}
+            <span className={`sr-only`} role={`status`} aria-live={`polite`}>
+                {combos.length > 0 ? `${t.captured} ${combos[combos.length - 1]}` : ``}
+            </span>
             {combos.length > 0 && (
                 <ul
                     className={`mt-1 flex max-h-48 flex-col gap-1 overflow-auto rounded-md border bg-card p-2`}

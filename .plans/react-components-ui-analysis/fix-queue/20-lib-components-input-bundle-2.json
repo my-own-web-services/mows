@@ -1,0 +1,37 @@
+{
+ "component": "lib/components/input (bundle 2)",
+ "sharedRisk": false,
+ "counts": {
+  "major": 2
+ },
+ "findings": [
+  {
+   "title": "StaggeredCheckboxes ships fake tree semantics: role=\"tree\"/\"treeitem\" without the tree keyboard model, plus duplicated checked/expanded ARIA",
+   "file": "lib/components/input/staggeredCheckboxes/StaggeredCheckboxes.tsx:295",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "`<ul role=\\`tree\\` aria-multiselectable>` (line 392-394) and `<li role=\\`treeitem\\` aria-expanded aria-checked ...>` (lines 295-302), but the treeitems are not focusable and there is no roving tabindex or Arrow/Home/End/typeahead navigation the tree role contracts — focus lands on the nested expand `<Button>` and Radix `<Checkbox>` instead. State is announced twice and can conflict: `aria-checked` on the treeitem AND the nested checkbox's own checked state (lines 299-301 vs 333-342), `aria-expanded` on both the treeitem (298) and the chevron button (316). Screen-reader users who invoke tree navigation get nothing; announcements are doubled.",
+   "recommendation": "Either implement the full ARIA tree pattern (focusable treeitems, roving tabindex, arrow-key expand/collapse/navigation) or — simpler and correct — drop the tree/treeitem roles and render a plain nested list of labelled checkboxes with expand buttons; the current hybrid is worse than either.",
+   "source": "a11y:input",
+   "mergedSources": [
+    "a11y:input",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 6
+  },
+  {
+   "title": "NumberInput swallows '-' and '.' keystrokes — negative numbers cannot be typed, and '1.5' silently becomes 15",
+   "file": "lib/components/input/numberInput/NumberInput.tsx:66,103-117",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "The input is fully controlled from the numeric value (`stringValue = value === null ? \"\" : String(value)`), with no draft string state. onChange only propagates when `Number.isFinite(parsed)`; the comment claims \"accept any partially-valid input ('-', '1.')\" but React's controlled-input restore resets the DOM to the last committed value whenever onChange does not produce a new value: typing '-' (parseInt('-')=NaN) is restored away, so '-5' types as '5' — negative values are impossible to type; with integerOnly={false}, typing '1.5' goes '1' -> '.' (parsed 1, same value, restored to '1') -> '5' => raw '15' => onChange(15) — a silent 10x error. No test covers '-' or decimal typing (NumberInput.test.tsx).",
+   "recommendation": "Keep a local string draft state while focused (seed from the value prop, sync on prop change when not focused), parse/clamp/commit on blur/Enter — the same pattern SliderField already uses with its `draft` state. Add tests for typing '-5' and '1.5'.",
+   "source": "react:input",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 21
+  }
+ ]
+}

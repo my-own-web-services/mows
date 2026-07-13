@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Step, Steps } from "./steps";
 
@@ -42,7 +42,9 @@ describe(`Steps`, () => {
         const { rerender } = renderSteps(0, `horizontal`);
         const horizontalList = screen.getByRole(`list`);
         expect(horizontalList).toHaveAttribute(`data-orientation`, `horizontal`);
-        expect(horizontalList).toHaveAttribute(`aria-orientation`, `horizontal`);
+        // aria-orientation is invalid on the implicit list role — orientation
+        // is exposed only as a data attribute, never as ARIA.
+        expect(horizontalList).not.toHaveAttribute(`aria-orientation`);
 
         rerender(
             <Steps current={0} orientation={`vertical`}>
@@ -52,7 +54,7 @@ describe(`Steps`, () => {
         );
         const verticalList = screen.getByRole(`list`);
         expect(verticalList).toHaveAttribute(`data-orientation`, `vertical`);
-        expect(verticalList).toHaveAttribute(`aria-orientation`, `vertical`);
+        expect(verticalList).not.toHaveAttribute(`aria-orientation`);
     });
 
     it(`allows per-step status override`, () => {
@@ -227,10 +229,13 @@ describe(`Steps`, () => {
             `svg[data-loading="determinate"]`
         ) as SVGElement | null;
         expect(ring).not.toBeNull();
-        expect(ring!.getAttribute(`role`)).toBe(`progressbar`);
-        expect(ring!.getAttribute(`aria-valuenow`)).toBe(`42`);
-        expect(ring!.getAttribute(`aria-valuemin`)).toBe(`0`);
-        expect(ring!.getAttribute(`aria-valuemax`)).toBe(`100`);
+        // Progressbar semantics live on the visible wrapper span, not the
+        // aria-hidden ring (which an SR would never announce).
+        expect(ring!.getAttribute(`role`)).toBeNull();
+        const progressbar = screen.getByRole(`progressbar`);
+        expect(progressbar).toHaveAttribute(`aria-valuenow`, `42`);
+        expect(progressbar).toHaveAttribute(`aria-valuemin`, `0`);
+        expect(progressbar).toHaveAttribute(`aria-valuemax`, `100`);
         // Determinate ring does not spin.
         expect(ring!.getAttribute(`class`) ?? ``).not.toMatch(/animate-spin/);
 
@@ -241,11 +246,10 @@ describe(`Steps`, () => {
                 <Step title={`Done`} />
             </Steps>
         );
-        expect(
-            container
-                .querySelector(`svg[data-loading="determinate"]`)!
-                .getAttribute(`aria-valuenow`)
-        ).toBe(`100`);
+        expect(screen.getByRole(`progressbar`)).toHaveAttribute(
+            `aria-valuenow`,
+            `100`
+        );
 
         rerender(
             <Steps current={0}>
@@ -253,11 +257,10 @@ describe(`Steps`, () => {
                 <Step title={`Done`} />
             </Steps>
         );
-        expect(
-            container
-                .querySelector(`svg[data-loading="determinate"]`)!
-                .getAttribute(`aria-valuenow`)
-        ).toBe(`0`);
+        expect(screen.getByRole(`progressbar`)).toHaveAttribute(
+            `aria-valuenow`,
+            `0`
+        );
     });
 
     it(`omitting loading renders no ring overlay`, () => {
@@ -274,6 +277,117 @@ describe(`Steps`, () => {
         const spy = vi.spyOn(console, `error`).mockImplementation(() => undefined);
         expect(() => render(<Step title={`Orphan`} />)).toThrow(
             /must be rendered inside <Steps>/
+        );
+        spy.mockRestore();
+    });
+
+    it(`renders an onClick step as a focusable native button that fires the handler`, () => {
+        const onClick = vi.fn();
+        render(
+            <Steps current={0} mode={`selection`}>
+                <Step title={`One`} onClick={onClick} />
+                <Step title={`Two`} onClick={() => undefined} />
+            </Steps>
+        );
+        const buttons = screen.getAllByRole(`button`);
+        // Every clickable step is a real <button> → keyboard-operable (Enter /
+        // Space) and focusable by default, with a visible focus ring.
+        expect(buttons).toHaveLength(2);
+        expect(buttons[0]!.tagName).toBe(`BUTTON`);
+        expect(buttons[0]!).toHaveClass(`focus-visible:ring-2`);
+        expect(buttons[0]!).toHaveAccessibleName(`One`);
+        // The click bubbles from the button to the <li>'s onClick handler.
+        fireEvent.click(buttons[0]!);
+        expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it(`does not wrap a non-interactive step (no onClick) in a button`, () => {
+        render(
+            <Steps current={0}>
+                <Step title={`One`} />
+                <Step title={`Two`} />
+            </Steps>
+        );
+        expect(screen.queryByRole(`button`)).toBeNull();
+    });
+
+    it(`wraps a vertical onClick step in a button too`, () => {
+        const onClick = vi.fn();
+        render(
+            <Steps current={0} orientation={`vertical`} mode={`selection`}>
+                <Step title={`One`} onClick={onClick} />
+                <Step title={`Two`} />
+            </Steps>
+        );
+        const button = screen.getByRole(`button`);
+        expect(button.tagName).toBe(`BUTTON`);
+        fireEvent.click(button);
+        expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it(`exposes the loading state to screen readers via a labelled progressbar`, () => {
+        const { rerender } = render(
+            <Steps current={0}>
+                <Step title={`Upload`} loading loadingLabel={`Uploading`} />
+                <Step title={`Done`} />
+            </Steps>
+        );
+        // The visible (non-aria-hidden) wrapper carries the progressbar role
+        // and an accessible name, so an SR announces the in-flight step.
+        const indeterminate = screen.getByRole(`progressbar`);
+        expect(indeterminate).toHaveAccessibleName(`Uploading`);
+        // Indeterminate → no value announced.
+        expect(indeterminate).not.toHaveAttribute(`aria-valuenow`);
+
+        rerender(
+            <Steps current={0}>
+                <Step title={`Upload`} loading={60} />
+                <Step title={`Done`} />
+            </Steps>
+        );
+        const determinate = screen.getByRole(`progressbar`);
+        // Default label when none is supplied.
+        expect(determinate).toHaveAccessibleName(`Loading`);
+        expect(determinate).toHaveAttribute(`aria-valuenow`, `60`);
+    });
+
+    it(`gives long titles overflow handling so they cannot inflate the row`, () => {
+        render(
+            <Steps current={0}>
+                <Step
+                    title={`Supercalifragilisticexpialidocioussupercalifragilistic`}
+                    description={`Averyunbreakablewordthatwouldotherwiseblowoutthecolumnwidth`}
+                />
+                <Step title={`Done`} />
+            </Steps>
+        );
+        const [first] = screen.getAllByRole(`listitem`);
+        // The <li> can shrink below its content's intrinsic width.
+        expect(first!.className).toMatch(/min-w-0/);
+        // Title and description wrap unbreakable words instead of overflowing.
+        const title = screen.getByText(
+            `Supercalifragilisticexpialidocioussupercalifragilistic`
+        );
+        const description = screen.getByText(
+            `Averyunbreakablewordthatwouldotherwiseblowoutthecolumnwidth`
+        );
+        expect(title.className).toMatch(/break-words/);
+        expect(description.className).toMatch(/break-words/);
+    });
+
+    it(`warns in development when a non-Step element is passed as a child`, () => {
+        const spy = vi.spyOn(console, `warn`).mockImplementation(() => undefined);
+        const Wrapper = ({ title }: { title: string }) => (
+            <Step title={title} />
+        );
+        render(
+            <Steps current={0}>
+                <Wrapper title={`Wrapped`} />
+                <Step title={`Direct`} />
+            </Steps>
+        );
+        expect(spy).toHaveBeenCalledWith(
+            expect.stringContaining(`only supports direct <Step> children`)
         );
         spy.mockRestore();
     });

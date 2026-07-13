@@ -1,0 +1,16 @@
+{
+ "title": "Global document Space/Enter keydown handlers preventDefault and break keyboard activation for every button on the page",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:1963",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "The space-to-pan effect runs unconditionally from mount (deps `[]`, even in readOnly): `const onDown = (e) => { if (e.code !== 'Space' ...) return; if (isTextEntry()) return; e.preventDefault(); setSpaceHeld(true); }` on `document` (ImageEditor.tsx:1963-1975). Only INPUT/TEXTAREA/SELECT/contentEditable are exempt — a focused `<button>`, checkbox, switch, or tab anywhere on the page (including the editor's own sidebar buttons like 'Visualize spots') can no longer be activated with Space, and Space page-scroll dies too. Similarly the crop-accept handler (ImageEditor.tsx:1752-1758) preventDefaults every Enter outside text fields while the rotate tab is active, so Enter on a focused 'Auto' button switches tabs instead of activating it. This violates rule 6 (keyboard operability) for all interactive elements while the editor is mounted.",
+ "recommendation": "Scope both handlers: only preventDefault when the event target is within the editor's canvas area (or when `document.activeElement` is body/the editor surface), and never when the active element is any interactive control (button, [role], a[href], summary). Also don't register them at all in readOnly mode.",
+ "source": "deep:imageEditor-core",
+ "mergedSources": [
+  "deep:imageEditor-core",
+  "deep:imageEditor-ux"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 238
+}

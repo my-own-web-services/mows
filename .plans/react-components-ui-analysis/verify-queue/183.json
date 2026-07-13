@@ -1,0 +1,16 @@
+{
+ "title": "BehaviourList harness renders a raw <button> with a hardcoded-English aria-label",
+ "file": "src/examples/harness/docPage/BehaviourList.tsx:118",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "Lines 118-124: `<button type={\\`button\\`} onClick={() => openEntry(entry)} aria-label={\\`Show test source: ${entry.testName}\\`} className={\\`cursor-pointer rounded bg-muted px-1.5 py-0.5 font-mono text-[0.7rem] ...\\`}>`. Two rule hits in src (app/demo code where CLAUDE.md bans raw controls outright): rule 1 — raw button instead of a ui/ primitive or semantic wrapper; rule 4 — the aria-label is hardcoded English while the adjacent `verifiedByLabel` in the same paragraph is translated. The px-1.5/py-0.5/0.7rem chip is also far below the 44px touch target with no documented exemption.",
+ "recommendation": "Use `<Button variant=\"link\" size=\"sm\">` (or add a small code-chip-button primitive if none fits, per CLAUDE.md) and move the aria-label text into the translation files (en-US + de).",
+ "source": "rules-grep",
+ "mergedSources": [
+  "docs-site",
+  "rules-grep"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 183
+}

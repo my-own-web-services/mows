@@ -1,0 +1,7 @@
+{
+    "i": 0,
+    "lens": "IMPACT",
+    "isReal": true,
+    "adjustedSeverity": "major",
+    "reasoning": "Verified: CopyValueButton.tsx:60-76 renders a plain <div onClick> — no role, tabIndex, or onKeyDown; both icons aria-hidden (lines 81, 85); copied feedback is hardcoded-English title (line 75). Icon-only usage in CommandBlock.tsx:79 has no accessible name and is keyboard-unreachable; axe's default WCAG AA ruleset won't flag a click-handler div, so the e2e gate misses it. Blast radius is slightly overstated though: the PrimaryMenu usage (PrimaryMenu.tsx:250-262) is wrapped in Radix <DropdownMenuItem asChild>, which supplies role=menuitem and Enter/Space activation, and copy is a secondary convenience affordance, not a primary flow. Real WCAG 2.1.1/4.1.2 failure shipped library-wide, but not critical."
+}

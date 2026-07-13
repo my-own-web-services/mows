@@ -56,6 +56,7 @@ export interface WeatherChipTranslation {
         forecastLabel: string;
         currentFallback: string;
         metricsOptional: string;
+        srOnlyMetricLabels: string;
         loadingIndicator: string;
         errorAlert: string;
         attribution: string;
@@ -171,6 +172,7 @@ export const weatherChipEn: WeatherChipTranslation = {
         forecastLabel: `Forecast mode prefixes the formatted timestamp with the "Forecast" label.`,
         currentFallback: `Falls back to the current-mode label when no timestamp is supplied.`,
         metricsOptional: `Renders precipitation / wind / humidity only when their values are numbers.`,
+        srOnlyMetricLabels: `Carries a screen-reader dimension label on each metric so numbers are not ambiguous.`,
         loadingIndicator: `Shows a loading indicator with the localised aria-label when loading is true.`,
         errorAlert: `Surfaces the error string with role="alert" and data-state="error".`,
         attribution: `Renders the supplied attribution node beneath the chip.`,
@@ -292,6 +294,7 @@ export const weatherChipDe: WeatherChipTranslation = {
         forecastLabel: `Im forecast-Modus wird dem formatierten Zeitstempel der "Vorhersage"-Präfix vorangestellt.`,
         currentFallback: `Fällt auf das current-Label zurück, wenn kein Zeitstempel übergeben wird.`,
         metricsOptional: `Rendert Niederschlag / Wind / Luftfeuchte nur, wenn deren Werte Zahlen sind.`,
+        srOnlyMetricLabels: `Trägt an jeder Metrik ein Screenreader-Dimensionslabel, damit Zahlen nicht mehrdeutig sind.`,
         loadingIndicator: `Zeigt eine Lade-Anzeige mit lokalisiertem aria-label, wenn loading true ist.`,
         errorAlert: `Zeigt den Fehler-String mit role="alert" und data-state="error".`,
         attribution: `Rendert den übergebenen attribution-Knoten unter der Komponente.`,

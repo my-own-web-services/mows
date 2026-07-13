@@ -1,0 +1,12 @@
+{
+ "title": "Inline edit textarea submits on Enter during IME composition — Composer guards this, the edit path does not",
+ "file": "lib/components/chat/Chat/MessageRow.tsx:195",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "`handleEditKeyDown`: `if (e.key === `Enter` && !e.shiftKey) { e.preventDefault(); handleEditSubmit(); }` (MessageRow.tsx:195-198) — no `isComposing` check. The Composer's own handler correctly has `!e.nativeEvent.isComposing` (Composer.tsx:207). For CJK/IME users, confirming a conversion candidate with Enter while editing a message commits the half-composed edit and closes the editor.",
+ "recommendation": "Mirror the Composer guard: `if (e.key === `Enter` && !e.shiftKey && !e.nativeEvent.isComposing)`. Add a test firing keyDown with `isComposing: true` and asserting no submit.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 293
+}

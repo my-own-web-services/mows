@@ -22,11 +22,20 @@ export interface UseDateTimePickerOptions {
     timeZone?: string;
 }
 
+/**
+ * Inline validation error for the text input. `invalid` means the typed
+ * text could not be parsed into a date. `null` means the field is valid.
+ */
+export type DateTimePickerInputError = `invalid`;
+
 /** Return value of `useDateTimePicker`. */
 export interface UseDateTimePickerReturn {
     date: Date | undefined;
     inputValue: string;
     isDirty: boolean;
+    /** Set when `confirmInput` fails to parse the typed text; cleared on the
+     *  next edit or a successful confirm. */
+    inputError: DateTimePickerInputError | null;
     month: Date;
     isOpen: boolean;
     setDate: (date: Date | undefined) => void;
@@ -65,6 +74,8 @@ export const useDateTimePicker = (
         date ? formatDateTime(date, formatOptions) : ``
     );
     const [isDirty, setIsDirty] = React.useState(false);
+    const [inputError, setInputError] =
+        React.useState<DateTimePickerInputError | null>(null);
     const [month, setMonth] = React.useState(date ?? new Date());
     const [isOpen, setIsOpen] = React.useState(false);
 
@@ -87,29 +98,50 @@ export const useDateTimePicker = (
         (d: Date | undefined) => {
             setInputValue(d ? formatDateTime(d, formatOptions) : ``);
             setIsDirty(false);
+            setInputError(null);
         },
         [formatOptions]
     );
 
-    // Sync input when controlled value changes externally
+    // Sync input when the controlled value changes externally. Compare by
+    // timestamp, not reference: a parent that derives `value={new Date(ms)}` in
+    // render produces a fresh instance every render, and a reference compare
+    // would re-sync on every unrelated parent re-render and wipe in-progress
+    // edits. Also skip while the field is dirty so a re-render never clobbers
+    // what the user is typing; once the edit is committed/discarded (isDirty
+    // clears) the effect re-runs and picks up any genuinely-changed value.
     const prevControlledRef = React.useRef(controlledValue);
     React.useEffect(() => {
-        if (isControlled && controlledValue !== prevControlledRef.current) {
-            syncInputFromDate(controlledValue);
-            if (controlledValue) {
-                setMonth(controlledValue);
-            }
+        if (!isControlled) {
+            prevControlledRef.current = controlledValue;
+            return;
+        }
+        const prevTime = prevControlledRef.current?.getTime();
+        const nextTime = controlledValue?.getTime();
+        if (prevTime === nextTime) return;
+        if (isDirty) return;
+        syncInputFromDate(controlledValue);
+        if (controlledValue) {
+            setMonth(controlledValue);
         }
         prevControlledRef.current = controlledValue;
-    }, [controlledValue, isControlled, syncInputFromDate]);
+    }, [controlledValue, isControlled, isDirty, syncInputFromDate]);
 
     const handleSetInputValue = (val: string) => {
         setInputValue(val);
         setIsDirty(true);
+        // Any edit clears a stale error; it is re-validated on the next confirm.
+        setInputError(null);
     };
 
     const confirmInput = () => {
         if (!isDirty) return;
+        // An empty field clears the value silently — that's an intentional
+        // "no date", not a parse error.
+        if (inputValue.trim() === ``) {
+            syncInputFromDate(date);
+            return;
+        }
         const referenceDate = timeZone
             ? new TZDate(new Date(), timeZone)
             : new Date();
@@ -120,7 +152,9 @@ export const useDateTimePicker = (
             setMonth(finalDate);
             syncInputFromDate(finalDate);
         } else {
-            syncInputFromDate(date);
+            // Keep the user's typed text so they can correct it in place, and
+            // surface a translated inline error instead of silently reverting.
+            setInputError(`invalid`);
         }
     };
 
@@ -155,6 +189,7 @@ export const useDateTimePicker = (
         date,
         inputValue,
         isDirty,
+        inputError,
         month,
         isOpen,
         setDate: setDateExposed,

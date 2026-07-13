@@ -1,0 +1,7 @@
+{
+    "i": 30,
+    "lens": "FACTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified. SettingsPanel.tsx:334/348/421/513 mounts ThemePicker/CodeThemePicker/MapStylePicker/LanguagePicker with only className; all four default standalone=false (e.g. ThemePicker.tsx:28), so they render SearchSelectPicker's popover branch. SearchSelectPicker.tsx:196-213 is <PopoverTrigger asChild><div ...> with no tabIndex, role, onKeyDown, or focus-visible styling anywhere (grep across all pickers found none). Radix's PopoverTrigger (@radix-ui/react-popover dist/index.mjs:86-97) merges only type/aria-haspopup/aria-expanded/aria-controls/onClick — no tabIndex/role — so the div is Tab-unreachable and Enter/Space inert. Theme/language have keyboard alternates via PrimaryMenu's DropdownMenuItem-asChild (PrimaryMenu.tsx:306-349), but MapStylePicker exists only in SettingsPanel, leaving map style with zero keyboard path. Canonical settings surface unusable via keyboard = critical per rubric."
+}

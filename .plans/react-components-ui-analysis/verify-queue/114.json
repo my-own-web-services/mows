@@ -1,0 +1,12 @@
+{
+ "title": "HistoryPanel toolbar overflows below ~480px (fixed w-48 select, non-wrapping row)",
+ "file": "lib/components/appShell/historyPanel/HistoryPanel.tsx:180",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "The toolbar is `<div className={`flex items-center gap-2`}>` (no wrap) containing `Input className=`flex-1``, `SelectTrigger ... className={`w-48`}` (192px fixed, line 195) and an outline Button with icon + text label. Inside the history modal on a 320px viewport the dialog is ~288px wide — 192px select + button + gaps already exceed it, so the row overflows/crushes the search input to nothing. Rule 10 requires usability from 320px.",
+ "recommendation": "Let the row wrap (`flex-wrap`) and replace `w-48` with `w-full sm:w-48` (or `min-w-0 flex-1` on a second row); consider an icon-only clear button below `sm`.",
+ "source": "visual:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 114
+}

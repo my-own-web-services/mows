@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
     DEFAULT_LYRICS_STRINGS,
@@ -77,10 +77,17 @@ export const Lyrics = ({
     const containerRef = useRef<HTMLDivElement>(null);
     const lineRefs = useRef<Array<HTMLLIElement | null>>([]);
 
+    // Roving-tabindex: only one line is a Tab stop at a time; ArrowUp/Down
+    // move keyboard focus within the list without polluting the document
+    // tab order with O(n) stops.
+    const [rovingIndex, setRovingIndex] = useState(() => Math.max(0, activeIndex));
+
     // Keep the active line centred when the variant supports auto-scroll.
     // We scope the scroll to the local container by computing offsets
     // ourselves rather than calling `scrollIntoView`, which would scroll
     // the page when the lyrics live inside a larger layout.
+    // Respects prefers-reduced-motion: when the user requests reduced
+    // motion we snap instead of animating.
     useEffect(() => {
         if (variant !== `scrolling` || !autoScroll) return;
         if (activeIndex < 0) return;
@@ -88,11 +95,15 @@ export const Lyrics = ({
         const el = lineRefs.current[activeIndex];
         if (!container || !el) return;
 
+        const reduced =
+            typeof window !== `undefined` &&
+            window.matchMedia?.(`(prefers-reduced-motion: reduce)`)?.matches === true;
+
         const containerRect = container.getBoundingClientRect();
         const elRect = el.getBoundingClientRect();
         const offsetTop = elRect.top - containerRect.top + container.scrollTop;
         const target = offsetTop - container.clientHeight / 2 + el.clientHeight / 2;
-        container.scrollTo({ top: Math.max(0, target), behavior: `smooth` });
+        container.scrollTo({ top: Math.max(0, target), behavior: reduced ? `instant` : `smooth` });
     }, [activeIndex, variant, autoScroll]);
 
     if (lines.length === 0) {
@@ -142,7 +153,7 @@ export const Lyrics = ({
             data-variant={variant}
             style={style}
             className={cn(
-                `Lyrics flex w-full flex-col rounded-md border bg-card p-4 text-card-foreground shadow-sm`,
+                `Lyrics flex w-full flex-col overflow-hidden rounded-md border bg-card p-4 text-card-foreground shadow-sm`,
                 isScrolling && `max-h-[480px]`,
                 className
             )}
@@ -155,7 +166,7 @@ export const Lyrics = ({
                 ref={containerRef}
                 className={cn(
                     `min-h-0 flex-1`,
-                    isScrolling && `overflow-y-auto scroll-smooth`
+                    isScrolling && `motion-safe:scroll-smooth overflow-y-auto`
                 )}
                 data-testid={`lyrics-scroll`}
             >
@@ -164,6 +175,21 @@ export const Lyrics = ({
                         `flex list-none flex-col gap-1 text-center`,
                         isScrolling && `py-[40%]`
                     )}
+                    onKeyDown={
+                        isInteractive && hasAnyTimings
+                            ? (e) => {
+                                  if (e.key === `ArrowDown`) {
+                                      e.preventDefault();
+                                      const next = Math.min(lines.length - 1, rovingIndex + 1);
+                                      lineRefs.current[next]?.focus();
+                                  } else if (e.key === `ArrowUp`) {
+                                      e.preventDefault();
+                                      const next = Math.max(0, rovingIndex - 1);
+                                      lineRefs.current[next]?.focus();
+                                  }
+                              }
+                            : undefined
+                    }
                 >
                     {lines.map((line, index) => {
                         const isActive = index === activeIndex;
@@ -207,11 +233,11 @@ export const Lyrics = ({
                         // every time the playhead advances or a line is
                         // clicked.
                         const lineClasses = cn(
-                            `rounded-sm px-2 py-1 text-sm leading-snug transition-colors duration-200 sm:text-base`,
+                            `break-words rounded-sm px-2 py-1 text-sm leading-snug transition-colors duration-200 sm:text-base`,
                             isActive && `font-semibold text-foreground`,
                             !isActive && isScrolling && (isPast ? `opacity-40` : `opacity-60`),
                             !isActive && !isScrolling && `text-muted-foreground`,
-                            isInteractive && hasAnyTimings && `cursor-pointer hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none`
+                            isInteractive && hasAnyTimings && `cursor-pointer hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`
                         );
 
                         const setRef = (el: HTMLLIElement | null): void => {
@@ -230,9 +256,10 @@ export const Lyrics = ({
                                 {...(isInteractive && hasAnyTimings
                                     ? {
                                           role: `button`,
-                                          tabIndex: 0,
+                                          tabIndex: rovingIndex === index ? 0 : -1,
                                           "aria-label": `${t.seekToLine} — ${line.text}`,
                                           onClick: () => onSeek?.(line.time),
+                                          onFocus: () => setRovingIndex(index),
                                           onKeyDown: (e) => {
                                               if (e.key === `Enter` || e.key === ` `) {
                                                   e.preventDefault();

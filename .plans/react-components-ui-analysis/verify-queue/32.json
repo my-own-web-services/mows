@@ -1,0 +1,12 @@
+{
+ "title": "KeyComboDisplay icon-only keycaps have no text alternative — screen readers cannot read shortcuts containing Shift/Enter/Tab/arrows/Cmd",
+ "file": "lib/components/actions/keyComboDisplay/KeyComboDisplay.tsx:181",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "Icon tokens render as `<Icon className={`h-3! w-3!`} aria-hidden />` (line 182) inside a `<kbd>` with no sr-only text and no aria-label on the kbd (lines 191-201). For a combo like `shift+enter` the accessible output is only the visible `+` separator — the key names are completely absent for assistive tech. This affects every surface that shows shortcuts: ActionDisplay, KeyboardShortcutEditor, CommandPalette, KeyComboRecorder.",
+ "recommendation": "Give each icon keycap an accessible name: either `aria-label={translatedKeyName}` on the `<kbd>` or a `<span className=\"sr-only\">` next to the aria-hidden icon, using the existing translated `keys.*` table (which already has names for these keys on non-mac rendering paths).",
+ "source": "a11y:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 32
+}

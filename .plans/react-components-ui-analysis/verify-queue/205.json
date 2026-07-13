@@ -1,0 +1,12 @@
+{
+ "title": "Audit log persisted inside the single settings blob: whole-blob rewrite per action dispatch, cross-tab re-render storm, last-writer-wins races",
+ "file": "lib/lib/mowsContext/ActionManager.tsx:700",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "auditLogSlot is settingsManager.deviceSlotAdapter('auditLog') (MowsContext.tsx:412), so persistAuditLog → setDevice → persistNow JSON.stringifies the ENTIRE blob — all settings plus up to 500 audit entries with up to 4096-byte payloads each (potentially ~2 MB) — into localStorage on EVERY dispatched action. In every other tab the storage event then fires notifyAll() (SettingsManager.ts:164-179, 350-354), which runs every subscriber including syncStateFromBlob → setState → full context re-render: one action in tab A re-renders the whole app in all sibling tabs. Writes are also whole-blob last-writer-wins from each tab's in-memory copy with no merge, so a theme change in tab A racing an audit append in tab B silently loses one of the two.",
+ "recommendation": "Move the audit log out of the settings blob into its own storage key (it is device-local anyway and explicitly excluded from future sync), or at least debounce audit persistence and diff-check in the storage-event handler before notifying. For the race, re-read + merge the stored blob before persisting, or scope writes per top-level slice.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 205
+}

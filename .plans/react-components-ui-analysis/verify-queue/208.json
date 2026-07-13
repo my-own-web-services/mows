@@ -1,0 +1,12 @@
+{
+ "title": "MowsContextType.auth is typed non-optional but is undefined when no auth is configured — the doc comment claims a stub exists",
+ "file": "lib/lib/mowsContext/MowsContext.tsx:659",
+ "severity": "major",
+ "category": "API",
+ "evidence": "`auth: auth!` uses a non-null assertion, but in the no-auth branch MowsClientManagerBase is mounted without an auth prop (MowsContext.tsx:898-900), so useMows().auth is literally `undefined` at runtime while the type says `readonly auth: MowsAuthState` (non-optional). The interface comment (lines 165-168) even asserts \"auth is still a stub object in that case but calling signinRedirect ... would be a no-op or worse\" — false: `mows.auth.isAuthenticated` throws TypeError. Library-internal consumers already know to guard (`mowsContext.auth?.isAuthenticated` in PrimaryMenu.tsx:126, `provider.props.auth?.` in coreActions.ts:150/186/197 — guards the type says are unnecessary), but the 7 consumer apps get a lying type and will crash the moment they trust it.",
+ "recommendation": "Either provide the promised stub (isLoading:false, isAuthenticated:false, no-op redirects) so the type is honest, or type it `auth?: MowsAuthState` / `auth: MowsAuthState | undefined` and force consumers to narrow via authConfigured.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 208
+}

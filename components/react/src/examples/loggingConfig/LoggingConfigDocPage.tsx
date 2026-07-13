@@ -77,8 +77,8 @@ const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
     { statement: statements.rendersDefaultLevel, testFile: TEST_FILE, testName: `renders the default-level section with every log-level label`, testLine: 56 },
-    { statement: statements.exposesFilterInput, testFile: TEST_FILE, testName: `exposes an input for adding a per-file filter`, testLine: 69 },
-    { statement: statements.addsFilter, testFile: TEST_FILE, testName: `adds a file filter when the add button is clicked`, testLine: 75 }
+    { statement: statements.exposesFilterInput, testFile: TEST_FILE, testName: `exposes an input for adding a per-file filter`, testLine: 86 },
+    { statement: statements.addsFilter, testFile: TEST_FILE, testName: `adds a file filter when the add button is clicked`, testLine: 92 }
 ];
 
 export const LoggingConfigDocPage = () => {

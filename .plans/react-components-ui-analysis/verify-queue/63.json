@@ -1,0 +1,16 @@
+{
+ "title": "ConsoleManager terminal tabs are completely keyboard-inoperable (clickable div role=tab without tabIndex/keyboard handlers)",
+ "file": "lib/components/console/consoleManager/ConsoleManager.tsx:813",
+ "severity": "critical",
+ "category": "A11Y",
+ "evidence": "The tab row is `<div role={`tab`} aria-selected={isActive} ... onClick={() => this.setActiveTab(tab.id)} onDoubleClick={() => this.startRenameTab(tab.id)}>` (lines 813-834) with no tabIndex and no onKeyDown. Nothing inside the row is focusable either: the Split/Kill buttons live in a container that is `hidden ... group-hover/console-row:flex group-focus-within/console-row:flex` (line 912) — display:none elements can never receive focus, so the focus-within escape hatch can never trigger. The Radix ContextMenu (rename/split/kill, lines 948-973) also requires a focusable trigger for keyboard invocation. Result: a keyboard user cannot switch terminals, split, kill, or rename — the entire tab list is mouse-only. This also violates project rule 1 (clickable div without role+tabIndex — role is present but tabIndex is not).",
+ "recommendation": "Implement the WAI-ARIA tabs pattern with roving tabindex: active tab gets tabIndex=0, others -1; ArrowUp/ArrowDown move focus (aria-orientation is already vertical), Enter/Space activate, F2 or Enter-on-active starts rename, Delete closes. Make the row action container focus-reachable (e.g. keep buttons rendered with `sr-only`-style visibility or `opacity-0 focus-visible:opacity-100` instead of display:none) so group-focus-within actually works.",
+ "source": "a11y:files-chat-list-console",
+ "mergedSources": [
+  "a11y:files-chat-list-console",
+  "visual:files-chat-list-console"
+ ],
+ "status": "unverified",
+ "finalSeverity": "critical",
+ "i": 63
+}

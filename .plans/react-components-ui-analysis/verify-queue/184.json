@@ -1,0 +1,12 @@
+{
+ "title": "Fully static inline styles that belong in Tailwind classes (4 locations)",
+ "file": "lib/components/appShell/globalContextMenu/GlobalContextMenu.tsx:231",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "Rule 10 allows inline style only for truly runtime-computed values, but these are constants: GlobalContextMenu.tsx:231 `style={{ display: \\`block\\`, width: 0, height: 0 }}` (= `block h-0 w-0`; the sibling wrapper at :210 also mixes static `position: fixed, width: 0, height: 0` into its runtime top/left object — the static part = `fixed h-0 w-0`); console/machineMonitor/VncMonitor.tsx:93 `style={{ width: \\`100%\\`, height: \\`100%\\` }}` (= `h-full w-full`); input/colorCurves/ColorCurves.tsx:555 `style={{ aspectRatio: \\`1 / 1\\` }}` (= `aspect-square`); src/examples/primaryMenu/Fixed.tsx:14 `style={{ transform: \\`translate(0)\\` }}` with no comment explaining the containing-block trick (= `transform` utility + comment).",
+ "recommendation": "Convert each constant to the equivalent Tailwind class; where a static style is genuinely load-bearing (containing-block for fixed positioning), keep it as a class plus an explanatory comment.",
+ "source": "rules-grep",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 184
+}

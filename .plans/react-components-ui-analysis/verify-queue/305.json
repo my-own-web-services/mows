@@ -1,0 +1,12 @@
+{
+ "title": "Chat's embedded EmojiPicker cannot be localized — Composer passes no strings and ChatStrings has no passthrough",
+ "file": "lib/components/chat/Chat/Composer.tsx:406",
+ "severity": "major",
+ "category": "I18N",
+ "evidence": "`<EmojiPicker onSelect={insertEmoji} onClose={() => setEmojiOpen(false)} />` — no `strings` prop, so the picker falls back to `DEFAULT_EMOJI_PICKER_STRINGS` (hardcoded English: \"Search emojis…\", \"Recently used\", \"Smileys & emotion\", …, types.ts:18-36). `ChatStrings` (chat/Chat/types.ts:176-216) contains `insertEmoji` for the trigger button but no field to forward picker strings, so an app that fully translates Chat into German still shows an English emoji picker with no API to fix it (rule 4).",
+ "recommendation": "Add `emojiPickerStrings?: Partial<EmojiPickerStrings>` to ChatStrings/ChatProps (with German defaults documented) and forward it in Composer; alternatively have EmojiPicker read strings from the Mows Translation context with the prop as override.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 305
+}

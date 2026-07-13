@@ -1,0 +1,12 @@
+{
+ "title": "npm-Paket ist 113,6MB unpacked / 23,5MB Tarball: 84MB Sourcemaps + 2,6MB stats.html werden mitpubliziert",
+ "file": "package.json:30-32",
+ "severity": "major",
+ "category": "DEP",
+ "evidence": "`npm pack --dry-run` → \"package size: 23.5 MB, unpacked size: 113.6 MB, total files: 966\". Zusammensetzung: 375 .js.map-Dateien = 84MB (allein dist/assets/ts.worker-*.js.map = 19,2MB, css.worker map 3,4MB), dazu `npm notice 2.6MB dist/stats.html` — der rollup-plugin-visualizer-Report landet wegen `visualizer({ emitFile: true, filename: \"stats.html\" })` (vite.config.ts:41-44) in dist/ und damit via `files: [\"dist\"]` im Tarball. Jeder `npm install` in 7 Consumern + CI lädt 23,5MB und entpackt 113MB; yalc push kopiert die 111MB zusätzlich in jeden Consumer.",
+ "recommendation": "stats.html aus dem Publikationspfad nehmen (visualizer `emitFile: false` mit filename außerhalb von dist/, oder Negativ-Pattern `\"!dist/stats.html\"` in files). Sourcemaps entweder gar nicht publizieren (`\"!dist/**/*.map\"`) oder mindestens die Monaco-Worker-Maps ausschließen — die Maps enthalten sourcesContent und machen 74% des Pakets aus.",
+ "source": "deps-bundle",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 216
+}

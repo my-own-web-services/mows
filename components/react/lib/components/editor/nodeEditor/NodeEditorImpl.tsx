@@ -22,6 +22,7 @@ import {
     type FC
 } from "react";
 import { cn } from "@/lib/utils";
+import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { PortRegistryContext } from "./PortRegistry";
 import TypedNode from "./TypedNode";
 import { buildTypedValidator } from "./typedValidator";
@@ -169,6 +170,12 @@ const InnerNodeEditor: FC<NodeEditorProps> = ({
     proOptions
 }) => {
     const registryRef = useRef<Map<string, PortType>>(new Map());
+    // Drive xyflow's palette from the resolved MOWS theme (the `theme-dark`
+    // root class), NOT from `prefers-color-scheme`. A `colorMode="system"`
+    // would leave the canvas chrome (Controls, MiniMap, background dots,
+    // node chrome) on the OS palette, so picking the dark app theme under a
+    // light OS produced a light canvas inside a dark app (and vice versa).
+    const isDark = useIsDarkTheme();
 
     const mergedNodeTypes = useMemo(
         () => ({ ...DEFAULT_NODE_TYPES, ...nodeTypes }),
@@ -207,7 +214,7 @@ const InnerNodeEditor: FC<NodeEditorProps> = ({
                     fitView={fitView}
                     onInit={handleInit}
                     proOptions={proOptions}
-                    colorMode={`system`}
+                    colorMode={isDark ? `dark` : `light`}
                     style={REACT_FLOW_STYLE}
                 >
                     {showBackground ? <Background variant={backgroundVariant} /> : null}

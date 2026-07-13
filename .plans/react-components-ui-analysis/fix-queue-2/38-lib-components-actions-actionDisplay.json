@@ -1,0 +1,38 @@
+{
+ "component": "lib/components/actions/actionDisplay",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 1,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "ActionDisplay uses the ASCII pipe '|' as a visual separator and exposes disabledReason only via title",
+   "file": "lib/components/actions/actionDisplay/ActionDisplay.tsx:79",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "`<span className={`text-muted-foreground text-xs`}>|</span>` (line 79) separates multiple hotkeys — rule 5 explicitly bans ASCII symbols ('/', '|') as UI elements. The disabled-reason text is surfaced only as `title={reasonText || undefined}` (line 58), invisible to keyboard and touch users.",
+   "recommendation": "Replace the pipe with a styled gap or a border-based divider (or a lucide separator glyph); surface reasonText through the ui Tooltip primitive (keyboard-focus triggerable) or visible muted text.",
+   "source": "a11y:datetime-settings-actions",
+   "mergedSources": [
+    "a11y:datetime-settings-actions",
+    "visual:datetime-settings-actions"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 40
+  },
+  {
+   "title": "ActionDisplay: index-as-key on the hotkey list plus unsubscribed action/hotkey reads in a PureComponent",
+   "file": "lib/components/actions/actionDisplay/ActionDisplay.tsx:76",
+   "severity": "info",
+   "category": "REACT",
+   "evidence": "`{hotkeys.map((keyCombo, index) => (<span key={index} ...>` — the hotkey list IS reorderable/deletable via KeyboardShortcutEditor, and combo strings are unique so a stable key is freely available. In the same render, `this.context?.hotkeyManager?.getHotkeysByActionId(action.id)` (line 36) and `action.getState()` (line 43) read mutable external stores without any subscription inside a PureComponent, so a menu row only shows fresh hotkeys/state because parents happen to re-render on open.",
+   "recommendation": "Use `key={keyCombo}`, and once HotkeyManager gains a subscribe API (see the KeyboardShortcutEditor finding) subscribe here too so displayed shortcuts track edits.",
+   "source": "react:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 62
+  }
+ ]
+}

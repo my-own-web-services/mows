@@ -1,0 +1,77 @@
+{
+ "component": "lib/components/ui/sidebar",
+ "sharedRisk": true,
+ "counts": {
+  "minor": 5
+ },
+ "findings": [
+  {
+   "title": "Global Ctrl/Cmd+B sidebar shortcut fires while typing and bypasses the library's own hotkey manager",
+   "file": "lib/components/ui/sidebar.tsx:171-184",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "`handleKeyDown` checks only `event.key === \\`b\\` && (metaKey || ctrlKey)` and then `preventDefault()` — no `event.target` guard, so pressing Ctrl+B inside a textarea, Monaco editor, or chat composer toggles the sidebar and swallows the editor's bold shortcut. It's also a raw window listener, invisible to the package's HotkeyManager/ActionDisplay discovery surfaces and not remappable via KeyboardShortcutEditor.",
+   "recommendation": "Route the toggle through the library's action/hotkey manager (so it's discoverable and remappable) or at minimum skip events whose target is an editable element (input/textarea/contenteditable/Monaco).",
+   "source": "a11y:ui-primitives",
+   "mergedSources": [
+    "a11y:ui-primitives",
+    "react:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 142
+  },
+  {
+   "title": "Sidebar content lags 200ms behind the resize drag — gap element animates `width` unconditionally",
+   "file": "lib/components/ui/sidebar.tsx:369",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "The layout 'gap' div always has `transition-[width] duration-200 ease-linear` (sidebar.tsx:369), while the fixed sidebar deliberately excludes width from its transition when resizable (`resizable ? `transition-[left,right]` : `transition-[left,right,width]``, sidebar.tsx:380-382). During a drag every pointermove updates --sidebar-width, so the sidebar tracks the cursor instantly but the main content (pushed by the gap div) rubber-bands behind it on a restarting 200ms linear transition. Also violates rule 9 (never animate layout properties like width).",
+   "recommendation": "Mirror the conditional on the gap div: drop the width transition when `resizable` (or at least while a drag is active via a data attribute), keeping it only for the collapse/expand toggle.",
+   "source": "visual:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 145
+  },
+  {
+   "title": "Sidebar resize is a re-render hot path: every pointermove writes document.cookie and pushes a new context value to every sidebar consumer",
+   "file": "lib/components/ui/sidebar.tsx:130",
+   "severity": "major",
+   "category": "PERF",
+   "evidence": "`onMove` calls `setWidthPx(next)` per pointermove (338), and `setWidthPx` synchronously writes `document.cookie = \\`${SIDEBAR_WIDTH_COOKIE_NAME}=${next}; ...\\`` on every event (130-137). `widthPx` is part of the single memoized `contextValue` (190-223), so each 1px of drag invalidates SidebarContext and re-renders every `useSidebar()` consumer — SidebarMenuButton (742), SidebarHeader, SidebarFooter, SidebarGroup, SidebarMenuSubButton — i.e. the entire menu tree, at pointer-move frequency, plus a cookie serialization each time.",
+   "recommendation": "During drag, write the width to the wrapper's `--sidebar-width` CSS variable via a ref (no React state), then commit state + cookie once on pointerup. Alternatively split widthPx into its own context and debounce the cookie write.",
+   "source": "react:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 156
+  },
+  {
+   "title": "sidebar_state cookie is write-only — collapsed/expanded state silently never persists across reloads",
+   "file": "lib/components/ui/sidebar.tsx:158",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`setOpen` writes `document.cookie = \\`${SIDEBAR_COOKIE_NAME}=${openState}; ...\\`` (158), but nothing ever reads it: `const [_open, _setOpen] = React.useState(defaultOpen)` (146) initializes purely from the prop, and a repo-wide grep finds no other reader of `sidebar_state`. Stock shadcn assumes a Next.js server component reads the cookie; this library is a Vite SPA, so the persistence is dead code — the user collapses the sidebar, reloads, and it springs back open. Notably the locally-added width persistence DOES restore itself via readWidthCookie (76-82, 122-128), making the open-state gap look like an oversight rather than a decision.",
+   "recommendation": "Initialize `_open` lazily from the cookie the same way widthPx does (`useState(() => readStateCookie() ?? defaultOpen)`), or delete the cookie write so it doesn't pretend to persist.",
+   "source": "react:ui-primitives",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 157
+  },
+  {
+   "title": "Sidebar cookies use fixed global names, bypassing the storagePrefix/SettingsManager namespacing convention",
+   "file": "lib/components/ui/sidebar.tsx:26",
+   "severity": "minor",
+   "category": "RULES",
+   "evidence": "`const SIDEBAR_COOKIE_NAME = 'sidebar_state'` / `SIDEBAR_WIDTH_COOKIE_NAME = 'sidebar_width'` (26-27) are written with `path=/` (134, 158). CLAUDE.md mandates that app-specific persistence is namespaced by the required `storagePrefix` on MowsProvider ('Never hardcode an app name in this package' / storage suffix constants in lib/lib/constants.ts). Two MOWS apps served from one origin (or docs site + app) clobber each other's sidebar width/state; sidebar_width is a local addition, not stock shadcn.",
+   "recommendation": "Derive the cookie/storage key from the MowsProvider storagePrefix (fall back to a prop on SidebarProvider for provider-less usage), and register the suffix in lib/lib/constants.ts like the other persisted settings.",
+   "source": "react:ui-primitives",
+   "mergedSources": [
+    "react:ui-primitives",
+    "visual:ui-primitives"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 158
+  }
+ ]
+}

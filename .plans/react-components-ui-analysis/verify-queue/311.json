@@ -1,0 +1,12 @@
+{
+ "title": "Search is unranked contains-matching; Enter selects the first arbitrary substring hit and the code comment overstates it",
+ "file": "lib/components/input/emojiPicker/emojiData.ts:131",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "The doc comment claims \"Case-insensitive prefix-and-contains search\" but the implementation is contains-only: `tokens.every((tok) => haystack.includes(tok))` (line 142) with results in raw dataset order — mid-word false positives (\"cat\" matches any haystack containing \"…certificate…\", \"us\" matches hundreds of entries) and no ranking that puts name-prefix or whole-word matches first. Enter in the search input commits `searchResults[0]` (EmojiPicker.tsx:210-215), so the keyboard fast-path selects an effectively arbitrary match for short queries.",
+ "recommendation": "Rank results (exact name > name prefix > whole-word keyword > substring) before rendering, or at least require word-boundary matches for tokens shorter than 3 chars; align the comment with the actual algorithm.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 311
+}

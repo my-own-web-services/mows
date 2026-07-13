@@ -89,4 +89,33 @@ describe(`OptionPicker`, () => {
         // tests in the suite.
         expect(onChange).not.toHaveBeenCalled();
     });
+
+    it(`falls back to the translated default trigger label when none is given`, () => {
+        render(<OptionPicker options={baseOptions} onOptionChange={() => undefined} />);
+        // Outside MowsProvider the component falls back to the bundled
+        // en-US default ("Options") instead of a hardcoded literal.
+        expect(screen.getByText(`Options`)).toBeInTheDocument();
+    });
+
+    it(`renders a guided empty state (no bare popover) when options is empty`, async () => {
+        const user = userEvent.setup();
+        render(<OptionPicker options={[]} onOptionChange={() => undefined} />);
+        await user.click(screen.getByRole(`button`));
+        expect(screen.getByText(`No options available`)).toBeInTheDocument();
+        // No option rows should be rendered.
+        expect(screen.queryAllByRole(`menuitemcheckbox`)).toHaveLength(0);
+    });
+
+    it(`lets a caller override the empty-state label`, async () => {
+        const user = userEvent.setup();
+        render(
+            <OptionPicker
+                options={[]}
+                onOptionChange={() => undefined}
+                emptyLabel={`Nothing to filter`}
+            />
+        );
+        await user.click(screen.getByRole(`button`));
+        expect(screen.getByText(`Nothing to filter`)).toBeInTheDocument();
+    });
 });

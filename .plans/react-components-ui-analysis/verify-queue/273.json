@@ -1,0 +1,12 @@
+{
+ "title": "Image360Viewer: setState after unmount possible during src swap; FOV/navbar/inertia props silently ignored after mount",
+ "file": "lib/components/files/fileViewer/formats/image360Viewer/Image360Viewer.tsx:215",
+ "severity": "info",
+ "category": "REACT",
+ "evidence": "componentDidUpdate runs `void this.viewer.setPanorama(...).then(clearSwitching).catch(clearSwitching)` where clearSwitching calls this.setState — there is no cancelled/unmounted guard (VideoViewer maintains a `cancelled` flag for exactly this), so a swap resolving after unmount calls setState on a dead instance. Additionally `minFov`, `maxFov`, `navbar`, `defaultZoomLevel` and `smoothTransitions` are read only in componentDidMount (lines 118-154); changing them later is a silent no-op with no doc note on the props, and a failed setPanorama swallows the error with no user-visible error state (rule 8).",
+ "recommendation": "Add an unmounted/cancelled guard around clearSwitching; either apply mutable options in componentDidUpdate via viewer.setOptions() or document the mount-only props in the TSDoc + Image360Viewer.md; surface setPanorama failures as a translated error state instead of only clearing the skeleton.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 273
+}

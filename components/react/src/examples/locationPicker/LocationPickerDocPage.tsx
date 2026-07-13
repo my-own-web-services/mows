@@ -93,11 +93,14 @@ const TEST_FILE = `lib/components/input/locationPicker/LocationPicker.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.rendersMap, testFile: TEST_FILE, testName: `renders the map stub and the empty-state hint`, testLine: 123 },
-    { statement: statements.uncontrolledClickUpdates, testFile: TEST_FILE, testName: `uncontrolled: a map click updates the internal value and shows the readout`, testLine: 133 },
-    { statement: statements.controlledFiresOnChange, testFile: TEST_FILE, testName: `controlled: a map click fires onChange but leaves the visible value alone`, testLine: 142 },
-    { statement: statements.clearResets, testFile: TEST_FILE, testName: `the Clear button resets the picked value to null`, testLine: 155 },
-    { statement: statements.mountsMarker, testFile: TEST_FILE, testName: `mounts a pin marker on the map once the first value is set`, testLine: 170 }
+    { statement: statements.rendersMap, testFile: TEST_FILE, testName: `renders the map stub and the empty-state hint`, testLine: 145 },
+    { statement: statements.uncontrolledClickUpdates, testFile: TEST_FILE, testName: `uncontrolled: a map click updates the internal value and shows the readout`, testLine: 155 },
+    { statement: statements.controlledFiresOnChange, testFile: TEST_FILE, testName: `controlled: a map click fires onChange but leaves the visible value alone`, testLine: 164 },
+    { statement: statements.clearResets, testFile: TEST_FILE, testName: `the Clear button resets the picked value to null`, testLine: 177 },
+    { statement: statements.mountsMarker, testFile: TEST_FILE, testName: `mounts a pin marker on the map once the first value is set`, testLine: 192 },
+    { statement: statements.uncontrolledClickMountsMarker, testFile: TEST_FILE, testName: `uncontrolled: a map click mounts the pin marker (regression: prevState in componentDidUpdate)`, testLine: 273 },
+    { statement: statements.keyboardEntry, testFile: TEST_FILE, testName: `keyboard: typing into the latitude / longitude fields produces a value without touching the map`, testLine: 290 },
+    { statement: statements.readoutLiveRegion, testFile: TEST_FILE, testName: `readout is a polite live region that labels the picked coordinates for AT`, testLine: 320 }
 ];
 
 export const LocationPickerDocPage = () => {

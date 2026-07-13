@@ -43,6 +43,8 @@ export interface PrimaryMenuTranslation {
         inlineRendersFullWidth: string;
         inlineLoggedOutMenuIcon: string;
         staleSessionTreatedAsLoggedOut: string;
+        loadingRendersSkeleton: string;
+        devToolsItemOpensModal: string;
       };
     };
     rtl: { title: string; body: string };
@@ -100,6 +102,8 @@ export const primaryMenuEn: PrimaryMenuTranslation = {
         inlineRendersFullWidth: `variant="inline" renders a full-width trigger (no fixed positioning) and shows the user display name next to the avatar when logged in.`,
         inlineLoggedOutMenuIcon: `variant="inline" renders the menu icon only (no text) when logged out — the openMenu label lives on the title attribute.`,
         staleSessionTreatedAsLoggedOut: `A cached authenticated session is treated as logged out when authConfigured=false — neither Login nor Logout entries appear.`,
+        loadingRendersSkeleton: `When loading=true the component renders same-geometry skeleton placeholders instead of nothing, so the sidebar layout does not shift when auth resolves.`,
+        devToolsItemOpensModal: `The Developer Tools entry opens the devTools modal via \`changeActiveModal\`.`,
       },
     },
     rtl: {
@@ -163,6 +167,8 @@ export const primaryMenuDe: PrimaryMenuTranslation = {
         inlineRendersFullWidth: `variant="inline" rendert einen Full-width-Trigger (keine fixed-Positionierung) und zeigt den Anzeigenamen neben dem Avatar, wenn angemeldet.`,
         inlineLoggedOutMenuIcon: `variant="inline" zeigt im abgemeldeten Zustand nur das Menü-Icon (kein Text) — die openMenu-Beschriftung lebt im title-Attribut.`,
         staleSessionTreatedAsLoggedOut: `Eine gecachte authentifizierte Session wird als abgemeldet behandelt, wenn authConfigured=false — weder Login- noch Logout-Eintrag erscheinen.`,
+        loadingRendersSkeleton: `Bei loading=true rendert die Komponente geometrisch identische Skeleton-Platzhalter anstatt nichts, damit sich das Sidebar-Layout beim Auflösen der Authentifizierung nicht verschiebt.`,
+        devToolsItemOpensModal: `Der Entwicklerwerkzeuge-Eintrag öffnet das devTools-Modal über \`changeActiveModal\`.`,
       },
     },
     rtl: {

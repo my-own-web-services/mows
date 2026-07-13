@@ -1,0 +1,12 @@
+{
+ "title": "Avatar hover style is dead code and its ring is a currentColor outline instead of the border token",
+ "file": "lib/components/identity/avatar/Avatar.tsx:26",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "`bg-background border-border hover:border-foreground ... rounded-full outline-2` — there is no border-width utility, so `border-border`/`hover:border-foreground` colour a 0px border: the hover state does nothing. The visible ring actually comes from `outline-2`, which in Tailwind v4 compiles to `outline-style: var(--tw-outline-style)` (solid) + 2px width in currentColor (verified against the installed tailwindcss 4.2.4) — i.e. a text-coloured outline rather than the semantic border token, and one that visually collides with real focus outlines.",
+ "recommendation": "Replace `outline-2` with `border-2 border-border` (making the existing hover:border-foreground work), or drop the hover state entirely since Avatar itself is not interactive — the interactive treatment belongs on the wrapping trigger.",
+ "source": "visual:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 117
+}

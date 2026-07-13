@@ -1,0 +1,12 @@
+{
+ "title": "Waveform/slider scrubbing writes el.currentTime on every pointermove, contradicting the component's own commit-on-release design note",
+ "file": "lib/components/files/audioPlayer/AudioPlayer.tsx:397",
+ "severity": "minor",
+ "category": "PERF",
+ "evidence": "Comment at lines 201-204: 'While the user is mid-drag on the waveform, hold the seek value locally and only commit to the audio element on release. Writing through on every tick causes seek thrash on slow sources.' But `handleWaveformScrub` (397-405) calls `seekTo(ratio * el.duration)` — which sets `el.currentTime` (line 315) — and Waveform fires `onSeek` on every captured pointermove (Waveform.tsx:158-164). The minimal variant's Slider does the same per `onValueChange` tick (656-663). On a remote/HTTP-range source, a single drag issues dozens of seek/range requests, causing stutter and network churn — exactly the thrash the comment claims is avoided.",
+ "recommendation": "During drag, update only `scrubProgress` (local state); commit `el.currentTime` once on pointer release. Waveform needs an `onSeekCommit`/pointer-up callback; the minimal variant can use Radix's `onValueCommit`, which the ui/slider wrapper already forwards via `{...props}` (lib/components/ui/slider.tsx:68). Alternatively fix the comment if write-through is intended — but the commit-on-release design is the better UX.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 92
+}

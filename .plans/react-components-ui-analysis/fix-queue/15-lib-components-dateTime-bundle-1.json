@@ -1,0 +1,54 @@
+{
+ "component": "lib/components/dateTime (bundle 1)",
+ "sharedRisk": true,
+ "counts": {
+  "major": 3
+ },
+ "findings": [
+  {
+   "title": "DateTime picker family hardcodes ~15 user-facing English strings outside the Translation contract",
+   "file": "lib/components/dateTime/dateTimeRangePicker/DateTimeRangePicker.tsx:394",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "The Translation interface (lib/lib/languages.ts:157-160) only defines `dateTimePicker.ariaLabel` and `timezoneLabel`, yet: DateTimeRangePicker renders visible `Start` (line 394), `End` (419), `Start time` (494), `End time` (508), aria-labels `Start date and time`/`End date and time` (407/432), and English-pluralized duration text `` `${days} day${...}, ${nights} night${...}` `` (376-378); TimePicker hardcodes visible+aria column labels `Hours`/`Minutes`/`Seconds` (173/179/185); TimezoneSelector hardcodes `Select timezone...`, `Search timezone...`, `No timezone found.` (67/74/76); DateTimeInput hardcodes aria-labels `Open calendar` (75) and `Confirm date input` (99); DateTimePicker carries English fallbacks `?? `Date and time`` / `?? `Timezone`` (83/127). German users get a half-English picker and German screen-reader users hear English labels.",
+   "recommendation": "Extend the `dateTimePicker` translation block (hours/minutes/seconds, start/end labels, timezone-selector strings, confirm/open-calendar aria-labels, duration format with {days}/{nights} placeholders), fill en-US and de, and remove the string fallbacks.",
+   "source": "a11y:datetime-settings-actions",
+   "mergedSources": [
+    "a11y:datetime-settings-actions",
+    "i18n",
+    "visual:datetime-settings-actions"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 35
+  },
+  {
+   "title": "DateTimeRangePicker popover (2 months + two TimePickers) exceeds small-screen height with overflow-clip and no max-height",
+   "file": "lib/components/dateTime/dateTimeRangePicker/DateTimeRangePicker.tsx:443",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "`<PopoverContent className={`w-auto overflow-clip p-0`}` (lines 443-447) hosts `numberOfMonths={2}` (line 470) plus two 200px-tall TimePickers and an optional timezone row. ui/calendar.tsx:134 stacks the months vertically below `md` (`flex flex-col gap-4 md:flex-row`), so on a phone the popover content is roughly 2×330px (months) + ~230px (time) + 60px (timezone) ≈ 950px tall — taller than any phone viewport — while `overflow-clip` prevents internal scrolling. The bottom half (both time pickers, timezone) becomes unreachable. Rule 10 requires usability at 320px.",
+   "recommendation": "Cap the content at Radix's available height (`max-h-[var(--radix-popover-content-available-height)] overflow-y-auto` instead of `overflow-clip`) and/or drop to `numberOfMonths={1}` below `md`.",
+   "source": "visual:datetime-settings-actions",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 45
+  },
+  {
+   "title": "Timeline ships hardcoded English DEFAULT_LABELS and never consumes the translation system",
+   "file": "lib/components/dateTime/timeline/Timeline.tsx:51",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "`const DEFAULT_LABELS: TimelineLabels = { resetZoom: `Reset zoom`, panLeft: `Pan left`, ... scrubber: `Timeline scrubber — drag to pan, drag the edges to zoom`, ... }` (lines 51-60). The component imports nothing from MowsContext, so unless every caller passes the full `labels` prop, German users see/hear English ('Reset zoom' is a visible button label at line 807, the rest are aria-labels). Rule 4 requires every user-facing string to live in the translation files for both locales.",
+   "recommendation": "Add a `timeline` block to the Translation contract, read it via MowsContext (keeping the `labels` prop as an override), and fill en-US + de.",
+   "source": "a11y:datetime-settings-actions",
+   "mergedSources": [
+    "a11y:datetime-settings-actions",
+    "visual:datetime-settings-actions"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 36
+  }
+ ]
+}

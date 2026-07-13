@@ -1,0 +1,12 @@
+{
+ "title": "Empty-slot creation is keyboard-broken: keyboard activation always yields the window-start time and there is no way to pick a slot by keyboard",
+ "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:120",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "selectSlot (:120-131) computes the time from pointer coordinates: `const ratio = (e.clientY - rect.top) / rect.height`. The whole day column is a single Button (:422-427) activated by Enter/Space; keyboard-synthesized clicks have clientY=0, so ratio is negative, offsetToMinutes clamps to 0 and the slot silently lands at minHour regardless of intent. There is exactly one tab stop per day, so a keyboard/switch user cannot choose any other time — violating rule 6 (keyboard operability) for the primary \"create here\" affordance while appearing to work.",
+ "recommendation": "Give the slot layer a keyboard path: e.g. on focus let ArrowUp/ArrowDown move a visible slot cursor (announced via the existing live region) and Enter fire onSelectSlot for that time; or render one focusable slot per slotMinutes row (roving tabindex). At minimum detect keyboard activation (event.detail === 0) and fall back to a sensible default with an announcement instead of a coordinate-derived time.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 317
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Same concept, different prop names: selectedId/selected/value, readOnly/disabled, title/name",
+ "file": "lib/components/input/buttonSelect/ButtonSelect.tsx:16",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "Current selection is `selectedId?: string` on ButtonSelect (:16), `selected?: T` on SearchSelectPicker (:31), `value` on StaggeredCheckboxes (:40) / SearchInput (:12) / the pickers. Non-interactivity is `readOnly` on Chat (types.ts:118), ImageEditor (:264) and MachineMonitor (:39) but `disabled` on the ~15 other inputs (NumberInput.tsx:18, SliderField.tsx:23, InlineEdit.tsx:24, ...). The media display-name is `title?` on AudioPlayer (:104) but required `name` on FileViewer (:17) and `name?` on VideoViewer (:60) — the same file rendered by two viewers needs two prop names.",
+ "recommendation": "Document a naming vocabulary in CLAUDE.md (value/onValueChange for selection, disabled for interactivity, readOnly only where content stays fully visible-but-locked, `name` for file display names) and align the outliers in one break-and-fix pass.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 195
+}

@@ -48,6 +48,20 @@ re-appears on the next move, click, or while paused.
 | Picture-in-picture | `Button` (Tooltip)            |
 | Fullscreen         | `Button` (Tooltip)            |
 
+### Touch-target density exemption
+
+The control-bar buttons use `Button size="icon-sm"` (`size-8`, 32 px) — below
+the 44 px WCAG 2.5.5 minimum. This is a **deliberate, documented exemption** in
+the same spirit as the dense-control exemptions in the package `CLAUDE.md`
+("Touch-target density exemption"): a media control bar is a packed,
+pointer-primary toolbar where play, mute, quality, captions, PiP and fullscreen
+sit shoulder-to-shoulder over the video. Growing each to a 44 px hit area would
+overlap neighbours and steal clicks, and would cover a large slice of the
+picture on small players. The buttons stay keyboard-focusable with visible
+focus rings and meet the WCAG 2.5.8 AA (24 px, target-spacing exception) intent
+via adjacent spacing. Standalone media controls that are **not** part of this
+dense bar are not covered by this exemption.
+
 ### Seek bar — drag, commit, preview
 
 The seek bar is split into three distinct visual states so the user is never

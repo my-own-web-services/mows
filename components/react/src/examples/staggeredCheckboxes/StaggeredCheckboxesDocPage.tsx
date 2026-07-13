@@ -134,20 +134,20 @@ const TEST_FILE = `lib/components/input/staggeredCheckboxes/StaggeredCheckboxes.
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.rendersCheckboxPerNode, testFile: TEST_FILE, testName: `renders one checkbox per node`, testLine: 58 },
-    { statement: statements.togglingLeaf, testFile: TEST_FILE, testName: `toggling a leaf updates only that id`, testLine: 65 },
-    { statement: statements.checkingParentPropagates, testFile: TEST_FILE, testName: `checking a parent propagates to every leaf descendant`, testLine: 82 },
-    { statement: statements.uncheckingFullyCheckedParent, testFile: TEST_FILE, testName: `unchecking a fully-checked parent removes every leaf descendant`, testLine: 100 },
-    { statement: statements.indeterminateWhenMixed, testFile: TEST_FILE, testName: `renders a parent in the indeterminate state when only some descendants are checked`, testLine: 116 },
-    { statement: statements.checkedWhenAll, testFile: TEST_FILE, testName: `renders a parent as checked when every leaf descendant is checked`, testLine: 123 },
-    { statement: statements.indeterminateEscalates, testFile: TEST_FILE, testName: `clicking an indeterminate parent escalates to fully checked`, testLine: 131 },
-    { statement: statements.searchFilters, testFile: TEST_FILE, testName: `search filters the tree to matching nodes (case-insensitive)`, testLine: 149 },
-    { statement: statements.emptyLabel, testFile: TEST_FILE, testName: `renders the empty label when search has no matches`, testLine: 163 },
-    { statement: statements.branchesCollapseExpand, testFile: TEST_FILE, testName: `branches collapse and expand via the disclosure button`, testLine: 170 },
-    { statement: statements.disabledExcluded, testFile: TEST_FILE, testName: `disabled nodes are not togglable and are excluded from cascading writes`, testLine: 191 },
-    { statement: statements.cascadeSelfOnly, testFile: TEST_FILE, testName: `cascade="selfOnly" toggles just the clicked node`, testLine: 218 },
-    { statement: statements.getNodeStateHelper, testFile: TEST_FILE, testName: `getNodeState helper returns indeterminate when descendants disagree`, testLine: 235 },
-    { statement: statements.collectLeafIdsHelper, testFile: TEST_FILE, testName: `collectLeafIds returns every leaf descendant id`, testLine: 244 }
+    { statement: statements.rendersCheckboxPerNode, testFile: TEST_FILE, testName: `renders one checkbox per node`, testLine: 59 },
+    { statement: statements.togglingLeaf, testFile: TEST_FILE, testName: `toggling a leaf updates only that id`, testLine: 66 },
+    { statement: statements.checkingParentPropagates, testFile: TEST_FILE, testName: `checking a parent propagates to every leaf descendant`, testLine: 83 },
+    { statement: statements.uncheckingFullyCheckedParent, testFile: TEST_FILE, testName: `unchecking a fully-checked parent removes every leaf descendant`, testLine: 101 },
+    { statement: statements.indeterminateWhenMixed, testFile: TEST_FILE, testName: `renders a parent in the indeterminate state when only some descendants are checked`, testLine: 117 },
+    { statement: statements.checkedWhenAll, testFile: TEST_FILE, testName: `renders a parent as checked when every leaf descendant is checked`, testLine: 124 },
+    { statement: statements.indeterminateEscalates, testFile: TEST_FILE, testName: `clicking an indeterminate parent escalates to fully checked`, testLine: 132 },
+    { statement: statements.searchFilters, testFile: TEST_FILE, testName: `search filters the tree to matching nodes (case-insensitive)`, testLine: 150 },
+    { statement: statements.emptyLabel, testFile: TEST_FILE, testName: `renders the empty label when search has no matches`, testLine: 164 },
+    { statement: statements.branchesCollapseExpand, testFile: TEST_FILE, testName: `branches collapse and expand via the disclosure button`, testLine: 171 },
+    { statement: statements.disabledExcluded, testFile: TEST_FILE, testName: `disabled nodes are not togglable and are excluded from cascading writes`, testLine: 192 },
+    { statement: statements.cascadeSelfOnly, testFile: TEST_FILE, testName: `cascade="selfOnly" toggles just the clicked node`, testLine: 219 },
+    { statement: statements.getNodeStateHelper, testFile: TEST_FILE, testName: `getNodeState helper returns indeterminate when descendants disagree`, testLine: 236 },
+    { statement: statements.collectLeafIdsHelper, testFile: TEST_FILE, testName: `collectLeafIds returns every leaf descendant id`, testLine: 245 }
 ];
 
 export const StaggeredCheckboxesDocPage = () => {

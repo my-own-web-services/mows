@@ -1,0 +1,49 @@
+{
+ "component": "lib/components/input/locationPicker",
+ "sharedRisk": true,
+ "counts": {
+  "major": 3
+ },
+ "findings": [
+  {
+   "title": "LocationPicker value can only be set by clicking the map — no keyboard alternative, no change announcement",
+   "file": "lib/components/input/locationPicker/LocationPicker.tsx:255",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "The sole input path is `<Map ... onClick={this.handleMapClick} />` (lines 255-259) — a canvas click. There are no latitude/longitude entry fields, no Enter-to-pick-at-center on the (MapLibre-focusable) canvas, and the coordinate readout (lines 267-269) is plain text with no live region, so AT users get no feedback even if a value changes. For a component explicitly described as a \"Form-style location input\", keyboard-only and screen-reader users cannot produce a value at all. Rule 6.",
+   "recommendation": "Add a keyboard path: NumberInput lat/lng fields synced with the marker (also useful for precision), and/or Enter on the focused map picks the current center; announce the picked coordinates via a polite live region on the readout strip.",
+   "source": "a11y:input",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 7
+  },
+  {
+   "title": "Hardcoded English UI/aria strings across the input components — none route through the library Translation system (lib/lib/languages.ts)",
+   "file": "lib/components/input/locationPicker/LocationPicker.tsx:272",
+   "severity": "major",
+   "category": "I18N",
+   "evidence": "`lib/lib/languages.ts` has only a `map` section; Map.tsx consumes `this.context?.t.map` (Map.tsx:203) — the pattern exists but no input component uses it. Worst: LocationPicker hardcodes `Click the map to pick a location` (line 272) and `aria-label={\\`Clear picked location\\`}` (line 281) with NO override prop despite already importing MowsContext. StaggeredCheckboxes hardcodes `aria-label={isExpanded ? \\`Collapse\\` : \\`Expand\\`}` (line 315) and fallback `No matches` (line 389) with no override for the former. English-default override objects elsewhere: Timeline `DEFAULT_LABELS` (Timeline.tsx:51-60), ColorCurves `DEFAULT_COLOR_CURVES_STRINGS` (ColorCurves.tsx:41-51), InlineEdit `editAriaLabel = \\`Edit\\`` etc. (InlineEdit.tsx:75-77), SearchInput `clearAriaLabel = \\`Clear search\\`` (SearchInput.tsx:40), CopyValueButton `Copied`/`Copied!` (CopyValueButton.tsx:42,75), ButtonSelect `aria-label={\\`Button group\\`}` (ButtonSelect.tsx:46), OptionPicker default trigger `Options` (OptionPicker.tsx:57). German users of the 7 consumer apps get English screen-reader output unless every consumer remembers to override. Rule 4.",
+   "recommendation": "Add per-component sections to lib/lib/languages.ts (en-US + de) and read them via MowsContext with the existing `?? baseEnglishTranslation` fallback, keeping the props as overrides — exactly the Map.tsx pattern. LocationPicker and StaggeredCheckboxes must gain the strings first since they currently cannot be translated at all.",
+   "source": "a11y:input",
+   "mergedSources": [
+    "a11y:input",
+    "visual:input"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 8
+  },
+  {
+   "title": "LocationPicker uncontrolled mode: pin marker never appears/moves on click (componentDidUpdate compares against current state, not prevState)",
+   "file": "lib/components/input/locationPicker/LocationPicker.tsx:104-111",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "componentDidUpdate = (prevProps) => { const current = this.activeValue(); const previous = prevProps.value !== undefined ? prevProps.value : this.state.internal; ... }. In uncontrolled mode (`value` undefined) `previous` is read from `this.state.internal` — which inside componentDidUpdate is already the NEW state — so `current === previous` always and `syncMarker(current)` is never called. handleMapClick (:188-193) only does setState + onChange, so after an uncontrolled map click the coordinate readout updates but the pin marker is never placed (or never moves if a defaultValue seeded one). Masked everywhere: the only doc example (src/examples/locationPicker/Default.tsx:14-17) is controlled, and the uncontrolled test (LocationPicker.test.tsx:133-140) only asserts the readout text, not the marker.",
+   "recommendation": "Use the second componentDidUpdate argument: `componentDidUpdate = (prevProps, prevState) => { const previous = prevProps.value !== undefined ? prevProps.value : prevState.internal; ... }`. Add a regression test asserting that an uncontrolled click creates/moves a marker stub.",
+   "source": "react:input",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 20
+  }
+ ]
+}

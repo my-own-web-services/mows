@@ -1,0 +1,12 @@
+{
+ "title": "chapterAt returns the LAST chapter for times before the first chapter, contradicting its own doc",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/types.ts:84",
+ "severity": "minor",
+ "category": "API",
+ "evidence": "Doc comment (lines 68-70) says it \"Returns the matching chapter or null when the time falls outside every chapter (e.g. before the first one's start)\". But when `time < chapters[0].startTime` the loop never matches and the function falls through to `return chapters[chapters.length - 1];` — so hovering the seek bar before the first chapter shows the final chapter's title in the SeekPreview tooltip (ControlBar.tsx:459). ControlBar.test.tsx has no test for the before-first-chapter case.",
+ "recommendation": "Return null when `time < chapters[0].startTime` (keep the past-the-end → last-chapter behaviour), and add a test covering hover before the first chapter.",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 264
+}

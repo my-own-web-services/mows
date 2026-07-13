@@ -13,6 +13,13 @@ export interface DateTimeRange {
     to: Date | undefined;
 }
 
+/**
+ * Inline validation error for a range text input. `invalid` means the typed
+ * text could not be parsed; `endBeforeStart` means a parseable end date fell
+ * before the current start. `null` means the field is valid.
+ */
+export type DateTimeRangeInputError = `invalid` | `endBeforeStart`;
+
 /** Options for the `useDateTimeRangePicker` hook. */
 export interface UseDateTimeRangePickerOptions {
     value?: DateTimeRange;
@@ -30,6 +37,11 @@ export interface UseDateTimeRangePickerReturn {
     endInputValue: string;
     isStartDirty: boolean;
     isEndDirty: boolean;
+    /** Set when `confirmStartInput` fails to parse; cleared on edit / success. */
+    startError: DateTimeRangeInputError | null;
+    /** Set when `confirmEndInput` fails to parse or the end precedes the start;
+     *  cleared on edit / success. */
+    endError: DateTimeRangeInputError | null;
     month: Date;
     isOpen: boolean;
     setRange: (range: DateTimeRange) => void;
@@ -81,6 +93,10 @@ export const useDateTimeRangePicker = (
     );
     const [isStartDirty, setIsStartDirty] = React.useState(false);
     const [isEndDirty, setIsEndDirty] = React.useState(false);
+    const [startError, setStartError] =
+        React.useState<DateTimeRangeInputError | null>(null);
+    const [endError, setEndError] =
+        React.useState<DateTimeRangeInputError | null>(null);
     const [month, setMonth] = React.useState(range.from ?? new Date());
     const [isOpen, setIsOpen] = React.useState(false);
 
@@ -99,17 +115,34 @@ export const useDateTimeRangePicker = (
         [formatOptions]
     );
 
+    // Sync inputs when the controlled range changes externally. Compare by
+    // timestamp, not reference: a parent that derives `value={{ from: new
+    // Date(ms), ... }}` in render makes fresh instances every render, and a
+    // reference compare would re-sync on every unrelated re-render and wipe
+    // in-progress edits. Also skip while either field is dirty so a re-render
+    // never clobbers what the user is typing; once the edits clear the effect
+    // re-runs and picks up any genuinely-changed value.
     const prevControlledRef = React.useRef(controlledValue);
     React.useEffect(() => {
-        if (isControlled && controlledValue !== prevControlledRef.current) {
-            setStartInputValue(formatDate(controlledValue.from));
-            setEndInputValue(formatDate(controlledValue.to));
-            setIsStartDirty(false);
-            setIsEndDirty(false);
-            if (controlledValue.from) setMonth(controlledValue.from);
+        if (!isControlled || !controlledValue) {
+            prevControlledRef.current = controlledValue;
+            return;
         }
+        const prev = prevControlledRef.current;
+        const fromChanged =
+            controlledValue.from?.getTime() !== prev?.from?.getTime();
+        const toChanged = controlledValue.to?.getTime() !== prev?.to?.getTime();
+        if (!fromChanged && !toChanged) return;
+        if (isStartDirty || isEndDirty) return;
+        setStartInputValue(formatDate(controlledValue.from));
+        setEndInputValue(formatDate(controlledValue.to));
+        setIsStartDirty(false);
+        setIsEndDirty(false);
+        setStartError(null);
+        setEndError(null);
+        if (controlledValue.from) setMonth(controlledValue.from);
         prevControlledRef.current = controlledValue;
-    }, [controlledValue, isControlled, formatDate]);
+    }, [controlledValue, isControlled, isStartDirty, isEndDirty, formatDate]);
 
     const wrapTZ = React.useCallback(
         (d: Date): Date => (timeZone ? new TZDate(d, timeZone) : d),
@@ -119,15 +152,26 @@ export const useDateTimeRangePicker = (
     const handleSetStartInput = (val: string) => {
         setStartInputValue(val);
         setIsStartDirty(true);
+        // Any edit clears a stale error; re-validated on the next confirm.
+        setStartError(null);
     };
 
     const handleSetEndInput = (val: string) => {
         setEndInputValue(val);
         setIsEndDirty(true);
+        setEndError(null);
     };
 
     const confirmStartInput = () => {
         if (!isStartDirty) return;
+        // An empty field clears the start silently — that's an intentional
+        // "no start", not a parse error.
+        if (startInputValue.trim() === ``) {
+            setStartInputValue(formatDate(range.from));
+            setIsStartDirty(false);
+            setStartError(null);
+            return;
+        }
         const referenceDate = timeZone
             ? new TZDate(new Date(), timeZone)
             : new Date();
@@ -143,14 +187,21 @@ export const useDateTimeRangePicker = (
             setMonth(finalDate);
             setStartInputValue(formatDate(finalDate));
             setIsStartDirty(false);
+            setStartError(null);
         } else {
-            setStartInputValue(formatDate(range.from));
-            setIsStartDirty(false);
+            // Keep the typed text so the user can correct it; surface an error.
+            setStartError(`invalid`);
         }
     };
 
     const confirmEndInput = () => {
         if (!isEndDirty) return;
+        if (endInputValue.trim() === ``) {
+            setEndInputValue(formatDate(range.to));
+            setIsEndDirty(false);
+            setEndError(null);
+            return;
+        }
         const referenceDate = timeZone
             ? new TZDate(new Date(), timeZone)
             : new Date();
@@ -161,19 +212,20 @@ export const useDateTimeRangePicker = (
         );
         if (parsed) {
             const finalDate = wrapTZ(parsed);
-            // Validate end >= start
+            // Validate end >= start. Keep the typed text so the user can fix it
+            // in place and surface a specific error instead of silently
+            // discarding a perfectly parseable date.
             if (range.from && finalDate < range.from) {
-                setEndInputValue(formatDate(range.to));
-                setIsEndDirty(false);
+                setEndError(`endBeforeStart`);
                 return;
             }
             const newRange = { ...range, to: finalDate };
             updateRange(newRange);
             setEndInputValue(formatDate(finalDate));
             setIsEndDirty(false);
+            setEndError(null);
         } else {
-            setEndInputValue(formatDate(range.to));
-            setIsEndDirty(false);
+            setEndError(`invalid`);
         }
     };
 
@@ -195,6 +247,8 @@ export const useDateTimeRangePicker = (
             setEndInputValue(``);
             setIsStartDirty(false);
             setIsEndDirty(false);
+            setStartError(null);
+            setEndError(null);
             return;
         }
 
@@ -229,6 +283,8 @@ export const useDateTimeRangePicker = (
         setEndInputValue(formatDate(finalTo));
         setIsStartDirty(false);
         setIsEndDirty(false);
+        setStartError(null);
+        setEndError(null);
     };
 
     const handleStartTimeChange = (newDate: Date) => {
@@ -237,6 +293,7 @@ export const useDateTimeRangePicker = (
         updateRange(newRange);
         setStartInputValue(formatDate(finalDate));
         setIsStartDirty(false);
+        setStartError(null);
     };
 
     const handleEndTimeChange = (newDate: Date) => {
@@ -245,6 +302,7 @@ export const useDateTimeRangePicker = (
         updateRange(newRange);
         setEndInputValue(formatDate(finalDate));
         setIsEndDirty(false);
+        setEndError(null);
     };
 
     const handleDragEnd = (newRange: DateTimeRange) => {
@@ -263,6 +321,8 @@ export const useDateTimeRangePicker = (
         setEndInputValue(formatDate(finalTo));
         setIsStartDirty(false);
         setIsEndDirty(false);
+        setStartError(null);
+        setEndError(null);
     };
 
     const setRangeExposed = (newRange: DateTimeRange) => {
@@ -271,6 +331,8 @@ export const useDateTimeRangePicker = (
         setEndInputValue(formatDate(newRange.to));
         setIsStartDirty(false);
         setIsEndDirty(false);
+        setStartError(null);
+        setEndError(null);
         if (newRange.from) setMonth(newRange.from);
     };
 
@@ -280,6 +342,8 @@ export const useDateTimeRangePicker = (
         endInputValue,
         isStartDirty,
         isEndDirty,
+        startError,
+        endError,
         month,
         isOpen,
         setRange: setRangeExposed,

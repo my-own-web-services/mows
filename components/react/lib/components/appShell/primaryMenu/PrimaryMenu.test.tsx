@@ -1,8 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { defaultCodeThemes } from "../../../lib/codeThemes";
+import { CoreModalTypes } from "../../../lib/mowsContext/coreActions";
 import baseEnglishTranslation from "../../../lib/languages/en-US/default";
 import { defaultMapStyles } from "../../../lib/mapStyles";
 import { ActionManager } from "../../../lib/mowsContext/ActionManager";
@@ -14,6 +15,8 @@ import {
     MowsProvider,
     type MowsContextType
 } from "../../../lib/mowsContext/MowsContext";
+import { SettingsManager } from "../../../lib/mowsContext/SettingsManager";
+import { createAppSettingsContextValue } from "../../../lib/mowsContext/appSettings";
 import type { Translation } from "../../../lib/languages";
 import PrimaryMenu from "./PrimaryMenu";
 
@@ -31,6 +34,8 @@ const buildContext = ({ authConfigured, isAuthenticated = false }: BuildOpts): M
         configStorageKey: `test_hotkeys`,
         defaultHotkeys: {}
     });
+    const settingsManager = new SettingsManager({ storagePrefix: `test_${Math.random().toString(36).slice(2)}` });
+    const appSettings = createAppSettingsContextValue(settingsManager, null);
 
     return {
         // The PrimaryMenu only reads `auth.isAuthenticated` — a partial stub
@@ -68,7 +73,10 @@ const buildContext = ({ authConfigured, isAuthenticated = false }: BuildOpts): M
         currentMapStyle: defaultMapStyles[0],
         setMapStyle: () => undefined,
         currentTemperatureUnit: `celsius`,
-        setTemperatureUnit: () => undefined
+        setTemperatureUnit: () => undefined,
+        settingsManager,
+        appSettings,
+        devTools: null
     };
 };
 
@@ -243,6 +251,25 @@ describe(`PrimaryMenu`, () => {
         expect(burgerCls).toMatch(/hover:text-foreground/);
     });
 
+    it(`fixed variant trigger has a visible focus ring and a padded (~44px) hit area`, () => {
+        // The app-chrome menu is a keyboard tab stop on every page. In the
+        // fixed variant it is a free-floating circular trigger with no wrapper
+        // to borrow a focus highlight from, so the trigger itself must render a
+        // focus-visible ring (never `outline-0` alone) and enough padding
+        // around the 28px icon to reach the ~44px minimum touch target.
+        const { container } = renderWithContext(<PrimaryMenu variant={`fixed`} />, {
+            authConfigured: true
+        });
+        const wrapper = container.querySelector(`.PrimaryMenu`);
+        const trigger = wrapper!.querySelector(`[aria-haspopup]`);
+        expect(trigger).not.toBeNull();
+        const cls = trigger!.getAttribute(`class`) ?? ``;
+        expect(cls).toMatch(/focus-visible:ring-2/);
+        expect(cls).toMatch(/focus-visible:ring-ring/);
+        // Padding lifts the 28px (h-7/w-7) icon to a ~44px hit area.
+        expect(cls).toMatch(/(?:^|\s)p-2(?:\s|$)/);
+    });
+
     it(`treats an authenticated session as logged out when auth is not configured`, () => {
         // If a stale OIDC session is still cached but the app no longer wires
         // up an `oidc` config, we must not show the user-menu (Logout etc.) —
@@ -257,5 +284,76 @@ describe(`PrimaryMenu`, () => {
         expect(
             screen.queryByText(baseEnglishTranslation.primaryMenu.logout)
         ).not.toBeInTheDocument();
+    });
+
+    it(`renders a skeleton placeholder instead of nothing while loading=true (fixed variant)`, () => {
+        // The fixed-variant skeleton must keep the outer wrapper (.PrimaryMenu)
+        // in the DOM so the positioned container is present, and fill it with
+        // a skeleton circle whose height matches the resting trigger (~44px).
+        const { container } = renderWithContext(<PrimaryMenu loading />, {
+            authConfigured: false
+        });
+        const wrapper = container.querySelector(`.PrimaryMenu`);
+        expect(wrapper).not.toBeNull();
+        // Must contain at least one animate-pulse skeleton element.
+        expect(wrapper!.querySelector(`.animate-pulse`)).not.toBeNull();
+        // Must NOT render any interactive dropdown trigger.
+        expect(wrapper!.querySelector(`[aria-haspopup]`)).toBeNull();
+    });
+
+    it(`renders a skeleton row instead of nothing while loading=true (inline variant)`, () => {
+        // The inline variant must keep the same-height footer bar in the DOM
+        // while loading so the sidebar layout does not shift on auth resolve.
+        const { container } = renderWithContext(
+            <PrimaryMenu loading variant={`inline`} />,
+            { authConfigured: false }
+        );
+        const wrapper = container.querySelector(`.PrimaryMenu`);
+        expect(wrapper).not.toBeNull();
+        // Inline skeleton is a flex row containing multiple skeleton elements.
+        const skeletons = wrapper!.querySelectorAll(`.animate-pulse`);
+        expect(skeletons.length).toBeGreaterThanOrEqual(2);
+        // Inline wrapper must still carry w-full and border-t.
+        expect(wrapper!.className).toMatch(/w-full/);
+        expect(wrapper!.className).toMatch(/border-t/);
+    });
+
+    it(`registers its action handler exactly once even after multiple re-renders`, () => {
+        // componentDidUpdate must NOT call registerActionHandler — doing so
+        // spams log.warn("Action handler already registered") on every
+        // MowsContext change while the palette is virtually always closed.
+        const ctx = buildContext({ authConfigured: false });
+        const registerSpy = vi.spyOn(ctx.actionManager, `registerActionHandler`);
+        const { rerender } = render(
+            <MowsContext.Provider value={ctx}>
+                <PrimaryMenu />
+            </MowsContext.Provider>
+        );
+        rerender(
+            <MowsContext.Provider value={ctx}>
+                <PrimaryMenu className={`extra`} />
+            </MowsContext.Provider>
+        );
+        rerender(
+            <MowsContext.Provider value={ctx}>
+                <PrimaryMenu defaultOpen />
+            </MowsContext.Provider>
+        );
+        expect(registerSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it(`renders the Developer Tools item and opens the devTools modal on click`, async () => {
+        const ctx = buildContext({ authConfigured: false });
+        const changeActiveModal = vi.fn();
+        render(
+            <MowsContext.Provider value={{ ...ctx, changeActiveModal }}>
+                <PrimaryMenu defaultOpen />
+            </MowsContext.Provider>
+        );
+        const item = await screen.findByText(
+            baseEnglishTranslation.primaryMenu.developerTools
+        );
+        fireEvent.click(item);
+        expect(changeActiveModal).toHaveBeenCalledWith(CoreModalTypes.devTools);
     });
 });

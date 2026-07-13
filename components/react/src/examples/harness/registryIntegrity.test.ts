@@ -1,86 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { cleanExampleSource } from "./cleanExampleSource";
-import { actionDisplayExamples } from "../actionDisplay";
-import { audioPlayerExamples } from "../audioPlayer";
-import { avatarExamples } from "../avatar";
-import { badgeExamples } from "../badge";
-import { buttonExamples } from "../button";
-import { buttonSelectExamples } from "../buttonSelect";
-import { calendarExamples } from "../calendar";
-import { cardExamples } from "../card";
-import { chatExamples } from "../chat";
-import { emojiPickerExamples } from "../emojiPicker";
-import { chartExamples } from "../chart";
-import { checkboxExamples } from "../checkbox";
-import { codeSnippetExamples } from "../codeSnippet";
-import { codeThemePickerExamples } from "../codeThemePicker";
-import { codeViewerExamples } from "../codeViewer";
-import { commandPaletteExamples } from "../commandPalette";
-import { compassExamples } from "../compass";
-import { consoleManagerExamples } from "../consoleManager";
-import { contextMenuExamples } from "../contextMenu";
-import { copyValueButtonExamples } from "../copyValueButton";
-import { dateTimeDisplayExamples } from "../dateTimeDisplay";
-import { durationExamples } from "../duration";
-import { dateTimePickerExamples } from "../dateTimePicker";
-import { dateTimeRangePickerExamples } from "../dateTimeRangePicker";
-import { dialogExamples } from "../dialog";
-import { dropdownMenuExamples } from "../dropdownMenu";
-import { expandableCodeExamples } from "../expandableCode";
-import { expandableSectionExamples } from "../expandableSection";
-import { coordinateLinksExamples } from "../coordinateLinks";
-import { fileIconExamples } from "../fileIcon";
-import { iconBadgeExamples } from "../iconBadge";
-import { fileViewerExamples } from "../fileViewer";
-import { globalContextMenuExamples } from "../globalContextMenu";
-import { image360ViewerExamples } from "../image360Viewer";
-import { hoverCardExamples } from "../hoverCard";
-import { inlineEditExamples } from "../inlineEdit";
-import { inputExamples } from "../input";
-import { inputGroupExamples } from "../inputGroup";
-import { keyComboDisplayExamples } from "../keyComboDisplay";
-import { keyComboRecorderExamples } from "../keyComboRecorder";
-import { keyboardShortcutEditorExamples } from "../keyboardShortcutEditor";
-import { labelExamples } from "../label";
-import { languagePickerExamples } from "../languagePicker";
-import { logViewExamples } from "../logView";
-import { loggingConfigExamples } from "../loggingConfig";
-import { lyricsExamples } from "../lyrics";
-import { openingHoursExamples } from "../openingHours";
-import { machineMonitorExamples } from "../machineMonitor";
-import { modalHandlerExamples } from "../modalHandler";
-import { nodeEditorExamples } from "../nodeEditor";
-import { numberInputExamples } from "../numberInput";
-import { optionPickerExamples } from "../optionPicker";
-import { pageIndexExamples } from "../pageIndex";
-import { popoverExamples } from "../popover";
-import { primaryMenuExamples } from "../primaryMenu";
-import { progressExamples } from "../progress";
-import { radioGroupExamples } from "../radioGroup";
-import { resizableExamples } from "../resizable";
-import { resourceListExamples } from "../resourceList";
-import { scrollAreaExamples } from "../scrollArea";
-import { searchInputExamples } from "../searchInput";
-import { searchSelectPickerExamples } from "../searchSelectPicker";
-import { sectionHeadingExamples } from "../sectionHeading";
-import { selectExamples } from "../select";
-import { themePickerExamples } from "../themePicker";
-import { timePickerExamples } from "../timePicker";
-import { timezoneSelectorExamples } from "../timezoneSelector";
-import { settingsPanelExamples } from "../settingsPanel";
-import { sidebarExamples } from "../sidebar";
-import { skeletonExamples } from "../skeleton";
-import { sliderExamples } from "../slider";
-import { sonnerExamples } from "../sonner";
-import { staggeredCheckboxesExamples } from "../staggeredCheckboxes";
-import { stepsExamples } from "../steps";
-import { switchExamples } from "../switch";
-import { tabsExamples } from "../tabs";
-import { terminalExamples } from "../terminal";
-import { textareaExamples } from "../textarea";
-import { timelineExamples } from "../timeline";
-import { videoViewerExamples } from "../videoViewer";
-import { weatherExpandableExamples } from "../weatherExpandable";
 import type { RegisteredExample } from "./types";
 
 // Cross-registry guarantee: the source shown in the "Code" tab is the
@@ -91,92 +10,74 @@ import type { RegisteredExample } from "./types";
 // and pins the structural invariants of that cleaned output, so it can't
 // silently drift away from the runtime component.
 
+// Auto-discovery instead of a hand-maintained import list: every example
+// component lives in `src/examples/<component>/index.ts` and exports a
+// `<component>Examples` array of `RegisteredExample`. Globbing eagerly
+// over the sibling directories means a newly added component is covered
+// by this gate the moment its `index.ts` exists — it can never silently
+// bypass the "code shown == code that runs" invariant (the previous
+// hand-maintained array had drifted 10 components behind reality).
+const REGISTRY_MODULES = import.meta.glob<Record<string, unknown>>(`../*/index.ts`, {
+    eager: true
+});
+
+const isRegisteredExampleArray = (value: unknown): value is ReadonlyArray<RegisteredExample> =>
+    Array.isArray(value) &&
+    value.every(
+        (entry) =>
+            typeof entry === `object` &&
+            entry !== null &&
+            `id` in entry &&
+            `source` in entry &&
+            `Example` in entry
+    );
+
+// `../<component>/index.ts` → `<component>`. The glob also matches the
+// harness's own `./index.ts` (Vite resolves `../*/` against the current
+// dir too); that normalises to `.` and is filtered out as non-plumbing.
+const dirNameOf = (path: string): string =>
+    path.replace(/^\.\.\//, ``).replace(/^\.\//, ``).replace(/\/index\.ts$/, ``);
+
+// Directories that are plumbing, not example registries, and legitimately
+// carry no `<name>Examples` export.
+const NON_REGISTRY_DIRS = new Set([`harness`, `.`, `index.ts`]);
+
 const ALL_REGISTRIES: ReadonlyArray<{
     name: string;
     examples: ReadonlyArray<RegisteredExample>;
-}> = [
-    { name: `steps`, examples: stepsExamples },
-    { name: `pageIndex`, examples: pageIndexExamples },
-    { name: `sectionHeading`, examples: sectionHeadingExamples },
-    { name: `codeSnippet`, examples: codeSnippetExamples },
-    { name: `codeThemePicker`, examples: codeThemePickerExamples },
-    { name: `codeViewer`, examples: codeViewerExamples },
-    { name: `fileIcon`, examples: fileIconExamples },
-    { name: `primaryMenu`, examples: primaryMenuExamples },
-    { name: `globalContextMenu`, examples: globalContextMenuExamples },
-    { name: `copyValueButton`, examples: copyValueButtonExamples },
-    { name: `buttonSelect`, examples: buttonSelectExamples },
-    { name: `settingsPanel`, examples: settingsPanelExamples },
-    { name: `terminal`, examples: terminalExamples },
-    { name: `logView`, examples: logViewExamples },
-    { name: `machineMonitor`, examples: machineMonitorExamples },
-    { name: `sidebar`, examples: sidebarExamples },
-    { name: `tabs`, examples: tabsExamples },
-    { name: `badge`, examples: badgeExamples },
-    { name: `button`, examples: buttonExamples },
-    { name: `card`, examples: cardExamples },
-    { name: `chart`, examples: chartExamples },
-    { name: `checkbox`, examples: checkboxExamples },
-    { name: `switch`, examples: switchExamples },
-    { name: `input`, examples: inputExamples },
-    { name: `label`, examples: labelExamples },
-    { name: `textarea`, examples: textareaExamples },
-    { name: `skeleton`, examples: skeletonExamples },
-    { name: `progress`, examples: progressExamples },
-    { name: `inlineEdit`, examples: inlineEditExamples },
-    { name: `videoViewer`, examples: videoViewerExamples },
-    { name: `dialog`, examples: dialogExamples },
-    { name: `popover`, examples: popoverExamples },
-    { name: `scrollArea`, examples: scrollAreaExamples },
-    { name: `radioGroup`, examples: radioGroupExamples },
-    { name: `slider`, examples: sliderExamples },
-    { name: `contextMenu`, examples: contextMenuExamples },
-    { name: `dropdownMenu`, examples: dropdownMenuExamples },
-    { name: `hoverCard`, examples: hoverCardExamples },
-    { name: `select`, examples: selectExamples },
-    { name: `sonner`, examples: sonnerExamples },
-    { name: `inputGroup`, examples: inputGroupExamples },
-    { name: `resizable`, examples: resizableExamples },
-    { name: `calendar`, examples: calendarExamples },
-    { name: `compass`, examples: compassExamples },
-    { name: `avatar`, examples: avatarExamples },
-    { name: `actionDisplay`, examples: actionDisplayExamples },
-    { name: `audioPlayer`, examples: audioPlayerExamples },
-    { name: `lyrics`, examples: lyricsExamples },
-    { name: `keyComboDisplay`, examples: keyComboDisplayExamples },
-    { name: `keyComboRecorder`, examples: keyComboRecorderExamples },
-    { name: `keyboardShortcutEditor`, examples: keyboardShortcutEditorExamples },
-    { name: `expandableCode`, examples: expandableCodeExamples },
-    { name: `searchInput`, examples: searchInputExamples },
-    { name: `numberInput`, examples: numberInputExamples },
-    { name: `optionPicker`, examples: optionPickerExamples },
-    { name: `searchSelectPicker`, examples: searchSelectPickerExamples },
-    { name: `languagePicker`, examples: languagePickerExamples },
-    { name: `themePicker`, examples: themePickerExamples },
-    { name: `dateTimePicker`, examples: dateTimePickerExamples },
-    { name: `timePicker`, examples: timePickerExamples },
-    { name: `timezoneSelector`, examples: timezoneSelectorExamples },
-    { name: `dateTimeRangePicker`, examples: dateTimeRangePickerExamples },
-    { name: `openingHours`, examples: openingHoursExamples },
-    { name: `loggingConfig`, examples: loggingConfigExamples },
-    { name: `commandPalette`, examples: commandPaletteExamples },
-    { name: `modalHandler`, examples: modalHandlerExamples },
-    { name: `fileViewer`, examples: fileViewerExamples },
-    { name: `image360Viewer`, examples: image360ViewerExamples },
-    { name: `resourceList`, examples: resourceListExamples },
-    { name: `chat`, examples: chatExamples },
-    { name: `emojiPicker`, examples: emojiPickerExamples },
-    { name: `consoleManager`, examples: consoleManagerExamples },
-    { name: `dateTimeDisplay`, examples: dateTimeDisplayExamples },
-    { name: `timeline`, examples: timelineExamples },
-    { name: `nodeEditor`, examples: nodeEditorExamples },
-    { name: `staggeredCheckboxes`, examples: staggeredCheckboxesExamples },
-    { name: `weatherExpandable`, examples: weatherExpandableExamples },
-    { name: `expandableSection`, examples: expandableSectionExamples },
-    { name: `coordinateLinks`, examples: coordinateLinksExamples },
-    { name: `iconBadge`, examples: iconBadgeExamples },
-    { name: `duration`, examples: durationExamples }
-];
+}> = Object.entries(REGISTRY_MODULES)
+    .map(([path, module]) => {
+        const name = dirNameOf(path);
+        // The exported array is conventionally named `<name>Examples`; fall
+        // back to any export that structurally matches so a rename can't
+        // silently drop coverage.
+        const examples =
+            (module[`${name}Examples`] as unknown) ??
+            Object.values(module).find(isRegisteredExampleArray);
+        return { name, examples };
+    })
+    .filter(
+        (entry): entry is { name: string; examples: ReadonlyArray<RegisteredExample> } =>
+            isRegisteredExampleArray(entry.examples)
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+describe(`registry integrity — every example directory is discovered`, () => {
+    it(`discovers a non-trivial number of example registries`, () => {
+        // Guards against the glob silently resolving to nothing (e.g. a
+        // build-tool change) — which would make the whole suite a no-op.
+        expect(ALL_REGISTRIES.length).toBeGreaterThan(60);
+    });
+
+    it(`every sibling example directory exports a discoverable registry`, () => {
+        const discovered = new Set(ALL_REGISTRIES.map((r) => r.name));
+        const missing = Object.keys(REGISTRY_MODULES)
+            .map(dirNameOf)
+            .filter((name) => !NON_REGISTRY_DIRS.has(name))
+            .filter((name) => !discovered.has(name));
+        expect(missing, `example directories without a discoverable registry: ${missing.join(`, `)}`).toEqual([]);
+    });
+});
 
 describe(`registry integrity — code shown == code that runs`, () => {
     for (const { name, examples } of ALL_REGISTRIES) {

@@ -4,8 +4,11 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { defaultCodeThemes, type MowsCodeTheme } from "../../../lib/codeThemes";
+import type { Translation } from "../../../lib/languages";
 import enTranslation from "../../../lib/languages/en-US/default";
+import { defaultMapStyles } from "../../../lib/mapStyles";
 import { ActionManager } from "../../../lib/mowsContext/ActionManager";
+import { createAppSettingsContextValue } from "../../../lib/mowsContext/appSettings";
 import { HotkeyManager } from "../../../lib/mowsContext/HotkeyManager";
 import {
     defaultCodeEditorSettings,
@@ -13,6 +16,7 @@ import {
     MowsContext,
     type MowsContextType
 } from "../../../lib/mowsContext/MowsContext";
+import { SettingsManager } from "../../../lib/mowsContext/SettingsManager";
 import CodeThemePicker from "./CodeThemePicker";
 
 const buildContext = (
@@ -27,10 +31,19 @@ const buildContext = (
         configStorageKey: `test_hk_${Math.random()}`,
         defaultHotkeys: {}
     });
+    const settingsManager = new SettingsManager({ storagePrefix: `test_${Math.random().toString(36).slice(2)}` });
+    const appSettings = createAppSettingsContextValue(settingsManager, null);
 
     return {
-
-        auth: {} as any,
+        // CodeThemePicker never reads `auth`; a truthful no-auth stub keeps the
+        // context typed without an `any` cast.
+        auth: {
+            isLoading: false,
+            isAuthenticated: false,
+            user: null,
+            signinRedirect: async () => undefined,
+            signoutRedirect: async () => undefined
+        },
         authConfigured: false,
         mowsUser: null,
         storagePrefix: `test`,
@@ -41,7 +54,7 @@ const buildContext = (
         setCodeEditorSettings: () => undefined,
         toastSettings: defaultToastSettings,
         setToastSettings: () => undefined,
-        t: enTranslation,
+        t: enTranslation as Translation,
         currentLanguage: undefined,
         themes: [],
         languages: [],
@@ -52,7 +65,15 @@ const buildContext = (
         codeThemes: defaultCodeThemes,
         currentCodeTheme:
             defaultCodeThemes.find((c) => c.id === currentCodeThemeId) ?? defaultCodeThemes[0],
-        setCodeTheme
+        setCodeTheme,
+        mapStyles: defaultMapStyles,
+        currentMapStyle: defaultMapStyles[0],
+        setMapStyle: () => undefined,
+        currentTemperatureUnit: `celsius`,
+        setTemperatureUnit: () => undefined,
+        settingsManager,
+        appSettings,
+        devTools: null
     };
 };
 

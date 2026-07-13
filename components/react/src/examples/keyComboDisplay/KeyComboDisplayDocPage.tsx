@@ -81,13 +81,14 @@ const TEST_FILE = `lib/components/actions/keyComboDisplay/KeyComboDisplay.test.t
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.eachSegmentKbd, testFile: TEST_FILE, testName: `renders each segment in its own <kbd>`, testLine: 18 },
-    { statement: statements.alphaUppercased, testFile: TEST_FILE, testName: `renders alphabetic keys uppercased`, testLine: 24 },
-    { statement: statements.modifiersTranslated, testFile: TEST_FILE, testName: `renders modifiers as translated words on non-Mac (default jsdom platform)`, testLine: 30 },
-    { statement: statements.iconForUniversal, testFile: TEST_FILE, testName: `renders an icon for universal-icon keys (e.g. enter → arrow-return)`, testLine: 36 },
-    { statement: statements.arrowupIcon, testFile: TEST_FILE, testName: `renders arrowup as an icon, not text`, testLine: 42 },
-    { statement: statements.plusSeparator, testFile: TEST_FILE, testName: `splits compound combos with a "+" separator between kbds`, testLine: 48 },
-    { statement: statements.escapeWord, testFile: TEST_FILE, testName: `renders escape as a translated word`, testLine: 53 }
+    { statement: statements.eachSegmentKbd, testFile: TEST_FILE, testName: `renders each segment in its own <kbd>`, testLine: 25 },
+    { statement: statements.alphaUppercased, testFile: TEST_FILE, testName: `renders alphabetic keys uppercased`, testLine: 31 },
+    { statement: statements.modifiersTranslated, testFile: TEST_FILE, testName: `renders modifiers as translated words on non-Mac (default jsdom platform)`, testLine: 37 },
+    { statement: statements.iconForUniversal, testFile: TEST_FILE, testName: `renders an icon for universal-icon keys (e.g. enter → arrow-return)`, testLine: 43 },
+    { statement: statements.arrowupIcon, testFile: TEST_FILE, testName: `renders arrowup as an icon, not text`, testLine: 49 },
+    { statement: statements.iconLabelledForSr, testFile: TEST_FILE, testName: `gives icon-only keycaps a visually-hidden text alternative (a11y)`, testLine: 55 },
+    { statement: statements.plusSeparator, testFile: TEST_FILE, testName: `splits compound combos with a "+" separator between kbds`, testLine: 76 },
+    { statement: statements.escapeWord, testFile: TEST_FILE, testName: `renders escape as a translated word`, testLine: 81 }
 ];
 
 export const KeyComboDisplayDocPage = () => {

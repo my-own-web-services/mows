@@ -1,3 +1,4 @@
+import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { cn } from "@/lib/utils";
 import * as React from "react";
 import type { CodeViewerLanguage } from "../codeViewer/CodeViewer";
@@ -31,13 +32,21 @@ const LazyMonacoColorizer = React.lazy(() => import(`./MonacoColorizer`));
 const FallbackBlock = ({
     code,
     className,
-    style
+    style,
+    ariaLabel = `Code snippet`
 }: {
     code: string;
     className?: string;
     style?: React.CSSProperties;
+    ariaLabel?: string;
 }) => (
     <pre
+        // tabIndex={0} lets keyboard-only users scroll horizontally when long
+        // lines exceed the viewport width — required by the axe
+        // scrollable-region-focusable rule.
+        tabIndex={0}
+        role={`group`}
+        aria-label={ariaLabel}
         className={cn(
             `CodeSnippet overflow-auto rounded-md border bg-muted/40 px-3 py-2 font-mono text-sm`,
             className
@@ -70,10 +79,29 @@ const FallbackInline = ({
 
 const CodeSnippet = (props: CodeSnippetProps) => {
     const { mode = `block`, code, className, style } = props;
-    const Fallback = mode === `inline` ? FallbackInline : FallbackBlock;
+    // Use the raw context (not useMows) so CodeSnippet works without a
+    // MowsProvider — the Suspense fallback must render in static sites too.
+    const mowsContext = React.useContext(MowsContext);
+    const blockAriaLabel = mowsContext?.t.codeSnippet.blockAriaLabel ?? `Code snippet`;
+    if (mode === `inline`) {
+        return (
+            <React.Suspense
+                fallback={<FallbackInline code={code} className={className} style={style} />}
+            >
+                <LazyMonacoColorizer {...props} />
+            </React.Suspense>
+        );
+    }
     return (
         <React.Suspense
-            fallback={<Fallback code={code} className={className} style={style} />}
+            fallback={
+                <FallbackBlock
+                    code={code}
+                    className={className}
+                    style={style}
+                    ariaLabel={blockAriaLabel}
+                />
+            }
         >
             <LazyMonacoColorizer {...props} />
         </React.Suspense>

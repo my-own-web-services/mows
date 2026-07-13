@@ -1,0 +1,7 @@
+{
+    "i": 133,
+    "lens": "IMPACT",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Reproduced empirically: a temporary vitest proved fireEvent.click (the only event keyboard Enter/Space produces) selects no day and fires no month change, while pointerdown does. CalendarDayButton strips onClick and wires only onPointerDown (calendar.tsx:394-399,439); CalendarNavButton likewise (calendar.tsx:450-462); caption year button and all year-picker buttons are pointerdown-only (calendar.tsx:283,314,332,347,374). rdp v10 passes selection exclusively via onClick (DayPicker.js:325) and its keydown only maps Arrow/Page/Home/End (DayPicker.js:174-198). Every control in the calendar is keyboard/AT-dead; arrow keys move focus but activation does nothing — a WCAG 2.1.1 hard failure in DateTimePicker and DateTimeRangePicker across all consumers. The text-input fallback in the pickers softens the lockout slightly but the widget's core function is broken: critical."
+}

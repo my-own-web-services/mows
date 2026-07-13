@@ -128,23 +128,34 @@ export interface WeatherExpandableStrings {
     readonly expandLabel: string;
     /** `aria-label` for the disclosure when expanded. */
     readonly collapseLabel: string;
+    /** Screen-reader dimension label for the header temperature. */
+    readonly temperatureLabel: string;
+    /** Screen-reader dimension label for the condition text. */
+    readonly conditionLabel: string;
+    /** Screen-reader dimension label for the header precipitation chip. */
+    readonly precipitationLabel: string;
+    /** Screen-reader dimension label for the header wind chip. */
+    readonly windLabel: string;
+    /** Screen-reader dimension label for the forecast rain-probability chip. */
+    readonly precipitationProbabilityLabel: string;
 }
 
 /**
- * German defaults match the omniviv `translateCondition` mapping and
- * the PlacesPanel tooltip text. Apps that ship multiple locales override
- * individual fields via the `strings` prop.
+ * English defaults, matching the rest of the library's default locale
+ * (and the sibling `WeatherChip`, so an app rendering both gets a single
+ * consistent language out of the box). Apps that ship other locales
+ * override individual fields via the `strings` prop.
  */
 export const DEFAULT_WEATHER_EXPANDABLE_STRINGS: WeatherExpandableStrings = {
-    title: `Wetter`,
-    forecastLabel: `Vorhersage`,
-    conditionDry: `Trocken`,
-    conditionFog: `Nebel`,
-    conditionRain: `Regen`,
-    conditionSleet: `Schneeregen`,
-    conditionSnow: `Schnee`,
-    conditionHail: `Hagel`,
-    conditionThunderstorm: `Gewitter`,
+    title: `Weather`,
+    forecastLabel: `Forecast`,
+    conditionDry: `Dry`,
+    conditionFog: `Fog`,
+    conditionRain: `Rain`,
+    conditionSleet: `Sleet`,
+    conditionSnow: `Snow`,
+    conditionHail: `Hail`,
+    conditionThunderstorm: `Thunderstorm`,
     temperaturePlaceholder: `—`,
     temperatureUnit: `°C`,
     precipitationUnit: `mm`,
@@ -154,12 +165,17 @@ export const DEFAULT_WEATHER_EXPANDABLE_STRINGS: WeatherExpandableStrings = {
     visibilityUnit: `km`,
     pressureUnit: `hPa`,
     precipitationProbabilityUnit: `%`,
-    cloudCoverLabel: `Bewölkung`,
-    humidityLabel: `Luftfeuchtigkeit`,
-    visibilityLabel: `Sichtweite`,
-    pressureLabel: `Luftdruck`,
-    expandLabel: `Wetter-Details anzeigen`,
-    collapseLabel: `Wetter-Details ausblenden`
+    cloudCoverLabel: `Cloud cover`,
+    humidityLabel: `Humidity`,
+    visibilityLabel: `Visibility`,
+    pressureLabel: `Pressure`,
+    expandLabel: `Show weather details`,
+    collapseLabel: `Hide weather details`,
+    precipitationLabel: `Precipitation`,
+    windLabel: `Wind`,
+    temperatureLabel: `Temperature`,
+    conditionLabel: `Condition`,
+    precipitationProbabilityLabel: `Chance of precipitation`
 };
 
 /**

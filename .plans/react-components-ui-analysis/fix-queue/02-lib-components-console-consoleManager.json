@@ -1,0 +1,62 @@
+{
+ "component": "lib/components/console/consoleManager",
+ "sharedRisk": false,
+ "counts": {
+  "critical": 2,
+  "major": 2
+ },
+ "findings": [
+  {
+   "title": "ConsoleManager terminal tabs are completely keyboard-inoperable (clickable div role=tab without tabIndex/keyboard handlers)",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:813",
+   "severity": "critical",
+   "category": "A11Y",
+   "evidence": "The tab row is `<div role={`tab`} aria-selected={isActive} ... onClick={() => this.setActiveTab(tab.id)} onDoubleClick={() => this.startRenameTab(tab.id)}>` (lines 813-834) with no tabIndex and no onKeyDown. Nothing inside the row is focusable either: the Split/Kill buttons live in a container that is `hidden ... group-hover/console-row:flex group-focus-within/console-row:flex` (line 912) — display:none elements can never receive focus, so the focus-within escape hatch can never trigger. The Radix ContextMenu (rename/split/kill, lines 948-973) also requires a focusable trigger for keyboard invocation. Result: a keyboard user cannot switch terminals, split, kill, or rename — the entire tab list is mouse-only. This also violates project rule 1 (clickable div without role+tabIndex — role is present but tabIndex is not).",
+   "recommendation": "Implement the WAI-ARIA tabs pattern with roving tabindex: active tab gets tabIndex=0, others -1; ArrowUp/ArrowDown move focus (aria-orientation is already vertical), Enter/Space activate, F2 or Enter-on-active starts rename, Delete closes. Make the row action container focus-reachable (e.g. keep buttons rendered with `sr-only`-style visibility or `opacity-0 focus-visible:opacity-100` instead of display:none) so group-focus-within actually works.",
+   "source": "a11y:files-chat-list-console",
+   "mergedSources": [
+    "a11y:files-chat-list-console",
+    "visual:files-chat-list-console"
+   ],
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "i": 63
+  },
+  {
+   "title": "ConsoleManager tab reorder/move is drag-and-drop only — no keyboard alternative",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:602",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "`moveTab` (lines 663-733) is reachable exclusively through the HTML5 DnD chain `handleDragStart`/`handleRowDragOver`/`handleDrop` (lines 602-745) wired to `draggable={!renaming}` (line 818). The context menu offers only Rename/Split Terminal/Kill Terminal (lines 948-973) — there is no keyboard or menu path to reorder a tab within a group or move it to another group. Project rule 6 requires keyboard alternatives to drag interactions.",
+   "recommendation": "Add keyboard reordering (e.g. Alt+ArrowUp/ArrowDown to move the focused tab before/after its neighbor, matching the drop-position semantics of moveTab) and/or 'Move up'/'Move down'/'Move to new group' context-menu items that call moveTab directly.",
+   "source": "a11y:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 64
+  },
+  {
+   "title": "Splitting/closing/moving a terminal remounts terminal bodies, destroying xterm scrollback and websocket sessions",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:751",
+   "severity": "critical",
+   "category": "REACT",
+   "evidence": "renderGroupContent returns `<div data-console-slot=...>` for a TerminalSlot but `<ResizablePanelGroup>` for a SplitNode (lines 751-781). splitTerminal (499-531) replaces the slot with a SplitNode at the same tree position, so React sees a different element type there and unmounts the original terminal subtree, then remounts it inside the new ResizablePanel. The same happens in reverse when a sibling is closed (removeSlotFromLayout collapses the split) and on every drag-move (moveTab wraps target in a fresh SplitNode with a new genId). This directly contradicts the component's core promise: header comment lines 63-65 'bodies survive group switches so xterm scrollback / websocket state is preserved' and ConsoleManager.md:151 'scrollback and any websocket-backed console keeps its connection'. The existing test only covers group *switches* (visibility toggling), not splits/closes/moves. Real impact: the user splits a running terminal and their live session content/connection in the ORIGINAL terminal is torn down and reconnected.",
+   "recommendation": "Render each terminal body once into a stable, keyed host that never changes tree position (e.g. keep all terminal bodies as `key={tabId}` absolutely-positioned children of one flat container, and position them over the split layout via refs/portals or CSS grid coordinates), or use createPortal to project persistent bodies into the current slot. Add a test asserting a terminal body DOM node is identical (same reference) before and after splitTerminal/closeTerminal/moveTab.",
+   "source": "react:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "critical",
+   "i": 86
+  },
+  {
+   "title": "Unvalidated localStorage hydration can throw in the constructor, causing a persistent crash-loop on every mount",
+   "file": "lib/components/console/consoleManager/ConsoleManager.tsx:385",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "hydrateFromStorage try/catches only `localStorage.getItem` (364-368) and `JSON.parse` (370-374). The parsed value is then trusted structurally: `for (const group of parsed.groups ?? []) { const pruned = pruneLayout(group.layout, validTabIds); ... }` (385-387). pruneLayout immediately reads `node.kind` and `node.children[0]` (347-352). Any malformed persisted value — a schema change, `groups: [null]`, a layout node missing `children` — throws a TypeError inside `constructor(props)` (line 433 `this.state = hydrateFromStorage(props) ?? initialState(props)`), which crashes the whole React tree. Because the bad value stays in localStorage, the crash repeats on every reload until the user manually clears storage.",
+   "recommendation": "Wrap the whole hydrate body (or at least the pruning loop) in try/catch returning null on any failure, and validate node shape in pruneLayout (`if (!node || (node.kind !== 'terminal' && node.kind !== 'split') || !Array.isArray(node.children)) return null`). On catch, remove the corrupt key so the next mount starts clean. Add a test feeding garbage JSON shapes through persistenceKey.",
+   "source": "react:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 88
+  }
+ ]
+}

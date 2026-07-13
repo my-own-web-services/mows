@@ -1,0 +1,12 @@
+{
+ "title": "exports-Map exponiert kein \"./package.json\" — derselbe Fehler, den das eigene fileIconsVirtual-Plugin bei vscode-material-icons umschiffen muss",
+ "file": "package.json:35-53",
+ "severity": "minor",
+ "category": "DEP",
+ "evidence": "Die exports-Map (\".\", \"./main.css\", zwei imageEditor-Subpaths, \"./*\" → \"./dist/*.js\") enthält keinen `\"./package.json\": \"./package.json\"`-Eintrag; das \"./*\"-Pattern mappt auf .js und matcht package.json nicht. Jedes Tool, das `require.resolve(\"@my-own-web-services/react-components/package.json\")` macht (Versionschecks, Doc-Tooling, Bundler-Plugins), bekommt ERR_PACKAGE_PATH_NOT_EXPORTED. Ironie mit Beleg im eigenen Repo: vite-plugins/fileIconsVirtual.ts:40-41 kommentiert \"The package doesn't expose ./package.json under its 'exports' field, so resolve via the published entry and walk up\" — genau dieser Workaround wird Consumern dieses Pakets aufgezwungen.",
+ "recommendation": "`\"./package.json\": \"./package.json\"` in die exports-Map aufnehmen (Standard-Praxis, kostenlos).",
+ "source": "deps-bundle",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 221
+}

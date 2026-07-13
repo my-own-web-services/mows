@@ -113,31 +113,31 @@ const buildBehaviourEntries = (
         statement: statements.everyPanelDeclared,
         testFile: TEST_FILE,
         testName: `returns the declared sizes when every panel supplies one`,
-        testLine: 15
+        testLine: 16
     },
     {
         statement: statements.fillsMissing,
         testFile: TEST_FILE,
         testName: `fills missing defaults with the remainder split evenly`,
-        testLine: 24
+        testLine: 25
     },
     {
         statement: statements.splitsAcrossMany,
         testFile: TEST_FILE,
         testName: `splits the remainder across multiple panels without defaults`,
-        testLine: 33
+        testLine: 34
     },
     {
         statement: statements.returnsNullOnOverflow,
         testFile: TEST_FILE,
         testName: `returns null when an undeclared panel would need a negative remainder`,
-        testLine: 44
+        testLine: 45
     },
     {
         statement: statements.returnsNullWhenEmpty,
         testFile: TEST_FILE,
         testName: `returns null when there are no panels`,
-        testLine: 57
+        testLine: 58
     }
 ];
 

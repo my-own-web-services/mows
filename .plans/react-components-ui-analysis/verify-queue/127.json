@@ -1,0 +1,12 @@
+{
+ "title": "CommandPalette builds the full command catalog (getState on every action, per-category localeCompare sorts) on every render even while closed",
+ "file": "lib/components/appShell/commandPalette/CommandPalette.tsx:124",
+ "severity": "minor",
+ "category": "PERF",
+ "evidence": "`render` unconditionally runs `this.getCommandsByCategory()` (iterates all registered actions, calls each `action.getState()` — arbitrary consumer code — and sorts every category with `localeCompare`), `getRecentCommands()`, and builds a Set, before the `open` flag is even consulted; `<CommandDialog open={open}>` renders nothing when closed. Being contextType-connected, the component re-renders (and pays this cost) on every MowsContext change in every app, virtually always with the palette closed. Two `log.debug` calls also serialize the whole catalog each render.",
+ "recommendation": "Early-return the expensive catalog computation when `open` is false (render `<CommandDialog open={false}>` with an empty list, or `return null` semantics via the dialog), computing categories only while the palette is actually open.",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 127
+}

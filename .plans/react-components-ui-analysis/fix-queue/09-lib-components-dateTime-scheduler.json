@@ -1,0 +1,69 @@
+{
+ "component": "lib/components/dateTime/scheduler",
+ "sharedRisk": false,
+ "counts": {
+  "major": 5
+ },
+ "findings": [
+  {
+   "title": "All time-grid geometry and drag/nudge/slot math uses fixed-millisecond arithmetic — wrong positions and wrong created/moved times on DST-transition days",
+   "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:34",
+   "severity": "major",
+   "category": "FW",
+   "evidence": "TimeGridView.tsx:34 `const minutesOfDay = (d) => (d.getTime() - startOfDay(d).getTime()) / 60_000` and :124 `new Date(startOfDay(day).getTime() + (minHour * 60 + mins) * 60_000)`; same pattern in eventLayout.ts:85-86 (`base.getTime() + minHour * 3_600_000`), dragMath.ts:35, nudgeItem (TimeGridView.tsx:166-179, incl. `startMs -= 86_400_000` for a day shift) and MonthView.tsx:70 (`start.getTime() + 86_400_000` for the all-day slot end). On a spring-forward day (23h) a 10:00 event has minutesOfDay=540 and renders on the 09:00 row; clicking the 10:00 row creates an 11:00 event; ArrowLeft/Right across a DST boundary shifts the wall-clock time by an hour; the month all-day slot ends at 23:00/01:00 instead of next midnight. The hour ruler always draws wall-clock labels, so render position and label disagree twice a year — and drag/click actually persists wrong data via onItemMove/onSelectSlot.",
+   "recommendation": "Derive vertical offsets from wall-clock components (d.getHours()*60 + d.getMinutes()) instead of ms-since-startOfDay, and construct target Dates via date-fns set/add functions (setHours/addDays/addMinutes on the wall clock), which are DST-aware. Use addDays for the ±1-day nudge and MonthView slot end. Add a vitest with TZ=Europe/Berlin around 2026-03-29 covering layout, computeMove, and nudge.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 316
+  },
+  {
+   "title": "Empty-slot creation is keyboard-broken: keyboard activation always yields the window-start time and there is no way to pick a slot by keyboard",
+   "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:120",
+   "severity": "major",
+   "category": "A11Y",
+   "evidence": "selectSlot (:120-131) computes the time from pointer coordinates: `const ratio = (e.clientY - rect.top) / rect.height`. The whole day column is a single Button (:422-427) activated by Enter/Space; keyboard-synthesized clicks have clientY=0, so ratio is negative, offsetToMinutes clamps to 0 and the slot silently lands at minHour regardless of intent. There is exactly one tab stop per day, so a keyboard/switch user cannot choose any other time — violating rule 6 (keyboard operability) for the primary \"create here\" affordance while appearing to work.",
+   "recommendation": "Give the slot layer a keyboard path: e.g. on focus let ArrowUp/ArrowDown move a visible slot cursor (announced via the existing live region) and Enter fire onSelectSlot for that time; or render one focusable slot per slotMinutes row (roving tabindex). At minimum detect keyboard activation (event.detail === 0) and fall back to a sensible default with an announcement instead of a coordinate-derived time.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 317
+  },
+  {
+   "title": "startDrag has no pointer-button/isPrimary guard — right-/middle-click and secondary touches start drags and can commit unintended reschedules",
+   "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:207",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "startDrag (:207-224) checks only `!onItemMove || !event.editable || event.disabled` before `setDrag(...)`. `pointerdown` fires for every button and every touch point, so button=2 (right), button=1 (middle) and non-primary touches all begin a drag. On platforms where the context menu opens on mousedown (Linux/GTK Chrome), the matching pointerup is swallowed by the menu, the drag state stays active, the ghost preview follows the mouse after the menu closes, and the next pointerup commits an onItemMove — a data mutation the user never asked for. Two simultaneous touch drags also fight over the single `drag` state.",
+   "recommendation": "Bail out early in startDrag unless `e.isPrimary && e.button === 0` (and consider `e.pointerType !== 'mouse' || e.button === 0`). Add a test that a pointerdown with button:2 does not set the drag state.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 318
+  },
+  {
+   "title": "Drag session never handles pointercancel — an interrupted touch drag sticks, and the next tap commits the stale move",
+   "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:269",
+   "severity": "major",
+   "category": "REACT",
+   "evidence": "The drag effect registers only `window.addEventListener('pointermove', onMove)` and `('pointerup', onUp)` (:269-274). When the browser cancels the pointer stream (device rotation, browser UI gesture, palm rejection, tab switch mid-drag) `pointercancel` fires instead of `pointerup`, so `drag` stays non-null: the ring-2 ghost keeps rendering, and because `movedRef.current` is already true, the very next pointerup anywhere in the window runs `onItemMove?.(d.event, d.preview)` — committing a reschedule from the abandoned drag. There is also no Escape-to-cancel while dragging.",
+   "recommendation": "Add a `pointercancel` listener that clears the drag without committing (setDrag(null), movedRef=false), and a keydown handler that aborts on Escape. Prefer `setPointerCapture` on the dragged element so move/up/cancel are reliably delivered.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 319
+  },
+  {
+   "title": "Month view has no scroll and enforces min-h-24 cells — rows overlap/clip at the component's own minimum height and in the documented 36rem examples",
+   "file": "lib/components/dateTime/scheduler/MonthView.tsx:100",
+   "severity": "major",
+   "category": "UX",
+   "evidence": "Each cell is `min-h-24` (96px, :100) inside `gridTemplateRows: repeat(weeks.length, minmax(0, 1fr))` (:87), and the Scheduler root is `min-h-[30rem] ... overflow-hidden` (Scheduler.tsx:140) with no scroll container in the month path. At the doc examples' `h-[36rem]` (Default.tsx:9) a 6-week month gets ~82px tracks for 96px cells: every row bleeds ~14px under the next one, the third chip / \"+N more\" button is covered by the following week's full-cell add-button (later DOM paints on top), and at the 30rem minimum the overlap grows to ~29px per row. Violates rule 7/10 (overflow handling; usable at all sizes) in the component's own advertised envelope.",
+   "recommendation": "Wrap the weeks grid in a ScrollArea (like AgendaView) so `minmax(6rem, 1fr)` rows can overflow scrollably, or drop the fixed cell minimum and compute maxPerCell from the measured row height. Add an e2e overflow check for a 6-week month at 30rem/36rem.",
+   "source": "deep:scheduler",
+   "status": "confirmed",
+   "finalSeverity": "major",
+   "i": 320
+  }
+ ]
+}

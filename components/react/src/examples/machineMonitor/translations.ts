@@ -36,6 +36,7 @@ export interface MachineMonitorTranslation {
       verifiedBy: string;
       statements: {
         remountsOnUrl: string;
+        remountsOnWebsocket: string;
         readOnlyForcesViewOnly: string;
         readOnlyPointerEventsNone: string;
         noPointerEventsWithoutReadOnly: string;
@@ -90,6 +91,7 @@ export const machineMonitorEn: MachineMonitorTranslation = {
       verifiedBy: `verified by`,
       statements: {
         remountsOnUrl: `Remounts the inner VncScreen when the url prop changes.`,
+        remountsOnWebsocket: `Remounts the inner VncScreen when the websocket instance is swapped, so a new socket actually reconnects.`,
         readOnlyForcesViewOnly: `readOnly forces viewOnly + disables focusOnClick and the dot cursor.`,
         readOnlyPointerEventsNone: `readOnly wraps the canvas in a pointer-events:none element so the page can scroll through it.`,
         noPointerEventsWithoutReadOnly: `Does not set pointer-events:none when readOnly is omitted.`,
@@ -150,6 +152,7 @@ export const machineMonitorDe: MachineMonitorTranslation = {
       verifiedBy: `geprüft durch`,
       statements: {
         remountsOnUrl: `Mountet das innere VncScreen neu, wenn sich das url-Prop ändert.`,
+        remountsOnWebsocket: `Mountet das innere VncScreen neu, wenn die WebSocket-Instanz ausgetauscht wird, sodass ein neuer Socket sich tatsächlich neu verbindet.`,
         readOnlyForcesViewOnly: `readOnly erzwingt viewOnly + deaktiviert focusOnClick und den Punkt-Cursor.`,
         readOnlyPointerEventsNone: `readOnly umschließt das Canvas mit einem pointer-events:none-Element, sodass die Seite hindurchscrollen kann.`,
         noPointerEventsWithoutReadOnly: `Setzt pointer-events:none nicht, wenn readOnly weggelassen wird.`,

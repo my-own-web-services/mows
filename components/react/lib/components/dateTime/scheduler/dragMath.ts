@@ -32,6 +32,10 @@ export const computeMove = (
         minHour * 60,
         Math.min(snapped, maxHour * 60 - durationMin)
     );
-    const start = new Date(startOfDay(targetDay).getTime() + newStartMin * 60_000);
-    return { start, end: new Date(start.getTime() + durationMs), allDay: false };
+    // Build the start from the target day's wall-clock components so the drop
+    // lands on the intended wall-clock time even on a DST-transition day
+    // (constructing from `startOfDay + ms` would be off by the DST offset).
+    const day = startOfDay(targetDay);
+    const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, newStartMin);
+    return { start, end: new Date(start.getTime() + durationMs) };
 };

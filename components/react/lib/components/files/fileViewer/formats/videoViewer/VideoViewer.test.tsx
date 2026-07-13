@@ -207,4 +207,136 @@ describe(`VideoViewer`, () => {
         });
         expect(video.pause).toHaveBeenCalled();
     });
+
+    it(`does not hijack keydowns bubbling from focused control-bar widgets`, async () => {
+        // Finding 262: a keydown that originates on a control-bar button (its
+        // e.target) must reach the button's native handler untouched. The
+        // wrapper handler only owns keys targeting the wrapper or the video
+        // surface, so Space on the Play button must NOT fire togglePlay a
+        // second time via the wrapper.
+        const VideoViewer = await importVideoViewer();
+        const { container } = render(
+            <VideoViewer src={`https://example.test/clip.mp4`} mimeType={`video/mp4`} />
+        );
+        const video = container.querySelector(`video`)!;
+        const playBtn = await screen.findByRole(`button`, { name: /^Play$/i });
+        await act(async () => {
+            fireEvent.keyDown(playBtn, { key: ` `, code: `Space` });
+        });
+        // The wrapper's handler bailed on the target guard: no play() call.
+        expect(video.play).not.toHaveBeenCalled();
+    });
+
+    it(`closes the boosted-volume AudioContext on unmount`, async () => {
+        // Finding 260: boosting volume above 1.0 lazily builds a Web Audio
+        // graph owned by the instance. Unmount must close its AudioContext,
+        // or browsers (which cap concurrent contexts per tab) eventually
+        // refuse to create new ones and the audio hardware stays held.
+        const close = vi.fn(async () => undefined);
+        class MockAudioContext {
+            state = `running`;
+            destination = {};
+            close = close;
+            resume = vi.fn(async () => undefined);
+            createMediaElementSource = vi.fn(() => ({ connect: vi.fn() }));
+            createDynamicsCompressor = vi.fn(() => ({ connect: vi.fn() }));
+            createGain = vi.fn(() => ({ connect: vi.fn(), gain: { value: 1 } }));
+        }
+        const win = window as Window & { AudioContext?: unknown };
+        const original = win.AudioContext;
+        win.AudioContext = MockAudioContext as unknown as typeof AudioContext;
+        try {
+            const VideoViewer = await importVideoViewer();
+            const { container, unmount } = render(
+                <VideoViewer src={`https://example.test/clip.mp4`} mimeType={`video/mp4`} />
+            );
+            const wrapper = container.querySelector(`.VideoViewer`)!;
+            // ArrowUp pushes volume from 1.0 to 1.1, crossing into GainNode
+            // territory and constructing the AudioContext.
+            await act(async () => {
+                fireEvent.keyDown(wrapper, { key: `ArrowUp`, code: `ArrowUp` });
+            });
+            unmount();
+            expect(close).toHaveBeenCalled();
+        } finally {
+            win.AudioContext = original;
+        }
+    });
+
+    it(`re-reveals the auto-hidden control bar on keyboard interaction`, async () => {
+        // Finding 263: while playing, the control bar auto-hides after 2.5s.
+        // A keyboard-only user must be able to bring it back — otherwise the
+        // controls are permanently lost and the hidden toolbar keeps stealing
+        // focus. When hidden the toolbar is `inert` (out of the tab order);
+        // any handled key reveals it again.
+        const VideoViewer = await importVideoViewer();
+        vi.useFakeTimers();
+        try {
+            const { container } = render(
+                <VideoViewer src={`https://example.test/clip.mp4`} mimeType={`video/mp4`} />
+            );
+            const wrapper = container.querySelector(`.VideoViewer`)!;
+            const video = container.querySelector(`video`)!;
+            const toolbar = container.querySelector(`[role="toolbar"]`)!;
+            // Paused → controls are always shown, not inert.
+            expect(toolbar).not.toHaveAttribute(`inert`);
+
+            // Start playback so the auto-hide path becomes active.
+            act(() => {
+                fireEvent.keyDown(wrapper, { key: ` `, code: `Space` });
+            });
+            Object.defineProperty(video, `paused`, { configurable: true, value: false });
+            // Pointer movement (re-)arms the hide timer now that we're playing.
+            act(() => {
+                fireEvent.pointerMove(wrapper);
+            });
+            // Advance past the 2.5s auto-hide window.
+            act(() => {
+                vi.advanceTimersByTime(2500);
+            });
+            expect(toolbar).toHaveAttribute(`inert`);
+
+            // A keyboard shortcut brings the controls back into view + tab order.
+            act(() => {
+                fireEvent.keyDown(wrapper, { key: `ArrowRight`, code: `ArrowRight` });
+            });
+            expect(toolbar).not.toHaveAttribute(`inert`);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it(`renders playback errors through the translation strings (no hardcoded English)`, async () => {
+        // Finding 265: the error overlay must format a structured error via the
+        // merged VideoViewerStrings, not a hardcoded English literal. A Shaka
+        // error carries a {code}/{category} placeholder template.
+        const VideoViewer = await importVideoViewer();
+        const shakaModule = await import(`./shakaModule`);
+        const { rerender } = render(
+            <VideoViewer src={`https://example.test/a.mp4`} mimeType={`video/mp4`} />
+        );
+        await waitFor(() => expect(playerInstances).toHaveLength(1));
+        const player = playerInstances[0];
+
+        // Build a value that satisfies `instanceof shaka.util.Error` (same
+        // mocked class the component sees) without invoking the real
+        // multi-arg constructor.
+        const err = Object.assign(
+            Object.create(shakaModule.shaka.util.Error.prototype),
+            { code: 3016, category: 1, message: `` }
+        );
+        player.load.mockRejectedValueOnce(err);
+        rerender(<VideoViewer src={`https://example.test/b.mp4`} mimeType={`video/mp4`} />);
+
+        await screen.findByText(`Shaka error (code 3016, category 1)`);
+        // A caller-supplied `strings` override wins over the built-in English.
+        rerender(
+            <VideoViewer
+                src={`https://example.test/b.mp4`}
+                mimeType={`video/mp4`}
+                strings={{ errorShaka: `Fehler {code}/{category}` }}
+            />
+        );
+        await screen.findByText(`Fehler 3016/1`);
+    });
 });

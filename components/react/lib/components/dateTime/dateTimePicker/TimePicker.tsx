@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { cn } from "@/lib/utils";
+import { MowsContext } from "@/lib/mowsContext/MowsContext";
+import { cn, resolveScrollBehavior } from "@/lib/utils";
 import * as React from "react";
 
 /** Props for the `TimePicker` component. */
@@ -25,6 +26,7 @@ interface TimeColumnProps {
     onSelect: (value: number) => void;
     formatValue?: (value: number) => string;
     label: string;
+    disabled?: boolean;
 }
 
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => i);
@@ -37,13 +39,54 @@ const TimeColumn = ({
     selectedValue,
     onSelect,
     formatValue,
-    label
+    label,
+    disabled
 }: TimeColumnProps) => {
     const selectedRef = React.useRef<HTMLButtonElement>(null);
+    const buttonRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
     // Suppress scroll animation shortly after mount: the controlled value can
     // arrive on a second render within the same frame and we don't want a
     // visible animated jump on first paint.
     const mountTime = React.useRef(Date.now());
+
+    // Roving tabindex: the listbox is a single tab stop. `activeIndex` is the
+    // option that carries `tabIndex=0`; ArrowUp/Down move it, Home/End jump.
+    // It follows the selected value whenever that changes externally.
+    const selectedIndex = values.indexOf(selectedValue);
+    const [activeIndex, setActiveIndex] = React.useState(
+        selectedIndex >= 0 ? selectedIndex : 0
+    );
+
+    React.useEffect(() => {
+        if (selectedIndex >= 0) setActiveIndex(selectedIndex);
+    }, [selectedIndex]);
+
+    const moveTo = (nextIndex: number) => {
+        const clamped = Math.max(0, Math.min(values.length - 1, nextIndex));
+        setActiveIndex(clamped);
+        buttonRefs.current[clamped]?.focus();
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent, index: number) => {
+        switch (e.key) {
+            case `ArrowDown`:
+                e.preventDefault();
+                moveTo(index + 1);
+                break;
+            case `ArrowUp`:
+                e.preventDefault();
+                moveTo(index - 1);
+                break;
+            case `Home`:
+                e.preventDefault();
+                moveTo(0);
+                break;
+            case `End`:
+                e.preventDefault();
+                moveTo(values.length - 1);
+                break;
+        }
+    };
 
     React.useEffect(() => {
         const id = requestAnimationFrame(() => {
@@ -60,7 +103,10 @@ const TimeColumn = ({
                     viewportRect.height / 2 +
                     elRect.height / 2;
             } else {
-                el.scrollIntoView({ block: `nearest`, behavior: `smooth` });
+                el.scrollIntoView({
+                    block: `nearest`,
+                    behavior: resolveScrollBehavior()
+                });
             }
         });
         return () => cancelAnimationFrame(id);
@@ -81,17 +127,23 @@ const TimeColumn = ({
                     role={`listbox`}
                     aria-label={label}
                 >
-                    {values.map((v) => (
+                    {values.map((v, index) => (
                         <Button
                             key={v}
-                            ref={v === selectedValue ? selectedRef : undefined}
+                            ref={(el) => {
+                                buttonRefs.current[index] = el;
+                                if (v === selectedValue) selectedRef.current = el;
+                            }}
                             type={`button`}
                             variant={v === selectedValue ? `default` : `ghost`}
                             size={`sm`}
                             role={`option`}
                             aria-selected={v === selectedValue}
+                            tabIndex={index === activeIndex ? 0 : -1}
+                            disabled={disabled}
                             className={`h-8 w-full shrink-0 text-xs`}
                             onClick={() => onSelect(v)}
+                            onKeyDown={(e) => handleKeyDown(e, index)}
                         >
                             {display(v)}
                         </Button>
@@ -110,6 +162,7 @@ const TimePicker = ({
     disabled,
     className
 }: TimePickerProps) => {
+    const t = React.useContext(MowsContext)?.t.dateTimePicker;
     const hours = timeFormat === `24h` ? HOURS_24 : HOURS_12;
 
     const currentHour = date ? date.getHours() : 0;
@@ -170,20 +223,23 @@ const TimePicker = ({
                 values={hours}
                 selectedValue={displayHour}
                 onSelect={handleHourSelect}
-                label={`Hours`}
+                label={t?.hours ?? `Hours`}
+                disabled={disabled}
             />
             <TimeColumn
                 values={MINUTES}
                 selectedValue={currentMinute}
                 onSelect={handleMinuteSelect}
-                label={`Minutes`}
+                label={t?.minutes ?? `Minutes`}
+                disabled={disabled}
             />
             {showSeconds && (
                 <TimeColumn
                     values={SECONDS}
                     selectedValue={currentSecond}
                     onSelect={handleSecondSelect}
-                    label={`Seconds`}
+                    label={t?.seconds ?? `Seconds`}
+                    disabled={disabled}
                 />
             )}
             {timeFormat === `12h` && (
@@ -198,6 +254,7 @@ const TimePicker = ({
                             type={`button`}
                             variant={!isPM ? `default` : `ghost`}
                             size={`sm`}
+                            disabled={disabled}
                             className={`h-8 w-14 text-xs`}
                             onClick={() => handleAmPmToggle(`AM`)}
                         >
@@ -207,6 +264,7 @@ const TimePicker = ({
                             type={`button`}
                             variant={isPM ? `default` : `ghost`}
                             size={`sm`}
+                            disabled={disabled}
                             className={`h-8 w-14 text-xs`}
                             onClick={() => handleAmPmToggle(`PM`)}
                         >

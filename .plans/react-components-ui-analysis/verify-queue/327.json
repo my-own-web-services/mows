@@ -1,0 +1,12 @@
+{
+ "title": "startDrag's preventDefault on pointerdown suppresses click-focus in Chromium — mouse users can't click an event and then nudge it with arrow keys",
+ "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:215",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "startDrag calls `e.preventDefault()` on pointerdown (:215) for every editable event (to stop text selection), but cancelling pointerdown also cancels the default focus behaviour in Chromium/Safari. The keyboard reschedule added for A11Y-5 is wired to onKeyDown on the same Button (:447-449), which only receives keys while focused — so the natural flow \"click the event, then ArrowDown to move it\" silently does nothing; only Tab-navigation reaches the nudge path.",
+ "recommendation": "After preventDefault, restore focus explicitly (`e.currentTarget.focus()`) in startDrag, or move the preventDefault into the pointermove threshold (only once a real drag begins) so plain clicks keep native focus.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 327
+}

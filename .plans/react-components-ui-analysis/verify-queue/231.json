@@ -1,0 +1,12 @@
+{
+ "title": "New enlarge affordance is half-wired: zero useExampleEnlarged consumers, example state lost on enlarge, and its motivating example rolls a duplicate dialog",
+ "file": "src/examples/harness/useExampleEnlarged.tsx:9",
+ "severity": "major",
+ "category": "DOC",
+ "evidence": "useExampleEnlarged's JSDoc names the image editor as the use case ('a big component like the image editor can actually be tried out at size'), but `grep -rln useExampleEnlarged src/examples` matches only the harness itself — no example consumes it, so enlarging any card just re-renders the same fixed-size content in a 92vh dialog; enlarging the ImageEditor card shows a lone centered 'Open editor' button. Instead, imageEditor/Default.tsx:62-64 duplicates ExampleCard's dialog markup verbatim (`className={`flex h-[92vh] w-[95vw] max-w-[95vw] flex-col gap-0 p-0 sm:max-w-[95vw]`}`). Additionally ExampleCard.tsx:58-62 renders `exampleNode` 'in exactly ONE place at a time', so toggling enlarge unmounts/remounts the Example — all interactive state a reader set up (slider values, chat messages, edits) silently resets on open AND on close. The enlarge DialogContent also has no DialogDescription/aria-describedby (Radix logs an a11y warning on every open).",
+ "recommendation": "Make the flagship examples (imageEditor, map, nodeEditor, scheduler) consume useExampleEnlarged and delete the duplicated dialog from Default.tsx; either preserve state across the move (render the dialog around the same mounted subtree) or document the reset; pass aria-describedby={undefined} or a DialogDescription.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 231
+}

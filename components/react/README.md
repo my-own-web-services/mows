@@ -79,6 +79,15 @@ export default class App extends PureComponent {
 The four components are unconditional — render them once at the root, do
 **not** gate them behind authentication or routing.
 
+> **Deep imports need the stylesheet.** The library's CSS is auto-injected only
+> by the barrel entry. When you deep-import a component
+> (`.../components/...`, `.../lib/...`, `.../hooks/...`) without also importing
+> the barrel, add the stylesheet yourself once at your app root:
+> `import "@my-own-web-services/react-components/main.css";` (already shown in
+> the `main.tsx` example above). Only the curated `./components/*`, `./lib/*`,
+> and `./hooks/*` subtrees are exported — internal build chunks are not part of
+> the public API and their file names change on every build.
+
 ## Translations
 
 `Translation` is an extensible TypeScript interface. Apps add their own keys

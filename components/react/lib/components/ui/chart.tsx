@@ -118,7 +118,17 @@ const ChartTooltipContent = ({
   nameKey,
   labelKey,
 }: React.ComponentProps<typeof RechartsPrimitive.Tooltip> &
-  React.ComponentProps<`div`> & {
+  React.ComponentProps<`div`> &
+  // `active`, `payload`, and `label` are injected by recharts when it clones
+  // the content element. In recharts 3 they live on `TooltipContentProps`
+  // (read from chart context) and are omitted from `TooltipProps`, so we pull
+  // them in as optional — they are absent until the tooltip is activated.
+  Partial<
+    Pick<
+      RechartsPrimitive.TooltipContentProps,
+      `active` | `payload` | `label`
+    >
+  > & {
     hideLabel?: boolean
     hideIndicator?: boolean
     indicator?: `line` | `dot` | `dashed`
@@ -185,7 +195,9 @@ const ChartTooltipContent = ({
 
           return (
             <div
-              key={item.dataKey ?? index}
+              // `dataKey` may be a data accessor function, so coerce to a
+              // valid React key string; falls back to the map index.
+              key={String(item.dataKey ?? index)}
               className={cn(
                 `[&>svg]:text-muted-foreground flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5`,
                 indicator === `dot` && `items-center`
@@ -258,7 +270,13 @@ const ChartLegendContent = ({
   verticalAlign = `bottom`,
   nameKey,
 }: React.ComponentProps<`div`> &
-  Pick<React.ComponentProps<typeof RechartsPrimitive.Legend>, `payload` | `verticalAlign`> & {
+  // The legend content element receives `payload` (an array of `LegendPayload`)
+  // and `verticalAlign` cloned in by recharts. `LegendProps` omits `payload`,
+  // so pull both from the default legend content props instead.
+  Pick<
+    RechartsPrimitive.DefaultLegendContentProps,
+    `payload` | `verticalAlign`
+  > & {
     hideIcon?: boolean
     nameKey?: string
   }) => {

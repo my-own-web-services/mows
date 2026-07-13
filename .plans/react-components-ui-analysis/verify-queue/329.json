@@ -1,0 +1,12 @@
+{
+ "title": "dragRef is written during render instead of in an effect",
+ "file": "lib/components/dateTime/scheduler/TimeGridView.tsx:145",
+ "severity": "info",
+ "category": "REACT",
+ "evidence": "`const dragRef = useRef<typeof drag>(null); dragRef.current = drag;` (:144-145) mutates a ref in the render body. React 19 docs forbid ref writes during render (a discarded/concurrent render can leave the ref pointing at state that never committed, and StrictMode double-render makes the write happen twice). Here the consumers are window listeners, so the practical risk is low, but it is the exact pattern `useEffect(() => { dragRef.current = drag; })` (or React's upcoming useEffectEvent) exists for.",
+ "recommendation": "Move the mirror into `useEffect(() => { dragRef.current = drag; }, [drag])`, or replace the ref+state pair with a useEffectEvent-style stable callback once available.",
+ "source": "deep:scheduler",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 329
+}

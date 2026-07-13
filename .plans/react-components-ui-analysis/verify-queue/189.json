@@ -1,0 +1,12 @@
+{
+ "title": "19 exported components have Props interfaces that are not exported at all",
+ "file": "lib/components/list/ResourceList/ResourceList.tsx:32",
+ "severity": "major",
+ "category": "API",
+ "evidence": "`interface ResourceListProps<ResourceType> {` (ResourceList.tsx:32) has no `export` keyword and is not re-exported in main.ts — for the library's most complex generic component. Same for ActionDisplay.tsx:7, KeyComboDisplay.tsx:23, KeyboardShortcutEditor.tsx:20, CommandPalette.tsx:17, GlobalContextMenu.tsx:23, HistoryPanel.tsx:22, ModalHandler.tsx:23, CodeThemePicker.tsx:8, DateTimeDisplay.tsx:5, FileIcon.tsx:11, Avatar.tsx:5, ButtonSelect.tsx:12, CopyValueButton.tsx:7, OptionPicker.tsx:19, LanguagePicker.tsx:7, LoggingConfig.tsx:12, MapStylePicker.tsx:8, ThemePicker.tsx:8. Meanwhile ~40 other components do export their Props via main.ts (ChatProps, ImageEditorProps, SearchInputProps, ...). Consumers of the unexported ones cannot type wrapper components or prop objects without `ComponentProps<typeof X>` gymnastics (which loses the generic parameter for ResourceList).",
+ "recommendation": "Add `export` to each Props interface and re-export the type from main.ts, matching the pattern already used for KeyComboRecorderProps / ChatProps / SearchInputProps. ResourceListProps<T> is the highest-value one.",
+ "source": "api-consistency",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 189
+}

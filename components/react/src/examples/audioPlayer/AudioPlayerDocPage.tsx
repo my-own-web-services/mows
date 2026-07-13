@@ -250,6 +250,18 @@ const buildBehaviourEntries = (
         testLine: 141
     },
     {
+        statement: statements.waveformKeyboard,
+        testFile: TEST_FILE,
+        testName: `waveform slider is focusable and seeks on arrow / Home / End keys`,
+        testLine: 650
+    },
+    {
+        statement: statements.variantChangeListeners,
+        testFile: TEST_FILE,
+        testName: `keeps status listeners live after a variant change (no orphaned <audio>)`,
+        testLine: 698
+    },
+    {
         statement: statements.errorAlert,
         testFile: TEST_FILE,
         testName: `surfaces an error row when the media element emits error`,

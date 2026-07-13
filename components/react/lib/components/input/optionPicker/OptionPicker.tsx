@@ -8,6 +8,9 @@ import {
     DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import baseEnglishTranslation from "@/lib/languages/en-US/default";
+import { MowsContext } from "@/lib/mowsContext/MowsContext";
+import * as React from "react";
 import { PureComponent, type CSSProperties, type ReactNode } from "react";
 
 export interface OptionItem {
@@ -27,6 +30,9 @@ interface OptionPickerProps {
     readonly header?: ReactNode;
     readonly triggerVariant?: ButtonProps[`variant`];
     readonly triggerSize?: ButtonProps[`size`];
+    /** Overrides the translated "No options available" row shown when
+     * `options` is empty. */
+    readonly emptyLabel?: ReactNode;
 }
 
 interface OptionPickerState {
@@ -34,6 +40,9 @@ interface OptionPickerState {
 }
 
 export default class OptionPicker extends PureComponent<OptionPickerProps, OptionPickerState> {
+    static contextType = MowsContext;
+    declare context: React.ContextType<typeof MowsContext>;
+
     constructor(props: OptionPickerProps) {
         super(props);
         this.state = {
@@ -54,13 +63,18 @@ export default class OptionPicker extends PureComponent<OptionPickerProps, Optio
     render = () => {
         const {
             options,
-            triggerComponent: trigger = `Options`,
+            triggerComponent,
             disabled = false,
             showCount = true,
             header,
             triggerVariant = `iconStandalone`,
-            triggerSize = `sm`
+            triggerSize = `sm`,
+            emptyLabel
         } = this.props;
+        const t = this.context?.t.optionPicker ?? baseEnglishTranslation.optionPicker;
+        // Default the trigger label via the Translation system rather than a
+        // baked-in English literal.
+        const trigger = triggerComponent ?? t.trigger;
         const enabledCount = options.filter((option) => option.enabled).length;
         const totalCount = options.length;
 
@@ -94,21 +108,30 @@ export default class OptionPicker extends PureComponent<OptionPickerProps, Optio
                             <DropdownMenuSeparator />
                         </>
                     )}
-                    {options.map((option) => (
-                        <DropdownMenuCheckboxItem
-                            key={option.id}
-                            className={`cursor-pointer`}
-                            checked={option.enabled}
-                            onCheckedChange={(checked) =>
-                                this.handleOptionToggle(option.id, checked || false)
-                            }
-                            onSelect={(event) => {
-                                event.preventDefault();
-                            }}
+                    {options.length === 0 ? (
+                        <div
+                            className={`px-2 py-1.5 text-sm text-muted-foreground`}
+                            role={`note`}
                         >
-                            {option.label}
-                        </DropdownMenuCheckboxItem>
-                    ))}
+                            {emptyLabel ?? t.empty}
+                        </div>
+                    ) : (
+                        options.map((option) => (
+                            <DropdownMenuCheckboxItem
+                                key={option.id}
+                                className={`cursor-pointer`}
+                                checked={option.enabled}
+                                onCheckedChange={(checked) =>
+                                    this.handleOptionToggle(option.id, checked || false)
+                                }
+                                onSelect={(event) => {
+                                    event.preventDefault();
+                                }}
+                            >
+                                {option.label}
+                            </DropdownMenuCheckboxItem>
+                        ))
+                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
         );

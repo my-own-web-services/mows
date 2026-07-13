@@ -1,0 +1,12 @@
+{
+ "title": "ShareDialog reset effect wipes in-progress user input on any parent re-render while the dialog is open",
+ "file": "lib/components/identity/shareDialog/ShareDialog.tsx:251",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "The \"reset the form every time the dialog re-opens\" effect runs on `[open, initialSubject, initialActionIds, implicationsByAction, availableKinds]` and its body does `setSelectedSubject(initialSubject); setSelectedActionIds(...); setEffect(`Allow`); setError(null); setSubmitting(false)` plus `submissionIdRef.current += 1`. `initialSubject`, `availableKinds` and `implicationsByAction` are useMemo results keyed on the `subjects`/`actions`/`excludeSubjectIds`/`initialActionIds` prop arrays — any parent that passes inline array literals (the normal case) gives them new identities on every parent render, so while `open` stays true the effect re-fires and resets the user's picked subject, checked actions, effect and error mid-interaction, and the ref bump also cancels the post-await close of an in-flight submit (handleSubmit:343 `submissionId === submissionIdRef.current` becomes false). The line-181 comment claims memoisation prevents exactly this churn, but memoising on array identity does not.",
+ "recommendation": "Reset only on the closed→open transition: track `prevOpen` in a ref (or key the dialog content on an `openCount`) and run the reset when `open` flips from false to true, independent of the derived-value identities.",
+ "source": "react:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 124
+}

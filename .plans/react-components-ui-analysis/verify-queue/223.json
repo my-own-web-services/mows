@@ -1,0 +1,12 @@
+{
+ "title": "Peer-Ranges: tailwindcss ist harter Peer, wird aber nirgends importiert; react ^19.1.1 schließt 19.0.x grundlos aus",
+ "file": "package.json:75-79",
+ "severity": "info",
+ "category": "DEP",
+ "evidence": "`\"peerDependencies\": { \"react\": \"^19.1.1\", \"react-dom\": \"^19.1.1\", \"tailwindcss\": \"^4.1.12\" }` ohne peerDependenciesMeta. Kein einziges lib-Modul importiert `tailwindcss` (grep über lib/ leer; das rollup-external `tailwindcss` in vite.config.ts:80 ist ein No-Op, da dist/ nur react-Imports enthält) — die Styles sind in dist/assets/main.css vorkompiliert. Ein Consumer ohne eigenes Tailwind bekommt trotzdem einen unerfüllten-Peer-Fehler/Warnung. `^19.1.1` bedeutet >=19.1.1: React-19.0.x-Apps werden ausgeschlossen, obwohl nichts Erkennbares 19.1-Features voraussetzt.",
+ "recommendation": "tailwindcss via `peerDependenciesMeta: { tailwindcss: { optional: true } }` optional machen (oder ganz aus den Peers nehmen) und react/react-dom auf `^19.0.0` weiten — bzw. falls 19.1 wirklich Mindestanforderung ist, das im README festhalten.",
+ "source": "deps-bundle",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 223
+}

@@ -80,6 +80,24 @@ describe(`WeatherChip`, () => {
         expect(metrics.textContent).not.toContain(`%`);
     });
 
+    it(`carries a screen-reader dimension label on each metric so numbers are not ambiguous`, () => {
+        render(
+            <WeatherChip
+                data={{ temperature: 10, precipitation: 0.5, windSpeed: 12, relativeHumidity: 45 }}
+            />
+        );
+        // A screen reader would otherwise hear "0.5 mm 12 km/h 45 %" with no
+        // way to tell precipitation from humidity — each number now carries
+        // its dimension via sr-only text.
+        expect(
+            screen.getByTestId(`weather-chip-precipitation`).textContent
+        ).toContain(`Precipitation: `);
+        expect(screen.getByTestId(`weather-chip-wind`).textContent).toContain(`Wind: `);
+        expect(
+            screen.getByTestId(`weather-chip-humidity`).textContent
+        ).toContain(`Humidity: `);
+    });
+
     it(`shows a loading indicator with the localised aria-label when loading={true}`, () => {
         render(<WeatherChip loading strings={{ loadingLabel: `Wird geladen` }} />);
         const status = screen.getByRole(`status`);

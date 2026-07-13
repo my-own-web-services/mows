@@ -1,0 +1,12 @@
+{
+ "title": "Composer.insertEmoji schedules side effects inside the setValue updater function",
+ "file": "lib/components/chat/Chat/Composer.tsx:237",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "Inside `setValue((current) => { ... requestAnimationFrame(() => { ta?.focus(); ta?.setSelectionRange(pos, pos); }); return next; })` (lines 230-247) — state updater functions must be pure; React is free to invoke them more than once (StrictMode dev double-invoke does, and re-dispatched updates can too), scheduling duplicate rAF focus/caret mutations. Additionally, when the maxBodyLength guard rejects the change (`return current`), the rAF has already been scheduled, so the textarea is focused and the caret moved even though nothing was inserted.",
+ "recommendation": "Compute `start`/`end`/`next` before calling setValue, bail out early on the maxBodyLength rejection, then call `setValue(next)` and schedule the focus/caret rAF outside the updater.",
+ "source": "react:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 95
+}

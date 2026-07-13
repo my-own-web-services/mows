@@ -1,0 +1,12 @@
+{
+ "title": "Settings pickers (Theme/Language/MapStyle) are completely keyboard-inoperable: popover trigger is a plain <div> with no tabIndex, role, or focus indicator",
+ "file": "lib/components/settings/settingsPanel/SettingsPanel.tsx:334",
+ "severity": "critical",
+ "category": "A11Y",
+ "evidence": "SettingsPanel mounts `<ThemePicker className={fieldClass} />` (line 334), `<MapStylePicker>` (421), `<LanguagePicker>` (513) in popover mode. Their shared trigger in input/searchSelectPicker/SearchSelectPicker.tsx:196-210 is `<PopoverTrigger asChild><div {...triggerProps} ... className={`flex w-full cursor-pointer ...`} title={triggerTitle}>` — a raw div. Radix's asChild merges onClick/aria-expanded but NOT tabIndex or a button role, so the trigger is unreachable via Tab, cannot be activated with Enter/Space, has no focus ring, and is invisible to screen readers as an interactive control. The code comment (lines 22-27) only covers the DropdownMenuItem-asChild parent case; in SettingsPanel there is no such parent. Keyboard-only users cannot change theme, language, code theme, or map style at all from the canonical settings surface.",
+ "recommendation": "Make the popover trigger a real button: render the ui/ Button (or at minimum add role=\"combobox\", tabIndex={0}, focus-visible ring classes, and Enter/Space keydown handling) inside SearchSelectPicker's non-standalone branch. Verify Tab reaches each picker in SettingsPanel and Enter opens it; add a test.",
+ "source": "a11y:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "critical",
+ "i": 30
+}

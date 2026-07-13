@@ -1,0 +1,12 @@
+{
+ "title": "NumberInput swallows '-' and '.' keystrokes — negative numbers cannot be typed, and '1.5' silently becomes 15",
+ "file": "lib/components/input/numberInput/NumberInput.tsx:66,103-117",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "The input is fully controlled from the numeric value (`stringValue = value === null ? \"\" : String(value)`), with no draft string state. onChange only propagates when `Number.isFinite(parsed)`; the comment claims \"accept any partially-valid input ('-', '1.')\" but React's controlled-input restore resets the DOM to the last committed value whenever onChange does not produce a new value: typing '-' (parseInt('-')=NaN) is restored away, so '-5' types as '5' — negative values are impossible to type; with integerOnly={false}, typing '1.5' goes '1' -> '.' (parsed 1, same value, restored to '1') -> '5' => raw '15' => onChange(15) — a silent 10x error. No test covers '-' or decimal typing (NumberInput.test.tsx).",
+ "recommendation": "Keep a local string draft state while focused (seed from the value prop, sync on prop change when not focused), parse/clamp/commit on blur/Enter — the same pattern SliderField already uses with its `draft` state. Add tests for typing '-5' and '1.5'.",
+ "source": "react:input",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 21
+}

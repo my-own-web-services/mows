@@ -1,0 +1,12 @@
+{
+ "title": "MediaLightbox is a hand-rolled modal without focus trap, focus management, or the ui/ Dialog primitive",
+ "file": "lib/components/chat/Chat/media.tsx:62",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`<div role={`dialog`} aria-modal={`true`} onClick={onClose} …>` (media.tsx:63-70) with a document-level Escape listener (media.tsx:46-58). Focus is never moved into the dialog on open nor restored on close, and there is no focus trap — Tab walks straight into the background content that `aria-modal` claims is inert. Rule 1 also applies: a modal dialog primitive exists in lib/components/ui/ (Radix Dialog) which provides trap/restore/inert for free, but this component re-implements it with raw divs.",
+ "recommendation": "Rebuild MediaLightbox on the ui/ Dialog primitive (full-screen variant), or add focus management manually: focus the close button on open, trap Tab within the overlay, restore focus to the triggering attachment button on close.",
+ "source": "deep:chat",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 290
+}

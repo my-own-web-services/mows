@@ -1,0 +1,7 @@
+{
+    "i": 30,
+    "lens": "CONTEXTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Empirically verified: rendered the non-standalone SearchSelectPicker; the popover trigger is a <div> with tabIndex=-1, role=null, no keydown handler (SearchSelectPicker.tsx:196-213; Radix PopoverTrigger only merges type/aria-*/onClick via Slot, node_modules/@radix-ui/react-popover/dist/index.mjs:87-97). SettingsPanel.tsx:334/348/421/513 passes only className, so no parent supplies focus semantics — the asChild comment (lines 22-27) only covers the DropdownMenuItem case used in PrimaryMenu.tsx:306-333. Context mitigates theme/language/codeTheme (keyboard-accessible via PrimaryMenu menuitems and ModalHandler standalone dialogs), but MapStylePicker exists ONLY in SettingsPanel, so map style is keyboard/AT-unreachable product-wide, and the canonical settings surface is inoperable for all four pickers. Also violates the repo's own no-raw-interactive-HTML rule (CLAUDE.md). Critical per rubric."
+}

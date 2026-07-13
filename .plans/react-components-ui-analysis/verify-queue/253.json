@@ -1,0 +1,12 @@
+{
+ "title": "Curves point aria-label cannot be localized — not part of ImageEditorStrings",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:3520",
+ "severity": "minor",
+ "category": "I18N",
+ "evidence": "`buildCurvesStrings` forwards eight curves strings from `ImageEditorStrings` but hardcodes `pointAriaLabel: DEFAULT_COLOR_CURVES_STRINGS.pointAriaLabel` — the English default. A consumer who fully localizes via the `strings` prop still gets an English screen-reader label for every curve control point; there is no key for it in strings.ts (lines 29-36 cover only the other curves strings).",
+ "recommendation": "Add `curvesPointAriaLabel` to `ImageEditorStrings` (with English default) and forward it in buildCurvesStrings.",
+ "source": "deep:imageEditor-ux",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 253
+}

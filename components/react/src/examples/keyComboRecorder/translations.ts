@@ -37,6 +37,8 @@ export interface KeyComboRecorderTranslation {
         togglesListening: string;
         capturesCombo: string;
         capturesModifier: string;
+        escapeStops: string;
+        announcesCaptures: string;
         clearResets: string;
       };
     };
@@ -83,6 +85,8 @@ export const keyComboRecorderEn: KeyComboRecorderTranslation = {
         togglesListening: `Flips to a stop button and a listening indicator once recording starts.`,
         capturesCombo: `Captures a real combo as a list entry and fires onCombo.`,
         capturesModifier: `Captures a standalone modifier release (Shift down → Shift up with no key in between).`,
+        escapeStops: `Pressing Escape stops recording instead of being captured, providing a keyboard escape hatch (WCAG 2.1.2).`,
+        announcesCaptures: `Announces each captured combo through a polite live region for screen readers.`,
         clearResets: `Clear button empties the captured-combo list.`,
       },
     },
@@ -135,6 +139,8 @@ export const keyComboRecorderDe: KeyComboRecorderTranslation = {
         togglesListening: `Wechselt nach dem Start zur Stop-Schaltfläche und blendet den Lausch-Indikator ein.`,
         capturesCombo: `Erfasst eine echte Combo als Listeneintrag und feuert onCombo.`,
         capturesModifier: `Erfasst einen allein losgelassenen Modifier (Umschalt-Druck → Umschalt-Loslassen ohne Taste dazwischen).`,
+        escapeStops: `Ein Druck auf Esc beendet die Aufzeichnung, statt erfasst zu werden — ein Tastatur-Notausgang (WCAG 2.1.2).`,
+        announcesCaptures: `Kündigt jede erfasste Combo über eine höfliche Live-Region für Screenreader an.`,
         clearResets: `Die „Leeren“-Schaltfläche leert die Liste der erfassten Combos.`,
       },
     },

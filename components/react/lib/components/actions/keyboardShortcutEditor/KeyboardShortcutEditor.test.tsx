@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { defaultCodeThemes } from "../../../lib/codeThemes";
 import baseEn from "../../../lib/languages/en-US/default";
 import { Action, ActionManager, ActionVisibility } from "../../../lib/mowsContext/ActionManager";
@@ -73,6 +73,12 @@ const renderEditor = (mowsContext: MowsContextType) =>
     );
 
 describe(`KeyboardShortcutEditor`, () => {
+    // The manager persists into localStorage (`t-hk`); clear it so each test
+    // starts from its own default hotkeys instead of inheriting a prior test's.
+    beforeEach(() => {
+        localStorage.clear();
+    });
+
     it(`lists every registered action`, () => {
         const mowsContext = setupContext([
             { id: `actionA`, combos: [`mod+a`] },
@@ -110,5 +116,62 @@ describe(`KeyboardShortcutEditor`, () => {
         renderEditor(mowsContext);
         await user.type(screen.getByRole(`searchbox`), `xxxxx`);
         expect(screen.queryByText(`greet`)).not.toBeInTheDocument();
+    });
+
+    it(`re-renders when the hotkey config changes from outside the component`, () => {
+        const mowsContext = setupContext([{ id: `act`, combos: [`mod+a`] }]);
+        const { container } = renderEditor(mowsContext);
+        const before = container.querySelectorAll(`kbd`).length;
+        expect(before).toBeGreaterThan(0);
+
+        // A mutation made directly on the manager (a second editor instance,
+        // a settings import, an undo) must refresh this view via subscribe().
+        act(() => {
+            mowsContext.hotkeyManager.updateHotkey(`act`, [`mod+a`, `mod+b`]);
+        });
+
+        // A second combo now renders, proving the external change was picked up.
+        expect(container.querySelectorAll(`kbd`).length).toBeGreaterThan(before);
+    });
+
+    it(`gives the per-hotkey icon buttons accessible names, not just titles`, () => {
+        const mowsContext = setupContext([{ id: `act`, combos: [`mod+a`] }]);
+        renderEditor(mowsContext);
+        expect(screen.getByRole(`button`, { name: baseEn.keyboardShortcuts.edit })).toBeVisible();
+        expect(screen.getByRole(`button`, { name: baseEn.keyboardShortcuts.reset })).toBeVisible();
+        expect(
+            screen.getByRole(`button`, { name: baseEn.keyboardShortcuts.delete })
+        ).toBeVisible();
+    });
+
+    it(`labels the recording field with a translated name inside a <label>`, async () => {
+        const user = userEvent.setup();
+        const mowsContext = setupContext([{ id: `act` }]);
+        renderEditor(mowsContext);
+        await user.click(screen.getByRole(`button`, { name: baseEn.keyboardShortcuts.addHotkeyButton }));
+        const input = screen.getByLabelText(
+            baseEn.keyboardShortcuts.hotkeyDialog.recordingFieldAriaLabel
+        );
+        expect(input).toBeInTheDocument();
+        // Native label association (replaces the old click-to-focus <div>).
+        expect(input.closest(`label`)).not.toBeNull();
+    });
+
+    it(`announces a hotkey conflict through an alert region`, async () => {
+        const user = userEvent.setup();
+        const mowsContext = setupContext([{ id: `aaa`, combos: [`mod+a`] }, { id: `zzz` }]);
+        renderEditor(mowsContext);
+        // Open the add dialog for `zzz` (second Add-hotkey button).
+        const addButtons = screen.getAllByRole(`button`, {
+            name: baseEn.keyboardShortcuts.addHotkeyButton
+        });
+        await user.click(addButtons[1]);
+        const input = screen.getByLabelText(
+            baseEn.keyboardShortcuts.hotkeyDialog.recordingFieldAriaLabel
+        );
+        fireEvent.keyDown(input, { key: `a`, ctrlKey: true });
+        fireEvent.keyUp(input, { key: `a`, ctrlKey: true });
+        const alert = screen.getByRole(`alert`);
+        expect(alert).toHaveTextContent(`aaa`);
     });
 });

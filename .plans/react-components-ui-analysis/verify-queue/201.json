@@ -1,0 +1,16 @@
+{
+ "title": "Imperative confirm/alert/prompt subsystem is never mounted — requestConfirm() promises hang forever",
+ "file": "lib/components/appShell/modalHandler/imperativeRequests.ts:6",
+ "severity": "major",
+ "category": "FW",
+ "evidence": "The module header claims \"A single <ModalHandler/> subscribes to this store and renders the actual dialog\", but ModalHandler.tsx imports neither ImperativeModalSlot nor subscribeImperativeRequests — grep over lib/ and src/ shows ImperativeModalSlot is rendered by NOTHING and subscribeImperativeRequests has zero production callers. requestConfirm/requestAlert/requestPrompt enqueue into a store no host reads, so every returned promise never resolves (an `await requestConfirm(...)` hangs the calling code forever) and no dialog appears. The demo file src/examples/modalHandler/Imperative.tsx uses the API but is not registered in src/examples/modalHandler/index.ts (only `default` is), and none of the three functions are exported from lib/main.ts.",
+ "recommendation": "Wire ImperativeModalSlot into ModalHandler (subscribe via subscribeImperativeRequests, render the slot keyed by request.id), export requestConfirm/requestAlert/requestPrompt from lib/main.ts, register the Imperative example in index.ts + DocPage, and add a ModalHandler.test.tsx case proving a requestConfirm resolves after a click.",
+ "source": "framework-arch",
+ "mergedSources": [
+  "framework-arch",
+  "react:shell-nav-misc"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 201
+}

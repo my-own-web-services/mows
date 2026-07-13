@@ -35,6 +35,7 @@ const ANCHOR = {
 const PACKAGE_INSTALL = `add @my-own-web-services/react-components`;
 
 const USAGE_SNIPPET = `import { ButtonSelect } from "@my-own-web-services/react-components";
+import { LayoutGrid, List, Table } from "lucide-react";
 
 const [selected, setSelected] = useState("grid");
 
@@ -42,9 +43,9 @@ const [selected, setSelected] = useState("grid");
     selectedId={selected}
     onSelectionChange={setSelected}
     options={[
-        { id: "grid",  icon: "▦", label: "Grid" },
-        { id: "list",  icon: "≣", label: "List" },
-        { id: "table", icon: "▤", label: "Table" }
+        { id: "grid",  icon: <LayoutGrid />, label: "Grid" },
+        { id: "list",  icon: <List />, label: "List" },
+        { id: "table", icon: <Table />, label: "Table" }
     ]}
 />`;
 
@@ -60,9 +61,9 @@ const COMPOSITION_SNIPPET = `// Disable the whole group or a single option.
     selectedId={selected}
     onSelectionChange={setSelected}
     options={[
-        { id: "grid",  icon: "▦", label: "Grid" },
-        { id: "list",  icon: "≣", label: "List", disabled: true },
-        { id: "table", icon: "▤", label: "Table" }
+        { id: "grid",  icon: <LayoutGrid />, label: "Grid" },
+        { id: "list",  icon: <List />, label: "List", disabled: true },
+        { id: "table", icon: <Table />, label: "Table" }
     ]}
 />`;
 
@@ -77,7 +78,7 @@ const SELECT_PROPS: PropRow[] = [
         name: `selectedId`,
         type: `string`,
         default: `—`,
-        description: `The id of the currently-selected option. Used to render the accent background and the aria-pressed attribute.`
+        description: `The id of the currently-selected option. Used to render the primary highlight and the aria-pressed attribute.`
     },
     {
         name: `onSelectionChange`,
@@ -98,6 +99,24 @@ const SELECT_PROPS: PropRow[] = [
         description: `Button size forwarded to each <Button>.`
     },
     {
+        name: `ariaLabel`,
+        type: `string`,
+        default: `t.buttonSelect.groupLabel`,
+        description: `Accessible name for the role="group" wrapper. Falls back to the translated default when omitted.`
+    },
+    {
+        name: `data-testid`,
+        type: `string`,
+        default: `—`,
+        description: `Forwarded onto the outer group wrapper for test selectors.`
+    },
+    {
+        name: `id`,
+        type: `string`,
+        default: `—`,
+        description: `Forwarded onto the outer group wrapper as its DOM id.`
+    },
+    {
         name: `className`,
         type: `string`,
         default: `—`,
@@ -114,7 +133,7 @@ const SELECT_PROPS: PropRow[] = [
 const OPTION_PROPS: PropRow[] = [
     { name: `id`, type: `string`, default: `—`, description: `Required. Stable identifier matched against selectedId.` },
     { name: `icon`, type: `ReactNode`, default: `—`, description: `Required. The visual rendered inside the button.` },
-    { name: `label`, type: `string`, default: `—`, description: `Surfaces as the native button title (tooltip).` },
+    { name: `label`, type: `string`, default: `—`, description: `Required. The option's accessible name (aria-label) and native tooltip (title).` },
     { name: `disabled`, type: `boolean`, default: `false`, description: `Disables this single option without affecting the rest of the group.` }
 ];
 
@@ -207,6 +226,30 @@ const buildBehaviourEntries = (
         testFile: TEST_FILE,
         testName: `has proper accessibility attributes`,
         testLine: 140
+    },
+    {
+        statement: statements.selectedDistinctFromHover,
+        testFile: TEST_FILE,
+        testName: `marks the selected option with the primary highlight, not the accent hover style`,
+        testLine: 155
+    },
+    {
+        statement: statements.optionAccessibleName,
+        testFile: TEST_FILE,
+        testName: `exposes each option label as the button accessible name`,
+        testLine: 175
+    },
+    {
+        statement: statements.customGroupLabel,
+        testFile: TEST_FILE,
+        testName: `uses the ariaLabel prop as the group accessible name`,
+        testLine: 191
+    },
+    {
+        statement: statements.forwardsTestId,
+        testFile: TEST_FILE,
+        testName: `forwards data-testid and id onto the group wrapper`,
+        testLine: 206
     }
 ];
 

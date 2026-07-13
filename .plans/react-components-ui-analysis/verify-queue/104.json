@@ -1,0 +1,12 @@
+{
+ "title": "Weather metrics rely on aria-hidden icons (and title tooltips) alone to convey meaning",
+ "file": "lib/components/map/weatherChip/WeatherChip.tsx:226",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "WeatherChip metrics: `<Droplet aria-hidden .../>{`${precipitation.toFixed(1)}${t.precipitationUnit}`}` etc. — a screen reader hears \"0.0 mm 12 km/h 45 %\" with no way to tell precipitation from humidity (visually, `Droplet` vs `Droplets` is also nearly indistinguishable at `size-3`). WeatherExpandable's extras row (WeatherExpandable.tsx:272-311) labels each value only via `title={t.cloudCoverLabel}` — title attributes are not exposed to keyboard or touch users and are unreliably announced.",
+ "recommendation": "Add visually-hidden text per metric (`<span className=\"sr-only\">{t.precipitationLabel}</span>`) or `aria-label` on each metric span, in both WeatherChip and WeatherExpandable, so each number carries its dimension for non-visual users.",
+ "source": "a11y:shell-nav-misc",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 104
+}

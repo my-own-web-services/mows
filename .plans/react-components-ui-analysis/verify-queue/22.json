@@ -1,0 +1,16 @@
+{
+ "title": "Timeline startPointerDrag: no pointercancel handling, no pointerId filtering, body-style restore race, and no unmount cleanup; track also lacks touch-action",
+ "file": "lib/components/input/timeline/Timeline.tsx:299-323,874-877",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "startPointerDrag attaches `window.addEventListener('pointermove'/'pointerup')` and sets `document.body.style.cursor/userSelect='none'` (:307-322) but (a) never listens for `pointercancel`, so a canceled touch/pen gesture leaves the listeners attached and body userSelect stuck at 'none' until an unrelated pointerup; (b) onMove doesn't check `ev.pointerId`, so with two pointers down both gestures react to both pointers and the save/restore of body styles interleaves (drag A restores '', drag B restores 'none' captured while A was active => body permanently userSelect:none); (c) nothing is cleaned up if the component unmounts mid-drag — commitRange/commitTime keep firing setState/callbacks on the unmounted tree until pointerup. Compounding this, the track div (:874 `relative h-20 select-none overflow-hidden ...`) has no `touch-none`, so on touch devices a playhead scrub is taken over by browser scrolling and ends in exactly the unhandled pointercancel.",
+ "recommendation": "Use `setPointerCapture` on the originating element with element-scoped move/up/cancel handlers (as ColorCurves does), filter by pointerId, always register `pointercancel` alongside `pointerup`, add `touch-none` to the track, and return a cleanup that a `useEffect` can invoke on unmount.",
+ "source": "react:input",
+ "mergedSources": [
+  "react:datetime-settings-actions",
+  "react:input"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 22
+}

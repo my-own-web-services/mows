@@ -39,7 +39,14 @@ const libraryConfig: UserConfig = {
             compilerOptions: { noEmitOnError: false }
         }),
         visualizer({
-            emitFile: true,
+            // `emitFile: false` writes the bundle-analysis report to the
+            // project root (`stats.html`, gitignored) instead of emitting it
+            // as a rollup asset into `dist/`. Keeping it out of `dist/` is
+            // what prevents the 2.6MB report from being published in the npm
+            // tarball via `files: ["dist"]`. The `!dist/stats.html` negative
+            // pattern in package.json is a belt-and-suspenders guard for the
+            // same thing.
+            emitFile: false,
             filename: `stats.html`
         })
     ],
@@ -62,7 +69,11 @@ const libraryConfig: UserConfig = {
                             `lib/**/*.test.{ts,tsx}`,
                             `lib/**/*.md`,
                             `lib/**/__fixtures__/**`,
-                            `lib/**/fixtures/**`
+                            `lib/**/fixtures/**`,
+                            // Web workers are bundled as worker chunks via their
+                            // `?worker` import (e.g. the edit-engine wasm worker),
+                            // never as public library entries.
+                            `lib/**/*.worker.{ts,tsx}`
                         ]
                     })
                     .map((file) => [
@@ -80,7 +91,13 @@ const libraryConfig: UserConfig = {
                 preserveModules: false
             }
         },
-        sourcemap: true,
+        // `"hidden"` still writes the .map files into dist/ (useful for local
+        // bundle debugging) but omits the `//# sourceMappingURL=` comment from
+        // the emitted .js. Combined with the `!dist/**/*.map` negative pattern
+        // in package.json (which keeps the ~84MB of maps — mostly Monaco
+        // worker maps — out of the published tarball), consumers get a lean
+        // package and no "missing source map" warnings from dangling map refs.
+        sourcemap: `hidden`,
         emptyOutDir: true,
         copyPublicDir: false
     },
@@ -88,10 +105,17 @@ const libraryConfig: UserConfig = {
         alias: {
             "@": path.resolve(__dirname, `./lib`)
         }
+    },
+    // Port comes from the central port registry (`port-registry get`, repo
+    // block 20090-20099, service components/react). strictPort fails loudly
+    // instead of silently hopping to a colliding port.
+    server: {
+        port: 20094,
+        strictPort: true
     }
 };
 
-// Docs site (the in-app component showcase served on :5175 during dev) is
+// Docs site (the in-app component showcase served on :20094 during dev) is
 // shipped as a static SPA — index.html as the entry, react app mounted into
 // #root. `SITE_BASE` controls the public path so the same artefact can be
 // deployed under `/`, `/mows/` (default project page), or a custom domain
@@ -114,6 +138,11 @@ const siteConfig: UserConfig = {
         alias: {
             "@": path.resolve(__dirname, `./lib`)
         }
+    },
+    // Same registry port as the dev server (see libraryConfig.server).
+    preview: {
+        port: 20094,
+        strictPort: true
     }
 };
 

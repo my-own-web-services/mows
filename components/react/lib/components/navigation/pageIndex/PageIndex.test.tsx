@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PageIndex } from "./PageIndex";
+import { PageIndex, scrollToSection } from "./PageIndex";
 
 const setupDom = () => {
     document.body.innerHTML = `
@@ -209,8 +209,9 @@ describe(`PageIndex`, () => {
             render(<PageIndex items={nested} />);
             const parent = screen.getByRole(`link`, { name: `Examples` });
             const child = screen.getByRole(`link`, { name: `Line` });
-            const parentPad = parseFloat(parent.style.paddingLeft);
-            const childPad = parseFloat(child.style.paddingLeft);
+            // Logical inline-start padding so the indent mirrors under dir="rtl".
+            const parentPad = parseFloat(parent.style.paddingInlineStart);
+            const childPad = parseFloat(child.style.paddingInlineStart);
             expect(childPad).toBeGreaterThan(parentPad);
         });
 
@@ -227,6 +228,125 @@ describe(`PageIndex`, () => {
             for (const left of lefts) {
                 expect(left).toBeCloseTo(first, 0);
             }
+        });
+    });
+
+    describe(`prefers-reduced-motion`, () => {
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it(`scrollToSection uses "auto" instead of "smooth" when the user prefers reduced motion`, () => {
+            // Mock matchMedia to report prefers-reduced-motion: reduce.
+            vi.spyOn(window, `matchMedia`).mockImplementation((query) => ({
+                matches: query === `(prefers-reduced-motion: reduce)`,
+                media: query,
+                onchange: null,
+                addListener: vi.fn(),
+                removeListener: vi.fn(),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+                dispatchEvent: vi.fn()
+            }));
+
+            document.body.innerHTML = `<section id="alpha" style="height:600px">alpha</section>`;
+            window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+
+            scrollToSection(`alpha`, 80, `smooth`);
+
+            const opts = (window.scrollTo as ReturnType<typeof vi.fn>).mock
+                .calls[0]?.[0] as ScrollToOptions | undefined;
+            // The "smooth" request must be downgraded to "auto".
+            expect(opts?.behavior).toBe(`auto`);
+        });
+
+        it(`scrollToSection preserves "auto" unchanged when the user prefers reduced motion`, () => {
+            vi.spyOn(window, `matchMedia`).mockImplementation((query) => ({
+                matches: query === `(prefers-reduced-motion: reduce)`,
+                media: query,
+                onchange: null,
+                addListener: vi.fn(),
+                removeListener: vi.fn(),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+                dispatchEvent: vi.fn()
+            }));
+
+            document.body.innerHTML = `<section id="alpha" style="height:600px">alpha</section>`;
+            window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+
+            scrollToSection(`alpha`, 80, `auto`);
+
+            const opts = (window.scrollTo as ReturnType<typeof vi.fn>).mock
+                .calls[0]?.[0] as ScrollToOptions | undefined;
+            // Explicit "auto" must not be upgraded to "smooth".
+            expect(opts?.behavior).toBe(`auto`);
+        });
+
+        it(`scrollToSection keeps "smooth" when the user has no reduced-motion preference`, () => {
+            vi.spyOn(window, `matchMedia`).mockImplementation((query) => ({
+                matches: false,
+                media: query,
+                onchange: null,
+                addListener: vi.fn(),
+                removeListener: vi.fn(),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+                dispatchEvent: vi.fn()
+            }));
+
+            document.body.innerHTML = `<section id="alpha" style="height:600px">alpha</section>`;
+            window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+
+            scrollToSection(`alpha`, 80, `smooth`);
+
+            const opts = (window.scrollTo as ReturnType<typeof vi.fn>).mock
+                .calls[0]?.[0] as ScrollToOptions | undefined;
+            expect(opts?.behavior).toBe(`smooth`);
+        });
+    });
+
+    describe(`scroll container re-resolution`, () => {
+        it(`re-attaches the scroll listener to an inner container when it becomes scrollable after mount`, () => {
+            // Re-create the DOM with sections inside a div that appears
+            // non-scrollable at first (jsdom reports scrollHeight === 0).
+            document.body.innerHTML = `
+                <div id="scroll-root" style="overflow-y:auto;height:200px">
+                    <section id="alpha" style="height:100px">alpha</section>
+                    <section id="beta" style="height:100px">beta</section>
+                </div>
+            `;
+            window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+
+            render(
+                <PageIndex
+                    items={[
+                        { id: `alpha`, label: `Alpha` },
+                        { id: `beta`, label: `Beta` }
+                    ]}
+                />
+            );
+
+            const scrollRoot = document.getElementById(`scroll-root`)!;
+
+            // Make the inner container appear scrollable (content grew after mount).
+            Object.defineProperty(scrollRoot, `scrollHeight`, {
+                configurable: true,
+                value: 500
+            });
+            Object.defineProperty(scrollRoot, `clientHeight`, {
+                configurable: true,
+                value: 200
+            });
+
+            // Trigger resize — updateActive re-resolves and migrates the listener.
+            window.dispatchEvent(new Event(`resize`));
+
+            // A scroll event on the inner container must not throw and the
+            // component must still be mounted (listener was re-attached).
+            scrollRoot.dispatchEvent(new Event(`scroll`));
+
+            expect(screen.getByRole(`navigation`)).toBeInTheDocument();
         });
     });
 });

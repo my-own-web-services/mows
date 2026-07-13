@@ -131,31 +131,31 @@ const buildBehaviourEntries = (
         statement: statements.undoToHereInvokes,
         testFile: TEST_FILE,
         testName: `clicking "undo to here" invokes the handler invertAction`,
-        testLine: 216
+        testLine: 220
     },
     {
         statement: statements.otherTabMuted,
         testFile: TEST_FILE,
         testName: `renders other-tab entries muted, with no undo button`,
-        testLine: 233
+        testLine: 237
     },
     {
         statement: statements.unknownActionFallback,
         testFile: TEST_FILE,
         testName: `renders entries for unknown actions with the literal id and a dimmed style`,
-        testLine: 254
+        testLine: 258
     },
     {
         statement: statements.clearTwoStep,
         testFile: TEST_FILE,
         testName: `clear button clears the audit log on the second click`,
-        testLine: 270
+        testLine: 274
     },
     {
         statement: statements.xssSafe,
         testFile: TEST_FILE,
         testName: `renders describe.params via React text — never as raw markup (XSS-safe)`,
-        testLine: 291
+        testLine: 295
     }
 ];
 

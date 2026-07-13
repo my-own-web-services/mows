@@ -201,7 +201,7 @@ describe(`Chat — composer opt-ins`, () => {
         expect(screen.getByTestId(`chat-composer-emoji`)).toBeInTheDocument();
     });
 
-    it(`inserts the picked emoji at the caret`, () => {
+    it(`inserts the picked emoji at the caret`, async () => {
         render(
             <Chat
                 messages={[]}
@@ -214,17 +214,18 @@ describe(`Chat — composer opt-ins`, () => {
         const textarea = screen.getByRole(`textbox`) as HTMLTextAreaElement;
         fireEvent.change(textarea, { target: { value: `ab` } });
         fireEvent.click(screen.getByTestId(`chat-composer-emoji`));
+        // The picker is lazy-loaded now — wait for its grid cells to resolve.
+        const cells = await screen.findAllByTestId(`emoji-cell`);
         // Caret between 'a' and 'b'.
         textarea.setSelectionRange(1, 1);
-        const cell = document.querySelector<HTMLButtonElement>(`[data-testid="emoji-cell"]`);
-        expect(cell).not.toBeNull();
-        const emoji = cell!.textContent ?? ``;
+        const cell = cells[0] as HTMLButtonElement;
+        const emoji = cell.textContent ?? ``;
         expect(emoji.length).toBeGreaterThan(0);
-        fireEvent.click(cell!);
+        fireEvent.click(cell);
         expect(textarea.value).toBe(`a${emoji}b`);
     });
 
-    it(`does not insert an emoji past maxBodyLength`, () => {
+    it(`does not insert an emoji past maxBodyLength`, async () => {
         render(
             <Chat
                 messages={[]}
@@ -238,9 +239,9 @@ describe(`Chat — composer opt-ins`, () => {
         const textarea = screen.getByRole(`textbox`) as HTMLTextAreaElement;
         fireEvent.change(textarea, { target: { value: `xy` } }); // already at the limit
         fireEvent.click(screen.getByTestId(`chat-composer-emoji`));
+        const cells = await screen.findAllByTestId(`emoji-cell`);
         textarea.setSelectionRange(2, 2);
-        const cell = document.querySelector<HTMLButtonElement>(`[data-testid="emoji-cell"]`);
-        fireEvent.click(cell!);
+        fireEvent.click(cells[0] as HTMLButtonElement);
         expect(textarea.value).toBe(`xy`); // guard prevented the insert
     });
 

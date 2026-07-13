@@ -1,8 +1,8 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EmojiPicker from "./EmojiPicker";
-import { applySkinTone, EMOJI_DATA, searchEmojis } from "./emojiData";
+import { applySkinTone, EMOJI_DATA, loadEmojiLocale, searchEmojis } from "./emojiData";
 
 const findCellByEmoji = (container: HTMLElement, baseChar: string): HTMLButtonElement | null => {
     // CSS attribute selectors with emoji code points are unreliable in
@@ -15,6 +15,15 @@ const findCellByEmoji = (container: HTMLElement, baseChar: string): HTMLButtonEl
 
 beforeEach(() => {
     window.localStorage.clear();
+    // The afterEach `vi.restoreAllMocks()` strips the implementation off the
+    // global ResizeObserver mock installed in vitest.setup, which Radix's
+    // popper (used by the skin-tone DropdownMenu) needs. Re-install it before
+    // every test so opening the menu does not throw "observe is not a function".
+    global.ResizeObserver = vi.fn().mockImplementation(() => ({
+        observe: vi.fn(),
+        unobserve: vi.fn(),
+        disconnect: vi.fn()
+    }));
 });
 
 afterEach(() => {
@@ -266,7 +275,9 @@ describe(`EmojiPicker`, () => {
 
     it(`exposes a configurable column count via the grid style`, () => {
         const { container } = render(<EmojiPicker onSelect={vi.fn()} columns={6} />);
-        const grid = container.querySelector(`[role="grid"]`) as HTMLDivElement;
+        const grid = container.querySelector(
+            `[data-testid="emoji-picker-grid"]`
+        ) as HTMLDivElement;
         expect(grid.style.gridTemplateColumns).toBe(`repeat(6, minmax(0, 1fr))`);
     });
 
@@ -277,5 +288,258 @@ describe(`EmojiPicker`, () => {
         const clear = screen.getByTestId(`emoji-picker-clear`);
         fireEvent.click(clear);
         expect(search.value).toBe(``);
+    });
+
+    it(`keeps a single roving tab stop across the ~1900 grid cells`, () => {
+        // A11Y: without roving tabindex a keyboard user would face ~1900
+        // sequential tab stops. Exactly one cell must be in the tab order.
+        const { container } = render(
+            <EmojiPicker onSelect={vi.fn()} hideRecent columns={9} />
+        );
+        const cells = Array.from(
+            container.querySelectorAll<HTMLButtonElement>(
+                `[data-testid="emoji-cell"]`
+            )
+        );
+        expect(cells.length).toBeGreaterThan(50);
+        expect(cells.filter((c) => c.tabIndex === 0)).toHaveLength(1);
+        expect(cells[0]!.tabIndex).toBe(0);
+    });
+
+    it(`arrow keys move focus two-dimensionally across the grid`, () => {
+        const { container } = render(
+            <EmojiPicker onSelect={vi.fn()} hideRecent columns={9} />
+        );
+        const cells = Array.from(
+            container.querySelectorAll<HTMLButtonElement>(
+                `[data-testid="emoji-cell"]`
+            )
+        );
+        cells[0]!.focus();
+        fireEvent.keyDown(cells[0]!, { key: `ArrowRight` });
+        expect(document.activeElement).toBe(cells[1]);
+        // ArrowDown advances by one full row (columns=9).
+        fireEvent.keyDown(cells[1]!, { key: `ArrowDown` });
+        expect(document.activeElement).toBe(cells[10]);
+        fireEvent.keyDown(cells[10]!, { key: `Home` });
+        expect(document.activeElement).toBe(cells[0]);
+        fireEvent.keyDown(cells[0]!, { key: `End` });
+        expect(document.activeElement).toBe(cells[cells.length - 1]);
+    });
+
+    it(`localizes cell names + search when a German locale is set`, async () => {
+        const onSelect = vi.fn();
+        const { container } = render(
+            <EmojiPicker onSelect={onSelect} locale={`de`} hideRecent />
+        );
+        // The localized overlay loads asynchronously; once it does the dog cell
+        // is labelled with its German name.
+        await waitFor(() => {
+            const dog = findCellByEmoji(container, `🐶`);
+            expect(dog?.getAttribute(`aria-label`)).toBe(`Hundegesicht`);
+        });
+        // Typing the German term "hund" now surfaces results.
+        const search = screen.getByTestId(`emoji-picker-search`) as HTMLInputElement;
+        fireEvent.change(search, { target: { value: `hund` } });
+        expect(
+            screen.getByTestId(`emoji-picker-search-results`)
+        ).toBeInTheDocument();
+        expect(
+            container.querySelectorAll(`[data-testid="emoji-cell"]`).length
+        ).toBeGreaterThan(0);
+    });
+});
+
+describe(`EmojiPicker localization data`, () => {
+    it(`loadEmojiLocale("de") localizes names and unions German keywords into search`, async () => {
+        const overlay = await loadEmojiLocale(`de`);
+        expect(overlay).not.toBeNull();
+        expect(overlay!.names.get(`🐶`)).toBe(`Hundegesicht`);
+        // English-only search does not match the German name…
+        expect(searchEmojis(`hundegesicht`).length).toBe(0);
+        // …but with the overlay it surfaces the dog, and English still works.
+        const localized = searchEmojis(`hundegesicht`, overlay);
+        expect(localized.some((e) => e.char === `🐶`)).toBe(true);
+        expect(searchEmojis(`grinning`, overlay).length).toBeGreaterThan(0);
+    });
+
+    it(`loadEmojiLocale resolves null for English / unsupported / empty locales`, async () => {
+        expect(await loadEmojiLocale(`en`)).toBeNull();
+        expect(await loadEmojiLocale(`en-US`)).toBeNull();
+        expect(await loadEmojiLocale(undefined)).toBeNull();
+        expect(await loadEmojiLocale(``)).toBeNull();
+    });
+});
+
+describe(`EmojiPicker search ranking`, () => {
+    it(`ranks name-prefix matches above mid-word substring hits`, () => {
+        // UX: results are ranked (exact name > name prefix > … > substring),
+        // so Enter commits the emoji whose name the user meant rather than an
+        // arbitrary substring hit.
+        const results = searchEmojis(`grin`);
+        expect(results.length).toBeGreaterThan(0);
+        expect(results[0]!.name.startsWith(`grin`)).toBe(true);
+    });
+
+    it(`prefers an exact name match for a short query over incidental substrings`, () => {
+        // "cat" appears mid-word in e.g. "certificate"; the exact-name 🐈 "cat"
+        // must rank first.
+        const results = searchEmojis(`cat`);
+        expect(results.length).toBeGreaterThan(0);
+        expect(results[0]!.name).toBe(`cat`);
+    });
+});
+
+describe(`EmojiPicker review fixes`, () => {
+    it(`renders the clear-search control as a padded button, not a bare glyph`, () => {
+        render(<EmojiPicker onSelect={vi.fn()} />);
+        const search = screen.getByTestId(`emoji-picker-search`) as HTMLInputElement;
+        fireEvent.change(search, { target: { value: `cat` } });
+        const clear = screen.getByTestId(`emoji-picker-clear`);
+        // icon-sm Button => 32px square hit area (>= WCAG 2.5.8 24px minimum),
+        // replacing the previous 14px unpadded X glyph.
+        expect(clear.className).toContain(`size-8`);
+    });
+
+    it(`positions the search affordances with RTL-safe logical utilities`, () => {
+        render(<EmojiPicker onSelect={vi.fn()} />);
+        const input = screen.getByTestId(`emoji-picker-search`);
+        // Logical padding so the row mirrors under dir="rtl".
+        expect(input.className).toContain(`ps-7`);
+        expect(input.className).toContain(`pe-8`);
+        const searchRow = input.parentElement!;
+        // No physical left/right utilities remain on the search row.
+        expect(searchRow.innerHTML).not.toMatch(/\bleft-4\b/);
+        expect(searchRow.innerHTML).not.toMatch(/\bright-4\b/);
+        const icon = searchRow.querySelector(`svg`)!;
+        expect(icon.getAttribute(`class`)).toContain(`start-4`);
+    });
+
+    it(`models category buttons as aria-pressed toggles, not an unfinished tablist`, () => {
+        const { container } = render(<EmojiPicker onSelect={vi.fn()} />);
+        // The tabs pattern is not fully implemented (no tabpanel / roving
+        // tabindex), so the semantics are honest toggle buttons.
+        expect(container.querySelector(`[role="tablist"]`)).toBeNull();
+        expect(container.querySelector(`[role="tab"]`)).toBeNull();
+        const tabs = Array.from(
+            container.querySelectorAll(`[data-testid="emoji-picker-category"]`)
+        );
+        expect(tabs).toHaveLength(9);
+        const pressed = tabs.filter((t) => t.getAttribute(`aria-pressed`) === `true`);
+        expect(pressed).toHaveLength(1);
+        expect(pressed[0]!.getAttribute(`data-category`)).toBe(`smileys`);
+    });
+
+    it(`Escape from a focused grid cell invokes onClose (not only from search)`, () => {
+        // API: onClose documents "Escape anywhere inside the picker". The
+        // handler lives on the root, so a focused grid cell honours it.
+        const onClose = vi.fn();
+        const { container } = render(
+            <EmojiPicker onSelect={vi.fn()} onClose={onClose} hideRecent />
+        );
+        const cell = container.querySelector<HTMLButtonElement>(
+            `[data-testid="emoji-cell"]`
+        )!;
+        cell.focus();
+        fireEvent.keyDown(cell, { key: `Escape` });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it(`exposes the skin-tone menu as radio items with a checked state + text label`, async () => {
+        const userEvent = (await import(`@testing-library/user-event`)).default;
+        const user = userEvent.setup();
+        render(<EmojiPicker onSelect={vi.fn()} skinTone={0} />);
+        await user.click(screen.getByTestId(`emoji-picker-skin-tone-trigger`));
+        const options = screen.getAllByTestId(`emoji-picker-skin-tone-option`);
+        expect(options).toHaveLength(6);
+        // A11Y: role menuitemradio + aria-checked convey selection, not colour
+        // alone; each tone is also named in text.
+        expect(options.every((o) => o.getAttribute(`role`) === `menuitemradio`)).toBe(true);
+        const checked = options.filter((o) => o.getAttribute(`aria-checked`) === `true`);
+        expect(checked).toHaveLength(1);
+        expect(checked[0]!.getAttribute(`data-tone`)).toBe(`0`);
+        expect(checked[0]!).toHaveTextContent(`Default`);
+    });
+
+    it(`selecting a tone from the radio menu updates the applied skin tone`, async () => {
+        const userEvent = (await import(`@testing-library/user-event`)).default;
+        const user = userEvent.setup();
+        const onSkinToneChange = vi.fn();
+        render(
+            <EmojiPicker
+                onSelect={vi.fn()}
+                onSkinToneChange={onSkinToneChange}
+                storagePrefix={null}
+            />
+        );
+        await user.click(screen.getByTestId(`emoji-picker-skin-tone-trigger`));
+        const options = screen.getAllByTestId(`emoji-picker-skin-tone-option`);
+        const dark = options.find((o) => o.getAttribute(`data-tone`) === `5`)!;
+        await user.click(dark);
+        expect(onSkinToneChange).toHaveBeenCalledWith(5);
+    });
+
+    it(`uses an instant scroll when the user prefers reduced motion`, () => {
+        // RULES: prefers-reduced-motion downgrades the category smooth-scroll
+        // to an instant jump.
+        vi.stubGlobal(`matchMedia`, (query: string) => ({
+            matches: query.includes(`reduce`),
+            media: query,
+            onchange: null,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            dispatchEvent: vi.fn()
+        }));
+        render(<EmojiPicker onSelect={vi.fn()} hideRecent />);
+        const scroll = screen.getByTestId(`emoji-picker-scroll`);
+        const scrollTo = vi.fn();
+        scroll.scrollTo = scrollTo as unknown as typeof scroll.scrollTo;
+        const foodTab = screen
+            .getAllByTestId(`emoji-picker-category`)
+            .find((t) => t.getAttribute(`data-category`) === `food`)!;
+        fireEvent.click(foodTab);
+        expect(scrollTo).toHaveBeenCalledTimes(1);
+        expect(scrollTo.mock.calls[0]![0]).toMatchObject({ behavior: `auto` });
+        vi.unstubAllGlobals();
+    });
+
+    it(`scroll-spy never selects the recents pseudo-section as the active category`, () => {
+        // REACT: the recents section carries data-category-section="recent",
+        // which is not an EmojiCategoryId. The scroll-spy must exclude it so
+        // the tab strip is never deselected near the top.
+        window.localStorage.setItem(`spy-recent`, JSON.stringify([`🎉`]));
+        vi.stubGlobal(`requestAnimationFrame`, (cb: FrameRequestCallback) => {
+            cb(0);
+            return 0;
+        });
+        vi.stubGlobal(`cancelAnimationFrame`, vi.fn());
+        const { container } = render(
+            <EmojiPicker onSelect={vi.fn()} storagePrefix={`spy`} />
+        );
+        // Recents section renders because a recent emoji is stored.
+        expect(screen.getByTestId(`emoji-picker-recents`)).toBeInTheDocument();
+        const scroll = screen.getByTestId(`emoji-picker-scroll`);
+        vi.spyOn(scroll, `getBoundingClientRect`).mockReturnValue({ top: 0 } as DOMRect);
+        for (const s of Array.from(
+            scroll.querySelectorAll<HTMLElement>(`[data-category-section]`)
+        )) {
+            const cat = s.dataset.categorySection;
+            vi.spyOn(s, `getBoundingClientRect`).mockReturnValue({
+                // recents pinned at the top, categories just below the fold.
+                top: cat === `recent` ? 0 : 100
+            } as DOMRect);
+        }
+        fireEvent.scroll(scroll);
+        const tabs = Array.from(
+            container.querySelectorAll(`[data-testid="emoji-picker-category"]`)
+        );
+        const pressed = tabs.filter((t) => t.getAttribute(`aria-pressed`) === `true`);
+        // Exactly one real category stays active — not zero (which is what the
+        // "recent" hijack produced).
+        expect(pressed).toHaveLength(1);
+        expect(pressed[0]!.getAttribute(`data-category`)).toBe(`smileys`);
+        vi.unstubAllGlobals();
     });
 });

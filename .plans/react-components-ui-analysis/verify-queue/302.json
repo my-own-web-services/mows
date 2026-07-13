@@ -1,0 +1,16 @@
+{
+ "title": "159 KB emoji dataset is statically bundled into every Chat consumer, even with enableEmojiPicker=false",
+ "file": "lib/components/chat/Chat/Composer.tsx:16",
+ "severity": "major",
+ "category": "PERF",
+ "evidence": "`import EmojiPicker from \"../../input/emojiPicker/EmojiPicker\";` is a top-level static import; the picker is only rendered when `enableEmojiPicker` is set (Composer.tsx:383). EmojiPicker eagerly imports `emojiData.ts` → `emojiData.generated.ts` (1914 rows), which builds to dist/components/input/emojiPicker/emojiData.generated.js = 159,136 bytes raw / ~40 KB gzip, plus module-load work (EMOJI_DATA map, SEARCH_INDEX haystacks, category Map, skin-tone Set in emojiData.ts:90-129). Every app that uses Chat pays this in its bundle and at startup regardless of the opt-in flag.",
+ "recommendation": "Lazy-load the picker at the consumption point (React.lazy + Suspense inside the Popover in Composer, mounted only on first open) and/or make emojiData.generated a dynamic `import()` inside EmojiPicker with a small skeleton while it resolves. This keeps the opt-in feature pay-as-you-go.",
+ "source": "deep:emojiPicker",
+ "mergedSources": [
+  "deep:emojiPicker",
+  "deps-bundle"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 302
+}

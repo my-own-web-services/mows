@@ -68,7 +68,7 @@ const [open, setOpen] = useState(false);
 
 const EMOJI_PICKER_PROPS: PropRow[] = [
     { name: `onSelect`, type: `(emoji: string, entry: EmojiEntry) => void`, default: `—`, description: `Required. Fires when the user picks an emoji. The first argument is the final string with any active skin-tone modifier already applied; the second is the raw entry metadata.` },
-    { name: `onClose`, type: `() => void`, default: `—`, description: `Called when the user presses Escape with an already-empty search input. Use for dismissing a wrapping popover.` },
+    { name: `onClose`, type: `() => void`, default: `—`, description: `Called when the user presses Escape anywhere inside the picker while the search is empty (a first Escape clears a non-empty query, a second calls onClose). Use for dismissing a wrapping popover.` },
     { name: `skinTone`, type: `0 | 1 | 2 | 3 | 4 | 5`, default: `—`, description: `Controlled skin tone. When provided, the internal state and localStorage persistence are bypassed and the picker reflects this value.` },
     { name: `onSkinToneChange`, type: `(tone) => void`, default: `—`, description: `Notification when the user picks a new tone from the swatch menu.` },
     { name: `hideRecent`, type: `boolean`, default: `false`, description: `Hide the recently-used row even when there are entries in storage.` },
@@ -76,9 +76,10 @@ const EMOJI_PICKER_PROPS: PropRow[] = [
     { name: `hideSkinTone`, type: `boolean`, default: `false`, description: `Hide the skin-tone trigger. The picker still respects skinTone if controlled.` },
     { name: `columns`, type: `number`, default: `9`, description: `Number of columns in the emoji grid. Drives the gridTemplateColumns CSS property; the cells auto-fit the available width.` },
     { name: `maxRecent`, type: `number`, default: `24`, description: `Maximum number of recents kept in localStorage.` },
-    { name: `storagePrefix`, type: `string | null`, default: `"mows-emoji-picker"`, description: `localStorage key prefix for recents and skin-tone persistence. Pass null to disable persistence entirely (useful for tests or ephemeral surfaces).` },
+    { name: `storagePrefix`, type: `string | null`, default: `<MowsProvider storagePrefix>-emoji-picker`, description: `localStorage key prefix for recents and skin-tone persistence. Defaults to the surrounding MowsProvider's storagePrefix (suffixed with "-emoji-picker") so apps on the same origin stay isolated; falls back to "mows-emoji-picker" outside a provider. Pass null to disable persistence entirely.` },
     { name: `height`, type: `number`, default: `360`, description: `Overall pixel height of the picker.` },
     { name: `strings`, type: `Partial<EmojiPickerStrings>`, default: `—`, description: `Override copy for the search placeholder, category names, "no results" state, etc. Missing keys fall back to the English defaults.` },
+    { name: `locale`, type: `string`, default: `—`, description: `BCP-47 locale (e.g. "de") that lazy-loads a localized name/keyword dataset. Localizes cell titles/aria-labels and unions the localized keywords into the search corpus. Defaults to English when omitted or unsupported.` },
     { name: `className`, type: `string`, default: `—`, description: `Extra classes on the outer wrapper.` },
     { name: `style`, type: `CSSProperties`, default: `—`, description: `Inline style on the outer wrapper.` }
 ];
@@ -116,18 +117,21 @@ const TEST_FILE = `lib/components/input/emojiPicker/EmojiPicker.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.rendersShell, testFile: TEST_FILE, testName: `renders the picker shell with search + categories`, testLine: 92 },
-    { statement: statements.searchFilters, testFile: TEST_FILE, testName: `searching narrows the result set to a flat grid`, testLine: 136 },
-    { statement: statements.noResultsState, testFile: TEST_FILE, testName: `shows the no-results state for an unmatched query`, testLine: 146 },
-    { statement: statements.onSelectFires, testFile: TEST_FILE, testName: `fires onSelect with the picked emoji string`, testLine: 111 },
-    { statement: statements.appliesSkinTone, testFile: TEST_FILE, testName: `applies the active skin tone to skin-toneable emojis`, testLine: 125 },
-    { statement: statements.persistsRecents, testFile: TEST_FILE, testName: `persists picked emojis to localStorage under the storagePrefix`, testLine: 176 },
-    { statement: statements.dedupesRecents, testFile: TEST_FILE, testName: `dedupes the recents row by base character`, testLine: 196 },
-    { statement: statements.clearSearchButton, testFile: TEST_FILE, testName: `clicking the clear-search button empties the query`, testLine: 273 },
-    { statement: statements.escapeFlow, testFile: TEST_FILE, testName: `Escape clears the query before invoking onClose`, testLine: 162 },
-    { statement: statements.hidesSearch, testFile: TEST_FILE, testName: `hides the search bar when hideSearch is true`, testLine: 99 },
-    { statement: statements.hidesSkinTone, testFile: TEST_FILE, testName: `hides the skin-tone toggle when hideSkinTone is true`, testLine: 104 },
-    { statement: statements.configurableColumns, testFile: TEST_FILE, testName: `exposes a configurable column count via the grid style`, testLine: 267 }
+    { statement: statements.rendersShell, testFile: TEST_FILE, testName: `renders the picker shell with search + categories`, testLine: 101 },
+    { statement: statements.searchFilters, testFile: TEST_FILE, testName: `searching narrows the result set to a flat grid`, testLine: 145 },
+    { statement: statements.noResultsState, testFile: TEST_FILE, testName: `shows the no-results state for an unmatched query`, testLine: 155 },
+    { statement: statements.onSelectFires, testFile: TEST_FILE, testName: `fires onSelect with the picked emoji string`, testLine: 120 },
+    { statement: statements.appliesSkinTone, testFile: TEST_FILE, testName: `applies the active skin tone to skin-toneable emojis`, testLine: 134 },
+    { statement: statements.persistsRecents, testFile: TEST_FILE, testName: `persists picked emojis to localStorage under the storagePrefix`, testLine: 185 },
+    { statement: statements.dedupesRecents, testFile: TEST_FILE, testName: `dedupes the recents row by base character`, testLine: 205 },
+    { statement: statements.clearSearchButton, testFile: TEST_FILE, testName: `clicking the clear-search button empties the query`, testLine: 284 },
+    { statement: statements.escapeFlow, testFile: TEST_FILE, testName: `Escape clears the query before invoking onClose`, testLine: 171 },
+    { statement: statements.hidesSearch, testFile: TEST_FILE, testName: `hides the search bar when hideSearch is true`, testLine: 108 },
+    { statement: statements.hidesSkinTone, testFile: TEST_FILE, testName: `hides the skin-tone toggle when hideSkinTone is true`, testLine: 113 },
+    { statement: statements.configurableColumns, testFile: TEST_FILE, testName: `exposes a configurable column count via the grid style`, testLine: 276 },
+    { statement: statements.rovingTabStop, testFile: TEST_FILE, testName: `keeps a single roving tab stop across the ~1900 grid cells`, testLine: 293 },
+    { statement: statements.arrowKeyNavigation, testFile: TEST_FILE, testName: `arrow keys move focus two-dimensionally across the grid`, testLine: 309 },
+    { statement: statements.localizesNamesAndSearch, testFile: TEST_FILE, testName: `localizes cell names + search when a German locale is set`, testLine: 330 }
 ];
 
 export const EmojiPickerDocPage = () => {

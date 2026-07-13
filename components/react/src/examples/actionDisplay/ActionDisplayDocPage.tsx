@@ -83,11 +83,11 @@ const TEST_FILE = `lib/components/actions/actionDisplay/ActionDisplay.test.tsx`;
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.translatesLabel, testFile: TEST_FILE, testName: `renders the action label from the translation table`, testLine: 87 },
-    { statement: statements.fallsBackToId, testFile: TEST_FILE, testName: `falls back to the action id when no translation is registered`, testLine: 97 },
-    { statement: statements.rendersIcon, testFile: TEST_FILE, testName: `renders the icon returned by the action state`, testLine: 111 },
-    { statement: statements.exposesDisabledReason, testFile: TEST_FILE, testName: `exposes disabledReasonText via the title attribute`, testLine: 121 },
-    { statement: statements.rendersHotkeys, testFile: TEST_FILE, testName: `renders one KeyComboDisplay per registered hotkey`, testLine: 132 }
+    { statement: statements.translatesLabel, testFile: TEST_FILE, testName: `renders the action label from the translation table`, testLine: 88 },
+    { statement: statements.fallsBackToId, testFile: TEST_FILE, testName: `falls back to the action id when no translation is registered`, testLine: 98 },
+    { statement: statements.rendersIcon, testFile: TEST_FILE, testName: `renders the icon returned by the action state`, testLine: 112 },
+    { statement: statements.exposesDisabledReason, testFile: TEST_FILE, testName: `exposes disabledReasonText via a Tooltip visible to keyboard and touch users`, testLine: 122 },
+    { statement: statements.rendersHotkeys, testFile: TEST_FILE, testName: `renders one KeyComboDisplay per registered hotkey`, testLine: 139 }
 ];
 
 export const ActionDisplayDocPage = () => {

@@ -213,7 +213,7 @@ const buildBehaviourEntries = (
         statement: statements.fixedWidthDoesNotGrow,
         testFile: TEST_FILE,
         testName: `width prop locks the editor element to a fixed pixel width`,
-        testLine: 105
+        testLine: 128
     }
 ];
 

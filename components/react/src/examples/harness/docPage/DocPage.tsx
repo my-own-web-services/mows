@@ -20,7 +20,7 @@ interface DocPageProps {
  * "Doc pages" requirements).
  */
 export const DocPage = ({ indexItems, children }: DocPageProps) => (
-    <div className={`flex gap-16 lg:items-start`}>
+    <div className={`flex flex-col gap-10 lg:flex-row lg:gap-16 lg:items-start`}>
         {/* `min-w-0` is load-bearing on the content column: without it the
             flex item's default min-width is `auto`, and a child whose
             intrinsic width exceeds the available space (e.g. a Monaco

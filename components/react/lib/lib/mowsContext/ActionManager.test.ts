@@ -21,6 +21,7 @@ import {
     type UndoableAction
 } from "./ActionManager";
 import { UndoStackManager, type UndoStackStorageAdapter } from "./UndoStackManager";
+import { SettingsManager, type SettingsStorageAdapter } from "./SettingsManager";
 
 const makeAction = (
     id: string,
@@ -1179,6 +1180,108 @@ describe(`UndoStackManager`, () => {
 });
 
 // ============================================================================
+// Recent-actions MRU is hydrated on construction (not write-only)
+// ============================================================================
+
+describe(`ActionManager recent-actions hydration`, () => {
+    it(`loads a persisted recentActions slot so getRecentCommands is non-empty on a fresh manager`, () => {
+        // Simulate a slot that already holds MRU data from a previous session
+        // (e.g. carried forward by legacyMigration). Deliberately out of order
+        // to also prove the newest-first invariant is established at load.
+        const stored = [
+            { actionId: `a.older`, timestamp: 1000 },
+            { actionId: `a.newest`, timestamp: 3000 },
+            { actionId: `a.middle`, timestamp: 2000 }
+        ];
+        const manager = new ActionManager({
+            recentActionsSlot: { get: () => stored, set: () => undefined },
+            maxRecentActions: 10
+        });
+        expect(manager.getRecentCommands().map((c) => c.actionId)).toEqual([
+            `a.newest`,
+            `a.middle`,
+            `a.older`
+        ]);
+    });
+});
+
+// ============================================================================
+// Quota recovery fires through the real SettingsManager wiring (not just a
+// hand-thrown slot) — the audit slot is strict, so persist failures reach the
+// ActionManager recovery path instead of SettingsManager swallowing them.
+// ============================================================================
+
+/**
+ * A settings storage that throws `QuotaExceededError` from `setItem` once the
+ * serialized blob exceeds `maxChars`. Models a real localStorage running out
+ * of room as the audit log grows.
+ */
+const quotaBoundedStorage = (maxChars: number): SettingsStorageAdapter => {
+    const map = new Map<string, string>();
+    return {
+        getItem: (k) => map.get(k) ?? null,
+        setItem: (k, v) => {
+            if (v.length > maxChars) {
+                throw new DOMException(`mock quota exceeded`, `QuotaExceededError`);
+            }
+            map.set(k, v);
+        },
+        removeItem: (k) => {
+            map.delete(k);
+        }
+    };
+};
+
+describe(`ActionManager quota recovery via real SettingsManager`, () => {
+    const buildManagerWith = (storage: SettingsStorageAdapter) => {
+        const settings = new SettingsManager({ storagePrefix: `quota-real`, storage });
+        const session = inMemorySession();
+        const toastCalls: Array<{ severity: string; message: string }> = [];
+        const manager = new ActionManager({
+            recentActionsSlot: settings.deviceSlotAdapter(`recentActions`),
+            maxRecentActions: 5,
+            auditLogSlot: settings.deviceSlotAdapter(`auditLog`, { throwOnPersistError: true }),
+            historyConfigSlot: settings.deviceSlotAdapter(`actionHistory`),
+            undoStackManager: new UndoStackManager({ storagePrefix: `quota-real`, storage: session }),
+            toast: (severity, message) => toastCalls.push({ severity, message }),
+            toastStrings: () => TEST_TOAST_STRINGS
+        });
+        return { manager, settings, toastCalls };
+    };
+
+    it(`evicts the oldest half and recovers when the strict audit write hits quota`, () => {
+        // Roomy enough that a halved log fits again, but small enough that a
+        // handful of ~300-byte payloads overflow it.
+        const { manager, settings } = buildManagerWith(quotaBoundedStorage(2500));
+        manager.defineAction(undoableAction(`a.quota`));
+        const payload = { blob: `x`.repeat(250) };
+        // Dispatch until eviction has demonstrably happened.
+        for (let i = 0; i < 20; i += 1) {
+            manager.dispatchAction(`a.quota`, undefined, null, payload);
+        }
+        // Persistence still works (not disabled): the stored blob's auditLog
+        // matches the in-memory log, and the in-memory log was trimmed below
+        // the number of dispatches — proving the strict-slot eviction ran.
+        const inMemory = manager.getAuditLog();
+        expect(inMemory.length).toBeLessThan(20);
+        const stored = settings.getDevice(`auditLog`) as unknown[];
+        expect(stored.length).toBe(inMemory.length);
+    });
+
+    it(`disables persistence and toasts once when even a halved log cannot fit`, () => {
+        // Threshold below the size of the wrapper blob + a single entry, so no
+        // amount of eviction recovers → persistence disabled + one toast.
+        const { manager, toastCalls } = buildManagerWith(quotaBoundedStorage(10));
+        manager.defineAction(undoableAction(`a.quota-hard`));
+        manager.dispatchAction(`a.quota-hard`, undefined, null, { x: 1 });
+        expect(toastCalls).toEqual([{ severity: `warning`, message: `audit disabled` }]);
+        // A second dispatch must not toast again (single-shot disable).
+        manager.dispatchAction(`a.quota-hard`, undefined, null, { x: 2 });
+        expect(toastCalls).toHaveLength(1);
+    });
+});
+
+// ============================================================================
 // HotkeyManager wires the keydown event through to ActionManager
 // ============================================================================
 
@@ -1196,10 +1299,13 @@ describe(`HotkeyManager → ActionManager event passthrough`, () => {
         const action = undoableAction(`hk.undo`, vi.fn());
         rig.manager.defineAction(action);
         const dispatchSpy = vi.spyOn(rig.manager, `dispatchAction`);
-        new HotkeyManager(rig.manager, {
+        const hotkeyManager = new HotkeyManager(rig.manager, {
             configStorageKey: `hk-passthrough`,
             defaultHotkeys: { "hk.undo": { keyCombinations: [`mod+z`] } }
         });
+        // The global listener is attached explicitly (not in the constructor)
+        // so StrictMode double-construction can't double-register it.
+        hotkeyManager.attach();
         // Simulate keydown(Ctrl+Z) on a non-Mac platform.
         const event = new KeyboardEvent(`keydown`, {
             key: `z`,
@@ -1208,5 +1314,6 @@ describe(`HotkeyManager → ActionManager event passthrough`, () => {
         });
         document.dispatchEvent(event);
         expect(dispatchSpy).toHaveBeenCalledWith(`hk.undo`, event);
+        hotkeyManager.destroy();
     });
 });

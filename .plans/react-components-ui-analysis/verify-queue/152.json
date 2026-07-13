@@ -1,0 +1,12 @@
+{
+ "title": "DialogContent drift: no mobile margin (edge-to-edge under 640px) and max-h without scroll handling",
+ "file": "lib/components/ui/dialog.tsx:53",
+ "severity": "minor",
+ "category": "UX",
+ "evidence": "Content classes are `... fixed top-[50%] left-[50%] z-50 flex max-h-[90vh] w-full ... rounded-lg border p-6 ... sm:max-w-lg` (dialog.tsx:53). Stock shadcn (same data-slot generation) uses `w-full max-w-[calc(100%-2rem)] ... sm:max-w-lg`; dropping the calc means below 640px the dialog is flush against both viewport edges — rounded corners and border sit off-screen at 320px (rule 10). The locally-added `max-h-[90vh] flex flex-col` has no `overflow-y-auto` companion, so content taller than 90vh is silently clipped unless every consumer adds their own scroll container (rule 7).",
+ "recommendation": "Restore `max-w-[calc(100%-2rem)]` and add `overflow-y-auto` (or an internal scrollable body slot) so long content scrolls instead of clipping.",
+ "source": "visual:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 152
+}

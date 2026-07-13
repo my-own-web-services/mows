@@ -102,12 +102,20 @@ const Example = () => {
                     getResourcesList={getResourcesList}
                     reorderable
                     handlers={{
-                        onReorder: (fromIndex, toIndex) => {
+                        // `onReorder` reports the (already sorted) source indices
+                        // plus the adjusted insertion point — mirror the list's
+                        // own move so persisted order matches the rendered order,
+                        // even when several rows are dragged at once.
+                        onReorder: (fromIndices, toIndex) => {
                             setTracks((prev) => {
                                 const next = prev.slice();
-                                const [moved] = next.splice(fromIndex, 1);
-                                if (!moved) return prev;
-                                next.splice(toIndex, 0, moved);
+                                const moved = fromIndices.map((i) => next[i]!);
+                                // Remove in reverse so earlier splices don't shift
+                                // the later indices we still need to read.
+                                for (let i = fromIndices.length - 1; i >= 0; i--) {
+                                    next.splice(fromIndices[i]!, 1);
+                                }
+                                next.splice(toIndex, 0, ...moved);
                                 return next;
                             });
                         }

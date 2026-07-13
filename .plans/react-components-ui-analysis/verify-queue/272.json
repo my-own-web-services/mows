@@ -1,0 +1,12 @@
+{
+ "title": "Stale volume-scale comments: \"0 – 1.5 (150 %)\" and \"= 66.67 %\" contradict VOLUME_SLIDER_MAX = 4",
+ "file": "lib/components/files/fileViewer/formats/videoViewer/ControlBar.tsx:341",
+ "severity": "info",
+ "category": "DOC",
+ "evidence": "Line 341: \"Volume goes 0 – 1.5 (150 %)\" but `VOLUME_SLIDER_MAX = 4` (line 348, matching VOLUME_CLAMP_MAX=4 in VideoViewer). Line 509: the 100% marker comment says the anchor sits at \"1.0 / VOLUME_SLIDER_MAX of the interior width (= 66.67 %)\" — with max 4 the ratio is 25%, not 66.67%. Both comments describe the earlier 1.5× design and will mislead the next editor of this positioning math.",
+ "recommendation": "Update both comments to the 4.0 max (and derive the percentage from VOLUME_HUNDRED_PCT_RATIO instead of hardcoding it in prose).",
+ "source": "deep:fileViewer",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 272
+}

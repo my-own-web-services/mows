@@ -421,7 +421,12 @@ describe(`Timeline`, () => {
 
     it(`reset-zoom button appears only when zoomed in and restores the full view`, () => {
         const onRange = vi.fn();
-        // Fully zoomed out -> no button.
+        const findResetBtn = (root: HTMLElement) =>
+            Array.from(root.querySelectorAll(`button`)).find((b) =>
+                /reset zoom/i.test(b.textContent ?? ``)
+            );
+        // Fully zoomed out -> button lives in a stable slot but is hidden
+        // (never unmounted, so toggling zoom can't shift layout mid-drag).
         const { container, rerender } = render(
             <Timeline
                 from={FROM}
@@ -430,13 +435,13 @@ describe(`Timeline`, () => {
                 onViewRangeChange={onRange}
             />
         );
-        expect(
-            Array.from(container.querySelectorAll(`button`)).some((b) =>
-                /reset zoom/i.test(b.textContent ?? ``)
-            )
-        ).toBe(false);
+        const hiddenBtn = findResetBtn(container);
+        expect(hiddenBtn).toBeDefined();
+        expect(hiddenBtn!).toHaveAttribute(`aria-hidden`, `true`);
+        expect(hiddenBtn!).toHaveAttribute(`tabindex`, `-1`);
+        expect(hiddenBtn!).toHaveClass(`invisible`);
 
-        // Zoomed in -> button appears.
+        // Zoomed in -> same button becomes visible + focusable.
         rerender(
             <Timeline
                 from={FROM}
@@ -445,10 +450,11 @@ describe(`Timeline`, () => {
                 onViewRangeChange={onRange}
             />
         );
-        const resetBtn = Array.from(
-            container.querySelectorAll(`button`)
-        ).find((b) => /reset zoom/i.test(b.textContent ?? ``));
+        const resetBtn = findResetBtn(container);
         expect(resetBtn).toBeDefined();
+        expect(resetBtn!).toHaveAttribute(`aria-hidden`, `false`);
+        expect(resetBtn!).toHaveAttribute(`tabindex`, `0`);
+        expect(resetBtn!).not.toHaveClass(`invisible`);
         fireEvent.click(resetBtn!);
         const last = onRange.mock.calls.at(-1)![0] as {
             from: number;
@@ -562,5 +568,341 @@ describe(`Timeline`, () => {
                 expect(cls).not.toMatch(/^hover:bg-foreground\//);
             }
         }
+    });
+
+    // ---- Keyboard operability + ARIA structure (a11y) ----
+
+    const getHandle = (root: HTMLElement, side: `left` | `right`) =>
+        root.querySelector(`[data-slot="handle-${side}"]`) as HTMLElement;
+    const getThumbBody = (root: HTMLElement) =>
+        root.querySelector(`[data-slot="thumb-body"]`) as HTMLElement;
+    const getPlayheadGrip = (root: HTMLElement) =>
+        root.querySelector(`[data-slot="playhead-grip"]`) as HTMLElement;
+
+    it(`pans the view via keyboard (ArrowRight on the pan slider)`, () => {
+        const onRange = vi.fn();
+        const view = { from: FROM, to: FROM + 2 * 3600_000 };
+        const { container } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                viewRange={view}
+                onViewRangeChange={onRange}
+            />
+        );
+        const body = getThumbBody(container);
+        expect(body).toHaveAttribute(`role`, `slider`);
+        expect(body).toHaveAttribute(`tabindex`, `0`);
+        fireEvent.keyDown(body, { key: `ArrowRight` });
+        expect(onRange).toHaveBeenCalled();
+        const last = onRange.mock.calls.at(-1)![0] as {
+            from: number;
+            to: number;
+        };
+        // 5% of a 2h span = 6 min shift, width preserved.
+        expect(last.from - FROM).toBeCloseTo(0.05 * 2 * 3600_000, -1);
+        expect(last.to - last.from).toBeCloseTo(2 * 3600_000, -1);
+    });
+
+    it(`jumps the view to the window start/end with Home/End on the pan slider`, () => {
+        const onRange = vi.fn();
+        const view = { from: FROM + 4 * 3600_000, to: FROM + 6 * 3600_000 };
+        const { container } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                viewRange={view}
+                onViewRangeChange={onRange}
+            />
+        );
+        const body = getThumbBody(container);
+        fireEvent.keyDown(body, { key: `Home` });
+        let last = onRange.mock.calls.at(-1)![0] as { from: number; to: number };
+        expect(last.from).toBe(FROM);
+        expect(last.to - last.from).toBeCloseTo(2 * 3600_000, -1);
+        fireEvent.keyDown(body, { key: `End` });
+        last = onRange.mock.calls.at(-1)![0] as { from: number; to: number };
+        expect(last.to).toBe(TO);
+        expect(last.to - last.from).toBeCloseTo(2 * 3600_000, -1);
+    });
+
+    it(`zooms via keyboard on the left/right zoom sliders`, () => {
+        const onRange = vi.fn();
+        const { container } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                viewRange={{ from: FROM, to: TO }}
+                onViewRangeChange={onRange}
+            />
+        );
+        // ArrowRight on the left handle moves `from` inward, `to` untouched.
+        fireEvent.keyDown(getHandle(container, `left`), { key: `ArrowRight` });
+        let last = onRange.mock.calls.at(-1)![0] as { from: number; to: number };
+        expect(last.from - FROM).toBeCloseTo(0.05 * FULL_SPAN, -1);
+        expect(last.to).toBe(TO);
+        // ArrowLeft on the right handle moves `to` inward, `from` untouched.
+        fireEvent.keyDown(getHandle(container, `right`), { key: `ArrowLeft` });
+        last = onRange.mock.calls.at(-1)![0] as { from: number; to: number };
+        expect(TO - last.to).toBeCloseTo(0.05 * FULL_SPAN, -1);
+        expect(last.from).toBe(FROM);
+    });
+
+    it(`scrubs the playhead via keyboard (Arrow / Home / End)`, () => {
+        const onChange = vi.fn();
+        const { container } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                currentTime={FROM + 5 * 3600_000}
+                onCurrentTimeChange={onChange}
+            />
+        );
+        const grip = getPlayheadGrip(container);
+        expect(grip).toHaveAttribute(`role`, `slider`);
+        expect(grip).toHaveAttribute(`tabindex`, `0`);
+        fireEvent.keyDown(grip, { key: `ArrowRight` });
+        expect(onChange.mock.calls.at(-1)![0]).toBeCloseTo(
+            FROM + 5 * 3600_000 + 0.05 * FULL_SPAN,
+            -1
+        );
+        fireEvent.keyDown(grip, { key: `Home` });
+        expect(onChange.mock.calls.at(-1)![0]).toBe(FROM);
+        fireEvent.keyDown(grip, { key: `End` });
+        expect(onChange.mock.calls.at(-1)![0]).toBe(TO);
+    });
+
+    it(`exposes human-readable aria-valuetext (not raw epoch ms) and a horizontal playhead`, () => {
+        const { container } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                currentTime={FROM + 3600_000}
+                onCurrentTimeChange={vi.fn()}
+                viewRange={{ from: FROM, to: FROM + 2 * 3600_000 }}
+                onViewRangeChange={vi.fn()}
+            />
+        );
+        const grip = getPlayheadGrip(container);
+        expect(grip).toHaveAttribute(`aria-orientation`, `horizontal`);
+        const gripText = grip.getAttribute(`aria-valuetext`) ?? ``;
+        expect(gripText).not.toMatch(/^\d+$/);
+        expect(gripText.length).toBeGreaterThan(0);
+        for (const el of [
+            getThumbBody(container),
+            getHandle(container, `left`),
+            getHandle(container, `right`)
+        ]) {
+            const text = el.getAttribute(`aria-valuetext`) ?? ``;
+            expect(text).not.toMatch(/^\d+$/);
+            expect(text.length).toBeGreaterThan(0);
+            expect(el.getAttribute(`aria-label`)).toBeTruthy();
+        }
+    });
+
+    it(`models the scrubber as a group of real sliders (no slider nesting)`, () => {
+        const { container } = render(<Timeline from={FROM} to={TO} />);
+        const rail = getScrubber(container);
+        expect(rail).toHaveAttribute(`role`, `group`);
+        // Handles/pan are real sliders (not presentational separators pruned
+        // inside a slider).
+        expect(getHandle(container, `left`)).toHaveAttribute(`role`, `slider`);
+        expect(getHandle(container, `right`)).toHaveAttribute(`role`, `slider`);
+        expect(getThumbBody(container)).toHaveAttribute(`role`, `slider`);
+        expect(
+            rail.querySelector(`[role="separator"]`)
+        ).not.toBeInTheDocument();
+    });
+
+    it(`derives an accessible name for titleless / icon-only event buttons`, () => {
+        const events: TimelineEvent[] = [
+            { id: `icon`, timestamp: FROM + 3600_000, icon: `★` },
+            {
+                id: `desc`,
+                timestamp: FROM + 2 * 3600_000,
+                description: `Something happened`
+            }
+        ];
+        const { container } = render(
+            <Timeline from={FROM} to={TO} events={events} />
+        );
+        // Icon-only event falls back to the formatted timestamp.
+        expect(getEvent(container, `icon`)!.getAttribute(`aria-label`)).toBeTruthy();
+        // Description supplies the name when there is no string title.
+        expect(getEvent(container, `desc`)).toHaveAttribute(
+            `aria-label`,
+            `Something happened`
+        );
+    });
+
+    it(`renders the event description in the native hover tooltip`, () => {
+        const events: TimelineEvent[] = [
+            {
+                id: `e`,
+                timestamp: FROM + 3600_000,
+                title: `Deploy`,
+                description: `v1.2.3 to prod`
+            }
+        ];
+        const { container } = render(
+            <Timeline from={FROM} to={TO} events={events} />
+        );
+        expect(getEvent(container, `e`)!.getAttribute(`title`)).toBe(
+            `Deploy — v1.2.3 to prod`
+        );
+    });
+
+    it(`restores body user-select and detaches listeners on pointercancel`, () => {
+        const onChange = vi.fn();
+        const { container } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                currentTime={FROM}
+                onCurrentTimeChange={onChange}
+            />
+        );
+        act(() => {
+            getTrack(container).dispatchEvent(
+                new PointerEvent(`pointerdown`, {
+                    clientX: 100,
+                    button: 0,
+                    bubbles: true,
+                    cancelable: true
+                })
+            );
+        });
+        expect(document.body.style.userSelect).toBe(`none`);
+        act(() => {
+            window.dispatchEvent(
+                new PointerEvent(`pointercancel`, {
+                    clientX: 100,
+                    bubbles: true
+                })
+            );
+        });
+        // Body style restored and the move listener is gone.
+        expect(document.body.style.userSelect).toBe(``);
+        const callsAfterCancel = onChange.mock.calls.length;
+        act(() => {
+            window.dispatchEvent(
+                new PointerEvent(`pointermove`, { clientX: 500, bubbles: true })
+            );
+        });
+        expect(onChange.mock.calls.length).toBe(callsAfterCancel);
+    });
+
+    it(`tears down an in-flight drag when unmounted mid-gesture`, () => {
+        const onChange = vi.fn();
+        const { container, unmount } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                currentTime={FROM}
+                onCurrentTimeChange={onChange}
+            />
+        );
+        act(() => {
+            getTrack(container).dispatchEvent(
+                new PointerEvent(`pointerdown`, {
+                    clientX: 100,
+                    button: 0,
+                    bubbles: true,
+                    cancelable: true
+                })
+            );
+        });
+        expect(document.body.style.userSelect).toBe(`none`);
+        unmount();
+        // Cleanup restored the body style...
+        expect(document.body.style.userSelect).toBe(``);
+        // ...and no listener fires callbacks on the unmounted tree.
+        const before = onChange.mock.calls.length;
+        act(() => {
+            window.dispatchEvent(
+                new PointerEvent(`pointermove`, { clientX: 700, bubbles: true })
+            );
+        });
+        expect(onChange.mock.calls.length).toBe(before);
+    });
+
+    it(`renders the playhead grip chip flush with the track top (no clipping translate)`, () => {
+        // The track is `overflow-hidden`; a chip translated upward would have
+        // its top third clipped into a flat-topped stub. Guard that the chip
+        // stays inside the track by never re-introducing the upward translate.
+        const { container } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                currentTime={FROM + 5 * 3600_000}
+                onCurrentTimeChange={vi.fn()}
+            />
+        );
+        const chip = container.querySelector(
+            `[data-slot="playhead-chip"]`
+        ) as HTMLElement | null;
+        expect(chip).toBeInTheDocument();
+        expect(chip!).not.toHaveClass(`-translate-y-1`);
+    });
+
+    it(`renders an interactive playhead hit zone that receives pointer events and is wider than the chip`, () => {
+        // The chip is only ~12px wide (`h-3 w-3`), which is hard to grab by
+        // touch. A transparent hit zone widens the grabbable area — but it is
+        // useless if it is `pointer-events-none`, since then a pointerdown on
+        // it never reaches the grip's `onPointerDown`. Guard both properties.
+        const { container } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                currentTime={FROM + 5 * 3600_000}
+                onCurrentTimeChange={vi.fn()}
+            />
+        );
+        const grip = container.querySelector(
+            `[data-slot="playhead-grip"]`
+        ) as HTMLElement;
+        // The hit zone is the last aria-hidden span inside the grip.
+        const hitZone = grip.querySelector(
+            `span[aria-hidden].w-8`
+        ) as HTMLElement | null;
+        expect(hitZone).toBeInTheDocument();
+        expect(hitZone!).not.toHaveClass(`pointer-events-none`);
+        expect(hitZone!).toHaveClass(`-left-4`, `w-8`);
+    });
+
+    it(`does not render the playhead hit zone when the timeline is read-only`, () => {
+        // No onCurrentTimeChange / defaultCurrentTime => not interactive, so
+        // there is no drag affordance to widen.
+        const { container } = render(
+            <Timeline from={FROM} to={TO} currentTime={FROM + 5 * 3600_000} />
+        );
+        const grip = container.querySelector(
+            `[data-slot="playhead-grip"]`
+        ) as HTMLElement;
+        expect(grip.querySelector(`span[aria-hidden].w-8`)).toBeNull();
+    });
+
+    it(`widens an existing uncontrolled range when minViewRangeMs is raised at runtime`, () => {
+        // Uncontrolled, zoomed to a 1h window (thumb = 1h/10h * 1000 = 100px).
+        const { container, rerender } = render(
+            <Timeline
+                from={FROM}
+                to={TO}
+                defaultViewRange={{ from: FROM, to: FROM + 1 * 3600_000 }}
+            />
+        );
+        expect(getThumb(container).style.width).toBe(`100px`);
+        // Raising the minimum view span to 3h must re-clamp the existing
+        // zoomed-in range immediately, not wait for the next gesture.
+        rerender(
+            <Timeline
+                from={FROM}
+                to={TO}
+                defaultViewRange={{ from: FROM, to: FROM + 1 * 3600_000 }}
+                minViewRangeMs={3 * 3600_000}
+            />
+        );
+        // Thumb now reflects the widened 3h window: 3h/10h * 1000 = 300px.
+        expect(getThumb(container).style.width).toBe(`300px`);
     });
 });

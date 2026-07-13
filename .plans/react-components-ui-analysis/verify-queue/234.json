@@ -1,0 +1,12 @@
+{
+ "title": "Hardcoded English strings in the doc harness (aria-labels + loading text)",
+ "file": "src/examples/harness/docPage/BehaviourList.tsx:121",
+ "severity": "minor",
+ "category": "DOC",
+ "evidence": "BehaviourList.tsx:121 `aria-label={`Show test source: ${entry.testName}`}`, BehaviourList.tsx:186 `<span>Loading test source…</span>`, and renderInlineMarkup.tsx:77 `aria-label={`Open ${name} documentation`}` are user-facing (screen-reader and visible) strings that bypass the Translation system, while every sibling harness string (harness.enlarge, harness.enlargedNote, verifiedByLabel, …) is properly translated in both en-US.ts and de.ts. Violates rule 4 (aria-labels and loading messages are i18n surfaces).",
+ "recommendation": "Add keys under example.examples._harness (e.g. showTestSourceAriaLabel, loadingTestSource, openDocumentationAriaLabel with a {name} placeholder) in src/languages.ts + both language files, and consume them via MowsContext like the rest of the harness.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 234
+}

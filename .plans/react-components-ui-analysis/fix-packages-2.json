@@ -1,0 +1,428 @@
+[
+ {
+  "file": "00-lib-components-list-ResourceList.json",
+  "component": "lib/components/list/ResourceList",
+  "n": 13,
+  "counts": {
+   "minor": 12,
+   "info": 1
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "01-lib-lib.json",
+  "component": "lib/lib",
+  "n": 12,
+  "counts": {
+   "minor": 11,
+   "info": 1
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "02-lib-components-input-imageEditor.json",
+  "component": "lib/components/input/imageEditor",
+  "n": 11,
+  "counts": {
+   "minor": 10,
+   "info": 1
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "03-lib-components-input-emojiPicker.json",
+  "component": "lib/components/input/emojiPicker",
+  "n": 11,
+  "counts": {
+   "minor": 10,
+   "info": 1
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "04-lib-components-chat-Chat.json",
+  "component": "lib/components/chat/Chat",
+  "n": 10,
+  "counts": {
+   "info": 2,
+   "minor": 8
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "05-lib-components-files-fileViewer.json",
+  "component": "lib/components/files/fileViewer",
+  "n": 10,
+  "counts": {
+   "minor": 8,
+   "info": 2
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "06-lib-components-dateTime-scheduler.json",
+  "component": "lib/components/dateTime/scheduler",
+  "n": 9,
+  "counts": {
+   "minor": 8,
+   "info": 1
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "07-lib-components-console-consoleManager.json",
+  "component": "lib/components/console/consoleManager",
+  "n": 8,
+  "counts": {
+   "minor": 6,
+   "info": 2
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "08-lib-components-actions-keyboardShortcutEditor.json",
+  "component": "lib/components/actions/keyboardShortcutEditor",
+  "n": 6,
+  "counts": {
+   "minor": 6
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "09-lib-components-input-bundle-1.json",
+  "component": "lib/components/input (bundle 1)",
+  "n": 6,
+  "counts": {
+   "minor": 6
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "10-lib-components-dateTime-bundle-1.json",
+  "component": "lib/components/dateTime (bundle 1)",
+  "n": 6,
+  "counts": {
+   "minor": 4,
+   "info": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "11-lib-components-settings-bundle-1.json",
+  "component": "lib/components/settings (bundle 1)",
+  "n": 6,
+  "counts": {
+   "minor": 6
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "12-lib-components-console-bundle-1.json",
+  "component": "lib/components/console (bundle 1)",
+  "n": 6,
+  "counts": {
+   "minor": 5,
+   "info": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "13-lib-components-ui-bundle-1.json",
+  "component": "lib/components/ui (bundle 1)",
+  "n": 6,
+  "counts": {
+   "minor": 5,
+   "info": 1
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "14-lib-components-appShell-historyPanel.json",
+  "component": "lib/components/appShell/historyPanel",
+  "n": 5,
+  "counts": {
+   "minor": 5
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "15-lib-components-ui-sidebar.json",
+  "component": "lib/components/ui/sidebar",
+  "n": 5,
+  "counts": {
+   "minor": 5
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "16-src-examples-harness.json",
+  "component": "src/examples/harness",
+  "n": 5,
+  "counts": {
+   "minor": 4,
+   "info": 1
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "17-package-json.json",
+  "component": "package.json",
+  "n": 5,
+  "counts": {
+   "minor": 3,
+   "info": 2
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "18-lib-components-map-bundle-1.json",
+  "component": "lib/components/map (bundle 1)",
+  "n": 5,
+  "counts": {
+   "minor": 5
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "19-lib-components-ui-bundle-2.json",
+  "component": "lib/components/ui (bundle 2)",
+  "n": 5,
+  "counts": {
+   "minor": 3,
+   "info": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "20-src-bundle-1.json",
+  "component": "src (bundle 1)",
+  "n": 5,
+  "counts": {
+   "minor": 4,
+   "info": 1
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "21-lib-components-input-buttonSelect.json",
+  "component": "lib/components/input/buttonSelect",
+  "n": 4,
+  "counts": {
+   "minor": 4
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "22-lib-components-input-timeline.json",
+  "component": "lib/components/input/timeline",
+  "n": 4,
+  "counts": {
+   "minor": 3,
+   "info": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "23-lib-components-dateTime-timeline.json",
+  "component": "lib/components/dateTime/timeline",
+  "n": 4,
+  "counts": {
+   "minor": 4
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "24-lib-components-ui-steps.json",
+  "component": "lib/components/ui/steps",
+  "n": 4,
+  "counts": {
+   "minor": 3,
+   "info": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "25-lib-main-ts.json",
+  "component": "lib/main.ts",
+  "n": 4,
+  "counts": {
+   "minor": 4
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "26-lib-components-input-colorCurves.json",
+  "component": "lib/components/input/colorCurves",
+  "n": 3,
+  "counts": {
+   "minor": 3
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "27-lib-components-input-searchSelectPicker.json",
+  "component": "lib/components/input/searchSelectPicker",
+  "n": 3,
+  "counts": {
+   "minor": 3
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "28-lib-components-settings-languagePicker.json",
+  "component": "lib/components/settings/languagePicker",
+  "n": 3,
+  "counts": {
+   "minor": 3
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "29-lib-components-files-lyrics.json",
+  "component": "lib/components/files/lyrics",
+  "n": 3,
+  "counts": {
+   "minor": 3
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "30-lib-components-files-audioPlayer.json",
+  "component": "lib/components/files/audioPlayer",
+  "n": 3,
+  "counts": {
+   "minor": 3
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "31-lib-components-appShell-globalContextMenu.json",
+  "component": "lib/components/appShell/globalContextMenu",
+  "n": 3,
+  "counts": {
+   "minor": 2,
+   "info": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "32-lib-components-appShell-modalHandler.json",
+  "component": "lib/components/appShell/modalHandler",
+  "n": 3,
+  "counts": {
+   "minor": 3
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "33-lib-components-code-codeViewer.json",
+  "component": "lib/components/code/codeViewer",
+  "n": 3,
+  "counts": {
+   "minor": 3
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "34-lib-components-navigation-bundle-1.json",
+  "component": "lib/components/navigation (bundle 1)",
+  "n": 3,
+  "counts": {
+   "minor": 3
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "35-lib-components-code-bundle-1.json",
+  "component": "lib/components/code (bundle 1)",
+  "n": 3,
+  "counts": {
+   "minor": 2,
+   "info": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "36-lib-components-identity-bundle-1.json",
+  "component": "lib/components/identity (bundle 1)",
+  "n": 3,
+  "counts": {
+   "minor": 3
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "37-lib-components-appShell-bundle-1.json",
+  "component": "lib/components/appShell (bundle 1)",
+  "n": 3,
+  "counts": {
+   "info": 1,
+   "minor": 2
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "38-lib-components-actions-actionDisplay.json",
+  "component": "lib/components/actions/actionDisplay",
+  "n": 2,
+  "counts": {
+   "minor": 1,
+   "info": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "39-lib-components-files-bundle-1.json",
+  "component": "lib/components/files (bundle 1)",
+  "n": 2,
+  "counts": {
+   "minor": 2
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "40-lib-components-input-bundle-2.json",
+  "component": "lib/components/input (bundle 2)",
+  "n": 1,
+  "counts": {
+   "minor": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "41-lib-components-utils-errorBoundary.json",
+  "component": "lib/components/utils/errorBoundary",
+  "n": 1,
+  "counts": {
+   "minor": 1
+  },
+  "sharedRisk": true
+ },
+ {
+  "file": "42-CLAUDE-md-CLAUDE-md.json",
+  "component": "CLAUDE.md/CLAUDE.md",
+  "n": 1,
+  "counts": {
+   "minor": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "43-e2e-last-run-sizes-json.json",
+  "component": "e2e/last-run-sizes.json",
+  "n": 1,
+  "counts": {
+   "minor": 1
+  },
+  "sharedRisk": false
+ },
+ {
+  "file": "44-vite-plugins-fileIconsVirtual-ts.json",
+  "component": "vite-plugins/fileIconsVirtual.ts",
+  "n": 1,
+  "counts": {
+   "minor": 1
+  },
+  "sharedRisk": false
+ }
+]

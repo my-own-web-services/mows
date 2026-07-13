@@ -1,0 +1,12 @@
+{
+ "title": "Worker and its full-resolution pixel cache are never released — ~170 MB retained after the editor unmounts",
+ "file": "lib/components/input/imageEditor/editEngineClient.ts:296",
+ "severity": "major",
+ "category": "PERF",
+ "evidence": "`disposeEditEngine` exists (editEngineClient.ts:296-308) but a repo-wide grep finds zero callers; ImageEditor has no unmount cleanup for the engine. After the editor closes, the module-global worker stays alive holding the full-res RGBA (`sourceBytes`, ~170 MB for 42 MP) plus the scaled copy (editEngine.worker.ts:78-84) for the rest of the page's lifetime — e.g. after closing the demo's editor dialog. There is also no `clearSource` message to drop just the pixels while keeping the warmed wasm.",
+ "recommendation": "On ImageEditor unmount (with a refcount if multiple instances may share the worker), either call `disposeEditEngine()` or send a new `clearSource` message so the worker frees `sourceBytes`/`scaledBytes` while keeping the wasm module warm.",
+ "source": "deep:imageEditor-core",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 244
+}

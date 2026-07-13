@@ -1,0 +1,16 @@
+{
+ "title": "No touch path for core interactions: zoom is wheel-only, brush resize is Alt/right-drag-only, pan needs middle button or Space",
+ "file": "lib/components/input/imageEditor/ImageEditor.tsx:1917",
+ "severity": "major",
+ "category": "UX",
+ "evidence": "Zoom exists only via `node.addEventListener(\"wheel\", onWheel, { passive: false })` (lines 1921-1925) — there are no zoom in/out buttons and no pinch-gesture handling (all overlays are `touch-none`, and the viewer pointer handlers only pan). On a touch device (tablet photo editing is a primary use case for this component) the user cannot zoom at all; brush/spot resize gestures require `e.altKey` (lines 1065, 1489) or a right button, both unavailable on touch; pan requires `e.button === 1` or Space or zoom>1 (line 1990). Rule 6/10: components must be usable across devices from 320px up.",
+ "recommendation": "Add pinch-to-zoom (two-pointer tracking on the viewer area) plus visible zoom +/- controls in the sidebar footer next to Reset zoom. The sliders already cover tool sizing on touch, so pinch-zoom and on-screen zoom buttons close most of the gap.",
+ "source": "deep:imageEditor-ux",
+ "mergedSources": [
+  "deep:imageEditor-core",
+  "deep:imageEditor-ux"
+ ],
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 250
+}

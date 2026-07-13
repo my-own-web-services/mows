@@ -1,0 +1,12 @@
+{
+ "title": "Terminal never enables or exposes xterm.js screenReaderMode — terminal output is invisible to screen readers",
+ "file": "lib/components/console/terminal/XtermTerminal.tsx:75",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`new Xterm({ fontFamily: FONT_FAMILY, fontSize, cursorBlink: true, convertEol: true, theme: themeColors, allowProposedApi: false })` (lines 75-82) omits `screenReaderMode`, and TerminalProps (Terminal.tsx:18-33) offers no way for a consumer to turn it on. Without screenReaderMode xterm renders to canvas only and maintains no accessibility tree/live region, so all terminal output is unreadable by assistive technology in every consumer (ConsoleManager panes included).",
+ "recommendation": "Add a `screenReaderMode?: boolean` prop threaded into the Xterm options (settable live via `term.options.screenReaderMode`), and consider defaulting it on when the user agent signals AT (or expose a global toggle via MowsContext settings, as VS Code does with its accessibility mode).",
+ "source": "a11y:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 66
+}

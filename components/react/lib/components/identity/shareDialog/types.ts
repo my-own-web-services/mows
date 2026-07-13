@@ -75,3 +75,76 @@ export interface ShareDialogSubmit {
     readonly actions: readonly string[];
     readonly effect: ShareEffect;
 }
+
+/**
+ * Every user-facing string the dialog renders. Defaults come from
+ * the mounting `<MowsProvider>`'s active locale (`t.shareDialog.*`);
+ * the component still accepts a `strings` prop for per-instance
+ * overrides, which win over both the context bundle and the English
+ * defaults — same precedence model as `<AudioPlayer>` / `<VideoViewer>`.
+ * Kept in this type-only module so `lib/lib/languages.ts` can pull the
+ * shape without dragging the React component into the language graph.
+ */
+export interface ShareDialogStrings {
+    titlePrefix: string;
+    /** Section heading above the subject tabs. */
+    subjectHeading: string;
+    subjectTabUser: string;
+    subjectTabUserGroup: string;
+    subjectTabPublic: string;
+    subjectTabServerMember: string;
+    subjectPickerPlaceholder: string;
+    subjectPickerEmpty: string;
+    subjectPickerTriggerEmpty: string;
+    publicCardTitle: string;
+    publicCardBody: string;
+    serverMemberCardTitle: string;
+    serverMemberCardBody: string;
+    actionsHeading: string;
+    effectHeading: string;
+    effectAllow: string;
+    effectDeny: string;
+    errorPickSubject: string;
+    errorPickAction: string;
+    /** Shown when the caller passes `subjects={[]}`. The dialog
+     * otherwise renders an empty tab bar with no picker — a silent
+     * footgun for a caller who forgot to fetch the share targets.
+     * Review R6 / QA-4. */
+    noSubjectsAvailable: string;
+    cancel: string;
+    submit: string;
+    submitting: string;
+}
+
+/** Canonical English copy. Referenced verbatim by the bundled en-US
+ * locale (`lib/lib/languages/en-US/default.ts`) so the two never
+ * drift, and used as the final fallback when the dialog renders
+ * outside a `<MowsProvider>`. */
+export const DEFAULT_SHARE_DIALOG_STRINGS: ShareDialogStrings = {
+    titlePrefix: `Share`,
+    subjectHeading: `Share with`,
+    subjectTabUser: `User`,
+    subjectTabUserGroup: `User group`,
+    subjectTabPublic: `Anyone with the link`,
+    subjectTabServerMember: `Anyone on this server`,
+    subjectPickerPlaceholder: `Search…`,
+    subjectPickerEmpty: `No match.`,
+    subjectPickerTriggerEmpty: `Pick one…`,
+    publicCardTitle: `Public access`,
+    publicCardBody:
+        `Anyone, signed in or not, gains the actions below. Use only when the resource is meant to be open to the internet.`,
+    serverMemberCardTitle: `Any signed-in user`,
+    serverMemberCardBody:
+        `Every authenticated member of this server gains the actions below. Anonymous visitors do not.`,
+    actionsHeading: `Grant`,
+    effectHeading: `Effect`,
+    effectAllow: `Allow`,
+    effectDeny: `Deny (override)`,
+    errorPickSubject: `Pick someone to share with.`,
+    errorPickAction: `Grant at least one action.`,
+    noSubjectsAvailable:
+        `Nothing to share with — no users, groups, or sentinels were supplied.`,
+    cancel: `Cancel`,
+    submit: `Share`,
+    submitting: `Sharing…`
+};

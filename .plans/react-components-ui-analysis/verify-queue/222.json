@@ -1,0 +1,12 @@
+{
+ "title": "Wildcard-Export \"./*\" macht jeden internen gehashten Chunk zur öffentlichen API; Deep-Imports von Komponenten laden zudem kein CSS",
+ "file": "package.json:49-52",
+ "severity": "minor",
+ "category": "DEP",
+ "evidence": "`\"./*\": { \"types\": \"./dist/*.d.ts\", \"import\": \"./dist/*.js\" }` erlaubt Imports wie `pkg/abap-CrvW7_qN` oder `pkg/shikiBridge-Bop_i3TP` — die Hashes ändern sich bei jedem Build, ein Consumer-Deep-Import auf einen Chunk bricht also beim nächsten `yalc push` still. Zweitens: libInjectCss injiziert den CSS-Import nur in dist/main.js (verifiziert: genau 1 Datei referenziert assets/main.css) — wer per Deep-Import `pkg/components/ui/button` lädt (was README.md:34 mit `pkg/lib/mowsContext/MowsContext` sogar vorlebt), bekommt eine komplett ungestylte Komponente, sofern er nicht separat `pkg/main.css` importiert; die exports-Map dokumentiert diesen Zusammenhang nicht.",
+ "recommendation": "Wildcard auf die kuratierten Pfade einschränken (z.B. `\"./components/*\"` und `\"./lib/*\"`) oder interne Chunks in ein Unterverzeichnis (chunks/) legen, das nicht exportiert wird. Im README beim Deep-Import-Beispiel explizit auf den nötigen `import \"@my-own-web-services/react-components/main.css\"` hinweisen (dort für den Barrel schon dokumentiert, Zeile 33).",
+ "source": "deps-bundle",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 222
+}

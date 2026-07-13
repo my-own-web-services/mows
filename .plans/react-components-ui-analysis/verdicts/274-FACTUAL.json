@@ -1,0 +1,7 @@
+{
+    "i": 274,
+    "lens": "FACTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified in current code: ResourceList.tsx:775-776 calls e.preventDefault() unconditionally on every keydown, and the handler is attached to the tabbable wrapper (ResourceList.tsx:967-968, tabIndex={0}). Tab keydown's default action (focus move) is cancelable, so once focus enters the wrapper it cannot leave via Tab/Shift+Tab — a textbook WCAG 2.1.2 keyboard trap. Row checkboxes (rowHandlers/Column.tsx:477) sit inside the wrapper with no stopPropagation, so their Space/Enter activation is also suppressed. handleCommonHotkeys' own preventDefault (line 769) confirms only handled keys were meant to be prevented. Keyboard users hit this on every ResourceList; critical stands."
+}

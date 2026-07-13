@@ -1,0 +1,12 @@
+{
+ "title": "Calendar freezes 'today' at mount — disableFuture boundary and year picker go stale across midnight",
+ "file": "lib/components/ui/calendar.tsx:34",
+ "severity": "minor",
+ "category": "REACT",
+ "evidence": "`const today = React.useMemo(() => new Date(), [])` (34) feeds `mergedDisabled` (`{ after: today }`, 37-46) and `currentYear` (35) which disables future years in the year picker (362). In a long-lived SPA (dashboards stay open for days) a calendar mounted before midnight keeps treating the new day as 'future' and disabled, so a user cannot pick today's date after midnight without remounting the component.",
+ "recommendation": "Recompute the boundary when the month view changes (derive inside mergedDisabled from `new Date()` on each evaluation keyed by currentMonth), or set up a timer/visibilitychange refresh for the day boundary.",
+ "source": "react:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 159
+}

@@ -1,0 +1,12 @@
+{
+ "title": "KeyboardShortcutEditor renders an unsubscribed mutable store and papers over it with forceUpdate() x4 — stale after external hotkey changes",
+ "file": "lib/components/actions/keyboardShortcutEditor/KeyboardShortcutEditor.tsx:130",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "The component reads `this.context.hotkeyManager.getHotkeysByActionId(...)` directly in render and calls `this.forceUpdate();` after each of its own mutations (lines 130, 151, 157, 219: handleSaveBinding, handleResetToDefault, handleResetAll, handleDeleteHotkey). HotkeyManager (lib/lib/mowsContext/HotkeyManager.tsx) exposes no subscribe/notify mechanism at all — `updateHotkey` just mutates `this.hotkeyConfig` and saves. So any hotkey change from OUTSIDE this component (undo of a settings change via the action manager, `REPLACE_SETTINGS_BLOB` JSON import in SettingsPanel, cross-tab sync, a second editor instance) leaves the PureComponent displaying stale shortcuts with no way to refresh.",
+ "recommendation": "Give HotkeyManager a subscribe(listener) API (mirroring SettingsManager.subscribe used by SettingsPanel's useSyncExternalStore), have the editor (and ActionDisplay) subscribe to it, and delete all four forceUpdate() calls.",
+ "source": "react:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 53
+}

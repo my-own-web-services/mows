@@ -1,6 +1,8 @@
 import { FileText, Mic, Paperclip, Send, Smile, Square, X } from "lucide-react";
 import {
     forwardRef,
+    lazy,
+    Suspense,
     useCallback,
     useEffect,
     useImperativeHandle,
@@ -13,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "../../ui/button";
 import { Textarea } from "../../ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover";
-import EmojiPicker from "../../input/emojiPicker/EmojiPicker";
+import type { EmojiPickerStrings } from "../../input/emojiPicker/types";
 import type {
     ChatAttachmentKind,
     ChatMessage,
@@ -22,8 +24,15 @@ import type {
     ChatUser
 } from "./types";
 
+// The emoji picker eagerly pulls the ~159 KB emoji dataset. Load it lazily so
+// chats that never enable the picker (or never open it) don't bundle or parse
+// the data — it is fetched on first open of the composer's emoji popover.
+const EmojiPicker = lazy(() => import(`../../input/emojiPicker/EmojiPicker`));
+
 interface ComposerProps {
     readonly strings: ChatStrings;
+    /** Localisation overrides forwarded to the embedded emoji picker. */
+    readonly emojiPickerStrings?: Partial<EmojiPickerStrings>;
     readonly placeholder?: string;
     readonly maxBodyLength?: number;
     readonly disabled?: boolean;
@@ -71,6 +80,7 @@ const voiceFilename = (mime: string): string => {
 const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
     const {
         strings,
+        emojiPickerStrings,
         placeholder,
         maxBodyLength,
         disabled,
@@ -86,6 +96,9 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
     const [value, setValue] = useState(``);
     const [staged, setStaged] = useState<ReadonlyArray<StagedFile>>([]);
     const [recording, setRecording] = useState(false);
+    // In-flight guard for an awaited `onSend`: keeps the composer inert (button
+    // disabled + Enter no-op) so a slow send (large upload) can't be fired twice.
+    const [sending, setSending] = useState(false);
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [error, setError] = useState(``);
     // Visually-hidden live-region text announcing recording start/stop to
@@ -94,11 +107,33 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const recorderRef = useRef<MediaRecorder | null>(null);
+    // The live mic MediaStream, kept so unmount can hard-stop its tracks even if
+    // the recorder never fired `onstop` (route change / panel close mid-record).
+    const streamRef = useRef<MediaStream | null>(null);
+    // Flipped on unmount so the recorder's async `onstop` doesn't setState /
+    // stage a file on an unmounted component.
+    const mountedRef = useRef(true);
     const idRef = useRef(0);
     // Keep the latest staged list for cleanup on unmount.
     const stagedRef = useRef<ReadonlyArray<StagedFile>>([]);
     stagedRef.current = staged;
-    useEffect(() => () => stagedRef.current.forEach((s) => URL.revokeObjectURL(s.url)), []);
+    // Single unmount cleanup: revoke staged object URLs AND stop any in-flight
+    // recording + its mic tracks so the browser's mic-in-use indicator can't
+    // stay on after Chat unmounts (privacy leak).
+    useEffect(
+        () => () => {
+            mountedRef.current = false;
+            stagedRef.current.forEach((s) => URL.revokeObjectURL(s.url));
+            try {
+                recorderRef.current?.stop();
+            } catch {
+                // Recorder may already be inactive — ignore.
+            }
+            streamRef.current?.getTracks().forEach((track) => track.stop());
+            streamRef.current = null;
+        },
+        []
+    );
 
     useImperativeHandle(
         ref,
@@ -162,6 +197,13 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
             setError(strings.microphoneUnavailable);
             return;
         }
+        // If the component unmounted while `getUserMedia` was pending, don't
+        // start a recorder — just release the tracks we were granted.
+        if (!mountedRef.current) {
+            stream.getTracks().forEach((track) => track.stop());
+            return;
+        }
+        streamRef.current = stream;
         const mime = [`audio/webm;codecs=opus`, `audio/webm`, `audio/mp4`].find((m) =>
             MediaRecorder.isTypeSupported(m)
         );
@@ -172,6 +214,10 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
         };
         recorder.onstop = () => {
             stream.getTracks().forEach((track) => track.stop());
+            streamRef.current = null;
+            // Post-unmount stop (cleanup fired): tracks are released above; skip
+            // any state update / file staging on the dead component.
+            if (!mountedRef.current) return;
             setRecording(false);
             setRecordingAnnouncement(strings.recordingStopped);
             const type = recorder.mimeType || `audio/webm`;
@@ -187,21 +233,35 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
     };
 
     const submit = useCallback(async () => {
-        if (recording) return;
+        // Drop concurrent sends: while a previous `onSend` is still awaiting,
+        // a second Enter/click must not re-fire it (duplicate message / upload).
+        if (recording || sending) return;
         const body = value.trim();
         const files = staged.map((s) => s.file);
         if (body.length === 0 && files.length === 0) return;
-        await onSend({
-            body,
-            replyToId: replyTo?.id,
-            files: files.length > 0 ? files : undefined
-        });
+        setSending(true);
+        // Surface a failed send instead of letting the consumer's rejected
+        // `onSend` promise become an unhandled rejection. The draft + staged
+        // files are intentionally kept so the user can retry without retyping.
+        try {
+            await onSend({
+                body,
+                replyToId: replyTo?.id,
+                files: files.length > 0 ? files : undefined
+            });
+        } catch {
+            setError(strings.sendFailedComposer);
+            return;
+        } finally {
+            setSending(false);
+        }
+        setError(``);
         setValue(``);
         setStaged((prev) => {
             prev.forEach((s) => URL.revokeObjectURL(s.url));
             return [];
         });
-    }, [onSend, recording, replyTo?.id, staged, value]);
+    }, [onSend, recording, sending, replyTo?.id, staged, strings.sendFailedComposer, value]);
 
     const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === `Enter` && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -228,25 +288,31 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
     // restore focus + caret just after it so users can keep typing / picking.
     const insertEmoji = useCallback(
         (emoji: string) => {
-            setValue((current) => {
-                const ta = textareaRef.current;
-                const start = ta?.selectionStart ?? current.length;
-                const end = ta?.selectionEnd ?? current.length;
-                const next = current.slice(0, start) + emoji + current.slice(end);
-                if (maxBodyLength !== undefined && next.length > maxBodyLength) return current;
-                requestAnimationFrame(() => {
-                    const pos = start + emoji.length;
-                    ta?.focus();
-                    try {
-                        ta?.setSelectionRange(pos, pos);
-                    } catch {
-                        // setSelectionRange can throw on a detached node — ignore.
-                    }
-                });
-                return next;
+            // Compute the next value up front — the setValue updater must stay
+            // pure, so the focus/caret side effect is scheduled OUTSIDE it (React
+            // may invoke updaters more than once, e.g. StrictMode dev mode).
+            const ta = textareaRef.current;
+            // Read the live caret from the DOM so rapid successive picks (the
+            // popover stays open) insert at the right offset.
+            const current = ta?.value ?? value;
+            const start = ta?.selectionStart ?? current.length;
+            const end = ta?.selectionEnd ?? current.length;
+            const next = current.slice(0, start) + emoji + current.slice(end);
+            // Reject before scheduling anything so a length-capped no-op does not
+            // steal focus or move the caret.
+            if (maxBodyLength !== undefined && next.length > maxBodyLength) return;
+            setValue(next);
+            const pos = start + emoji.length;
+            requestAnimationFrame(() => {
+                ta?.focus();
+                try {
+                    ta?.setSelectionRange(pos, pos);
+                } catch {
+                    // setSelectionRange can throw on a detached node — ignore.
+                }
             });
         },
-        [maxBodyLength]
+        [maxBodyLength, value]
     );
 
     const nothingToSend = value.trim().length === 0 && staged.length === 0;
@@ -332,7 +398,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                                 size={`icon-xs`}
                                 onClick={() => removeStaged(item.id)}
                                 aria-label={strings.removeAttachment}
-                                className={`border-border absolute -top-1.5 -right-1.5 size-5 rounded-full border shadow-sm`}
+                                className={`border-border absolute -top-1.5 -end-1.5 size-5 rounded-full border shadow-sm`}
                             >
                                 <X className={`size-3`} />
                             </Button>
@@ -403,7 +469,19 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                         >
                             {/* Stays open across picks so several emoji can be
                                 inserted in one go; closes on Escape / outside. */}
-                            <EmojiPicker onSelect={insertEmoji} onClose={() => setEmojiOpen(false)} />
+                            <Suspense
+                                fallback={
+                                    <div
+                                        className={`bg-muted/40 h-80 w-72 animate-pulse rounded-md`}
+                                    />
+                                }
+                            >
+                                <EmojiPicker
+                                    onSelect={insertEmoji}
+                                    onClose={() => setEmojiOpen(false)}
+                                    strings={emojiPickerStrings}
+                                />
+                            </Suspense>
                         </PopoverContent>
                     </Popover>
                 )}
@@ -422,11 +500,12 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                 <Button
                     type={`button`}
                     onClick={() => void submit()}
-                    disabled={disabled || recording || nothingToSend}
+                    disabled={disabled || recording || sending || nothingToSend}
                     size={`icon`}
                     data-testid={`chat-composer-send`}
                     aria-label={strings.sendButton}
                     title={strings.sendButton}
+                    aria-busy={sending}
                 >
                     <Send />
                 </Button>

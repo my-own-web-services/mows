@@ -1,0 +1,7 @@
+{
+    "i": 226,
+    "lens": "CONTEXTUAL",
+    "isReal": false,
+    "adjustedSeverity": "info",
+    "reasoning": "Refuted against current state: the rafgraph SPA fallback is fully implemented and live. The org Pages site-root 404.html (verified via curl) rewrites /mows-react-components/<deep> to /?/<deep>; components/react/index.html:20-37 decodes it back via history.replaceState before React boots; App.tsx:178 reads window.location.pathname on mount. Live check: curl of /mows-react-components/Button returns the redirect script as body — the 404 STATUS cited as evidence is inherent to the rafgraph pattern and browsers still land on the correct page. Deep links work; only residual nit is the 404 status for crawlers, an accepted pattern limitation."
+}

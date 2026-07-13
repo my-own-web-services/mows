@@ -1,0 +1,12 @@
+{
+ "title": "Steps context value recreated every render and cloneElement prop injection silently misnumbers wrapped Steps",
+ "file": "lib/components/ui/steps.tsx:123",
+ "severity": "info",
+ "category": "REACT",
+ "evidence": "`<StepsContext.Provider value={{ orientation, current, mode, endAlignment }}>` (123) allocates a new context value per render (low impact here since children are re-cloned anyway at 135-141), and the `React.cloneElement(child, { index, isFirst, isLast })` injection only works for direct `<Step>` children: a Step wrapped in any intermediate component receives the injected props on the wrapper, and the inner Step falls back to `index = 0 / isFirst = false / isLast = false` — wrong number, connectors drawn on both ends — with no dev warning.",
+ "recommendation": "Memoize the context value; either document the direct-children contract with a dev-mode warning for non-Step elements, or derive index/first/last via an item-registration context so wrappers work.",
+ "source": "react:ui-primitives",
+ "status": "unverified",
+ "finalSeverity": "info",
+ "i": 161
+}

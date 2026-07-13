@@ -40,6 +40,17 @@ export const collectDefaults = (children: React.ReactNode): number[] | null => {
   return sizes.map((value) => value ?? filler)
 }
 
+// A double-click reset must only run when the collected default layout has one
+// entry per live panel. collectDefaults only sees direct <ResizablePanel>
+// children, so a panel wrapped in a Fragment/component is invisible and the
+// array comes out short — handing react-resizable-panels a wrong-length layout
+// makes it reject/misapply the reset. Exported so the guard is unit-testable
+// (finding 160).
+export const isResetLayoutSafe = (
+  defaults: number[] | null,
+  livePanelCount: number
+): defaults is number[] => defaults !== null && defaults.length === livePanelCount
+
 const ResizablePanelGroup = ({
   className,
   children,
@@ -53,7 +64,28 @@ const ResizablePanelGroup = ({
     () => ({
       hasDefaults,
       resetLayout: () => {
-        if (defaults) groupRef.current?.setLayout(defaults)
+        const group = groupRef.current
+        if (!defaults || !group) return
+        // Validate the collected defaults against the live panel count and bail
+        // (warning in dev) on mismatch instead of silently misbehaving.
+        const current = group.getLayout()
+        // Capture the count before the type-guard: a `false` result narrows
+        // `defaults` (already `number[]` here) to `never` in this branch, so
+        // reading `.length` off it afterwards would not type-check.
+        const declaredCount = defaults.length
+        if (!isResetLayoutSafe(defaults, current.length)) {
+          if (process.env.NODE_ENV !== `production`) {
+            console.warn(
+              `[ResizablePanelGroup] Skipping double-click reset: collected ` +
+                `${declaredCount} default size(s) but the group has ` +
+                `${current.length} panel(s). collectDefaults only detects direct ` +
+                `<ResizablePanel> children — panels wrapped in a Fragment or an ` +
+                `intermediate component are invisible to it.`
+            )
+          }
+          return
+        }
+        group.setLayout(defaults)
       },
     }),
     [defaults, hasDefaults]

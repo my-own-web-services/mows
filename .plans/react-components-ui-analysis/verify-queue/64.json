@@ -1,0 +1,12 @@
+{
+ "title": "ConsoleManager tab reorder/move is drag-and-drop only — no keyboard alternative",
+ "file": "lib/components/console/consoleManager/ConsoleManager.tsx:602",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "`moveTab` (lines 663-733) is reachable exclusively through the HTML5 DnD chain `handleDragStart`/`handleRowDragOver`/`handleDrop` (lines 602-745) wired to `draggable={!renaming}` (line 818). The context menu offers only Rename/Split Terminal/Kill Terminal (lines 948-973) — there is no keyboard or menu path to reorder a tab within a group or move it to another group. Project rule 6 requires keyboard alternatives to drag interactions.",
+ "recommendation": "Add keyboard reordering (e.g. Alt+ArrowUp/ArrowDown to move the focused tab before/after its neighbor, matching the drop-position semantics of moveTab) and/or 'Move up'/'Move down'/'Move to new group' context-menu items that call moveTab directly.",
+ "source": "a11y:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 64
+}

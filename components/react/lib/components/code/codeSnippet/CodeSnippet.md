@@ -37,7 +37,7 @@ Monaco's CSS rules scope correctly. The current theme comes from
 ## Examples
 
 The blocks below mirror `src/examples/codeSnippet/<Mode>.tsx` and render
-through `<ExamplePage>` on the demo page.
+through `<ExampleCard>` inside the CodeSnippet `<DocPage>`.
 
 ### Multi-line block — `Block`
 

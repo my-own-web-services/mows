@@ -1,0 +1,12 @@
+{
+ "title": "KeyComboRecorder creates a keyboard trap while recording — Tab/Enter/Space/Escape are all swallowed, so recording can only be stopped with a mouse",
+ "file": "lib/components/actions/keyComboRecorder/KeyComboRecorder.tsx:79",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "While `recording`, a window-level capture listener runs for every non-modifier key: `event.preventDefault(); event.stopPropagation();` (lines 79-80, registered with `{ capture: true }` at lines 100-101). A keyboard user who starts recording via the Start button can no longer Tab to the Stop button, and Enter/Space on the still-focused button are captured and recorded as combos instead of activating it. There is no Escape hatch (Escape is itself recorded). This is a WCAG 2.1.2 'No Keyboard Trap' violation. Additionally, captured combos are appended to a plain `<ul>` (line 137) with no aria-live, so screen-reader users get no feedback that anything was recorded.",
+ "recommendation": "Reserve a documented escape key (e.g. double-Escape or Escape while recording stops recording instead of being captured — same pattern browsers/VS Code use for shortcut recorders) and announce it in the hint text. Add `aria-live=\"polite\"` (or a visually-hidden live region) for newly captured combos.",
+ "source": "a11y:datetime-settings-actions",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 31
+}

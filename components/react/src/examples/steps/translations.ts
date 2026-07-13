@@ -70,6 +70,7 @@ export interface StepsTranslation {
         endAlignmentCenter: string;
         loadingIndeterminate: string;
         loadingDeterminate: string;
+        onClickIsButton: string;
       };
     };
     rtl: DocSectionBody;
@@ -179,6 +180,7 @@ export const stepsEn: StepsTranslation = {
         endAlignmentCenter: `With endAlignment="center" every step's label is centered under its indicator, including the first and last.`,
         loadingIndeterminate: `Passing loading on a <Step> wraps the indicator in an indeterminate spinner ring.`,
         loadingDeterminate: `Passing loading={n} (0–100, clamped) wraps the indicator in a determinate progress ring exposed as role="progressbar" with aria-valuenow.`,
+        onClickIsButton: `A <Step> with an onClick renders its content inside a real <button>, so it is focusable and keyboard-operable (Enter / Space) with a visible focus ring.`,
       },
     },
     rtl: {
@@ -294,6 +296,7 @@ export const stepsDe: StepsTranslation = {
         endAlignmentCenter: `Mit endAlignment="center" ist das Label jedes Schritts unter seinem Indikator zentriert — auch das erste und das letzte.`,
         loadingIndeterminate: `loading auf einem <Step> umrahmt den Indikator mit einem unbestimmten Spinner-Ring.`,
         loadingDeterminate: `loading={n} (0–100, geklemmt) umrahmt den Indikator mit einem Fortschrittsring, der als role="progressbar" mit aria-valuenow exponiert wird.`,
+        onClickIsButton: `Ein <Step> mit onClick rendert seinen Inhalt in einem echten <button>, ist also fokussierbar und per Tastatur bedienbar (Enter / Leertaste) mit sichtbarem Fokusring.`,
       },
     },
     rtl: {

@@ -1,0 +1,82 @@
+{
+ "component": "lib/components/console (bundle 1)",
+ "sharedRisk": false,
+ "counts": {
+  "minor": 5,
+  "info": 1
+ },
+ "findings": [
+  {
+   "title": "LogView has no log semantics or live region and an icon-only clear button without aria-label",
+   "file": "lib/components/console/logView/LogView.tsx:104",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "New lines are appended to a plain `<ul>` inside ScrollArea (lines 115-138) with no `role=\"log\"`/`aria-live`, so appended output is never announced and the widget has no landmark identity. The clear affordance is `<Button variant={`ghost`} size={`sm`} onClick={onClear} title={placeholders?.clear ?? `Clear log`}><Trash2 .../></Button>` (lines 104-111) — icon-only with only a `title` fallback for its accessible name (and the Trash2 icon lacks aria-hidden, unlike the rest of the codebase's convention).",
+   "recommendation": "Put `role=\"log\"` (implicit aria-live=polite) on the scrollable line container, add an explicit `aria-label` to the clear button (reusing the same string as title), and mark the Trash2 icon aria-hidden.",
+   "source": "a11y:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 70
+  },
+  {
+   "title": "LogView icon-only clear button uses text-button size `sm` instead of an icon size, title-attr instead of Tooltip",
+   "file": "lib/components/console/logView/LogView.tsx:104",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "`<Button variant={`ghost`} size={`sm`} onClick={onClear} title={...}><Trash2 className={`h-4 w-4`} /></Button>` — `sm` is `h-8 rounded-md px-3 text-xs` (button.tsx:24), giving an icon-only control asymmetric text-button padding instead of the square `icon-sm` (`size-8`) used by every sibling toolbar (AudioPlayer, ConsoleManager, VideoViewer ControlBar). It also relies on the native `title` attribute instead of the library Tooltip primitive and has no explicit aria-label, breaking visual and interaction consistency across toolbars.",
+   "recommendation": "Use `size={`icon-sm`}` with `aria-label={placeholders?.clear ?? t.clear}` and wrap in the ui Tooltip like AudioPlayer's control buttons; drop the manual `h-4 w-4` (icon sizing comes from the button size variant).",
+   "source": "visual:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 81
+  },
+  {
+   "title": "MachineMonitor/VncMonitor remote screen has no accessible name, role, or connection-state announcement",
+   "file": "lib/components/console/machineMonitor/VncMonitor.tsx:54",
+   "severity": "minor",
+   "category": "A11Y",
+   "evidence": "The monitor root is a bare `<div style={style} className={cn(`MachineMonitor bg-card relative ...`)}>` (lines 54-60) wrapping the noVNC canvas — no role/aria-label identifies it as a remote-machine screen, and connect/disconnect/security-failure transitions (onConnect/onDisconnect/onSecurityFailure, lines 90-92) produce no live-region text for AT. The Suspense Fallback (MachineMonitor.tsx:63-82) sets `aria-busy` but has no role=\"status\" and renders an empty box when `loadingLabel` is omitted.",
+   "recommendation": "Add `role=\"region\"` (or `application` for the interactive mode) with a translated aria-label like 'Remote machine screen' to the root, expose a visually-hidden `role=\"status\"` live region reflecting connected/disconnected/failed states, and give the Fallback `role=\"status\"` with a default translated loading label.",
+   "source": "a11y:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 73
+  },
+  {
+   "title": "MachineMonitor loading fallback is a blank box by default and there is no disconnected/error state",
+   "file": "lib/components/console/machineMonitor/MachineMonitor.tsx:63",
+   "severity": "minor",
+   "category": "UX",
+   "evidence": "The Suspense `Fallback` renders `{label}` where `label={props.loadingLabel}` (lines 71-92) — `loadingLabel` has no default, so consumers that don't pass it get an empty bordered card with zero loading affordance (the sibling Terminal fallback at Terminal.tsx:51 at least pulses via `animate-pulse`). After mount, VncMonitor.tsx renders only the canvas: when the socket drops or `onSecurityFailure` fires, the component paints nothing itself — the user sees a silent blank/frozen rectangle (rule 8: loading = skeleton, error = text).",
+   "recommendation": "Give the fallback a skeleton treatment consistent with Terminal (motion-safe pulse) plus a translated default label, and track connect/disconnect/security-failure in VncMonitor state to overlay a text-based 'Disconnected — retrying…' / error message with the retryDuration countdown.",
+   "source": "visual:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 80
+  },
+  {
+   "title": "XtermTerminal mutates document.body during render via resolveCssVar in a useState initializer",
+   "file": "lib/components/console/terminal/XtermTerminal.tsx:52",
+   "severity": "minor",
+   "category": "REACT",
+   "evidence": "`const [themeColors, setThemeColors] = React.useState<ITheme>(() => buildXtermTheme(codeTheme));` (52-54) runs during the render phase, and buildXtermTheme → resolveCssVar (19-28) does `document.body.appendChild(probe)` + `getComputedStyle(probe)` + `removeChild` — three times (background, foreground, selection). Render-phase side effects violate React's purity contract: StrictMode double-invokes initializers (six DOM mutations + forced style recalcs per mount) and concurrent rendering may run renders that are later discarded. getComputedStyle on a freshly attached node also forces synchronous style recalculation during render.",
+   "recommendation": "Move the initial theme resolution into the mount effect (initialize state to a static fallback ITheme, then `setThemeColors(buildXtermTheme(codeTheme))` alongside the existing theme effect), or memoize resolveCssVar results per CSS variable so the probe runs at most once outside render.",
+   "source": "react:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "minor",
+   "i": 94
+  },
+  {
+   "title": "Initial fit() rAF in the xterm bootstrap effect is never cancelled on unmount",
+   "file": "lib/components/console/terminal/XtermTerminal.tsx:89",
+   "severity": "info",
+   "category": "REACT",
+   "evidence": "`requestAnimationFrame(() => { try { fit.fit(); } catch {...} })` (89-95) is scheduled in the mount effect but the cleanup (125-132) only disconnects the ResizeObserver, disposes the listeners and `term.dispose()` — the rAF id is not stored or cancelled. On a fast mount/unmount cycle (e.g. StrictMode, or a ConsoleManager tab closed immediately) the callback fires against a disposed terminal; today it is swallowed by the try/catch, but it silently relies on xterm throwing rather than misbehaving after dispose.",
+   "recommendation": "Store the rAF id and `cancelAnimationFrame(id)` in the effect cleanup, mirroring the pattern already used in the theme effect (lines 157-171).",
+   "source": "react:files-chat-list-console",
+   "status": "confirmed",
+   "finalSeverity": "info",
+   "i": 96
+  }
+ ]
+}

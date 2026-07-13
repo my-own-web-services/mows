@@ -1,0 +1,12 @@
+{
+ "title": "Logging defaults ship HotkeyManager DEBUG noise to production, and unparseable stacks silently drop even ERROR logs",
+ "file": "lib/lib/logging.ts:11",
+ "severity": "minor",
+ "category": "FW",
+ "evidence": "`static fileFilter = { HotkeyManager: `DEBUG` }` is the shipped default while defaultLevel is ERROR — every consumer app logs `Hotkey pressed: ... triggering action ...` groupCollapsed noise for each hotkey press in production. Worse, private log() calls getCallerInfo() BEFORE the level check (line 88: `const caller = this.getCallerInfo(); if (!caller) return;`), so (a) an Error().stack is constructed and regex-parsed on every log call even when filtered out, and (b) if `stackLines[4]` doesn't match the regex (the index is Chrome-stack-specific; Firefox/Safari stacks have no 'Error' header line, minified bundles reshape frames), the log — including log.error — is silently discarded. File filtering also matches minified chunk names in prod, making the filter behaviour unpredictable.",
+ "recommendation": "Remove the HotkeyManager:DEBUG default (it is a leftover dev filter), run shouldLog before getCallerInfo, and fall back to logging WITHOUT caller info when the stack can't be parsed instead of returning.",
+ "source": "framework-arch",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 211
+}

@@ -11,15 +11,28 @@ export {
 } from "./components/actions/keyComboRecorder/KeyComboRecorder";
 
 export { default as CommandPalette } from "./components/appShell/commandPalette/CommandPalette";
+export { default as DevToolsPanel } from "./components/appShell/devTools/DevToolsPanel";
+export type { DevToolsConfig, DevToolsRunnable } from "./lib/mowsContext/devTools";
 export { default as GlobalContextMenu } from "./components/appShell/globalContextMenu/GlobalContextMenu";
 export { default as HistoryPanel } from "./components/appShell/historyPanel/HistoryPanel";
 export { default as ModalHandler } from "./components/appShell/modalHandler/ModalHandler";
+export type { ModalEntry } from "./components/appShell/modalHandler/ModalHandler";
+export {
+    requestConfirm,
+    requestAlert,
+    requestPrompt
+} from "./components/appShell/modalHandler/imperativeRequests";
 export {
     default as PrimaryMenu,
     type PrimaryMenuPosition,
     type PrimaryMenuProps,
     type PrimaryMenuUser
 } from "./components/appShell/primaryMenu/PrimaryMenu";
+
+export {
+    default as ErrorBoundary,
+    type ErrorBoundaryProps
+} from "./components/utils/errorBoundary/ErrorBoundary";
 
 export { default as CodeThemePicker } from "./components/code/codeThemePicker/CodeThemePicker";
 export {
@@ -48,7 +61,10 @@ export {
 } from "./components/console/logView/LogView";
 export {
     default as MachineMonitor,
+    DEFAULT_MACHINE_MONITOR_LABELS,
+    DEFAULT_MACHINE_MONITOR_LOADING_LABEL,
     type MachineMonitorHandle,
+    type MachineMonitorLabels,
     type MachineMonitorProps
 } from "./components/console/machineMonitor/MachineMonitor";
 export {
@@ -90,6 +106,7 @@ export {
 } from "./components/dateTime/dateTimePicker/TimezoneSelector";
 export {
     useDateTimePicker,
+    type DateTimePickerInputError,
     type UseDateTimePickerOptions,
     type UseDateTimePickerReturn
 } from "./components/dateTime/dateTimePicker/useDateTimePicker";
@@ -100,6 +117,7 @@ export {
 export {
     useDateTimeRangePicker,
     type DateTimeRange,
+    type DateTimeRangeInputError,
     type UseDateTimeRangePickerOptions,
     type UseDateTimeRangePickerReturn
 } from "./components/dateTime/dateTimeRangePicker/useDateTimeRangePicker";
@@ -120,6 +138,52 @@ export type {
     WeekStart
 } from "./components/dateTime/scheduler/types";
 export {
+    default as FloorplanEditor,
+    type FloorplanEditorProps
+} from "./components/editor/floorplanEditor/FloorplanEditor";
+export type {
+    BackgroundImage,
+    CustomElement,
+    CustomElementDefinition,
+    CustomElementField,
+    DoorElement,
+    FixtureElement,
+    FloorplanChange,
+    FloorplanDocument,
+    FloorplanElement,
+    FloorplanElementKind,
+    FloorplanLevel,
+    OpeningElement,
+    StairsElement,
+    Vec2 as FloorplanVec2,
+    WallAnchor,
+    WallElement,
+    WindowElement,
+    ZoneElement
+} from "./components/editor/floorplanEditor/types";
+export {
+    applyCommand as applyFloorplanCommand,
+    buildRemoveElements as buildFloorplanRemoveElements,
+    invertCommand as invertFloorplanCommand,
+    type FloorplanCommand
+} from "./components/editor/floorplanEditor/commands";
+export {
+    cloneElements as cloneFloorplanElements,
+    createDocument as createFloorplanDocument,
+    createLevel as createFloorplanLevel,
+    newId as newFloorplanId,
+    normalizeDocument as normalizeFloorplanDocument,
+    roundM as roundFloorplanMetres
+} from "./components/editor/floorplanEditor/document";
+export {
+    computeWallSolidRuns,
+    findNearestWall,
+    getOpeningPlacement,
+    projectPointToWall,
+    type OpeningPlacement,
+    type WallRun
+} from "./components/editor/floorplanEditor/geometry/wallGeometry";
+export {
     Timeline,
     type TimelineEvent,
     type TimelineLabels,
@@ -137,15 +201,17 @@ export {
     buildOpeningHoursStatus,
     buildOpeningHoursWeek,
     parseOsmOpeningHours,
-    parseOsmOpeningHoursSchedule,
-    type OpeningHoursDay,
-    type OpeningHoursInterval,
-    type OpeningHoursSchedule,
-    type OpeningHoursStatus,
-    type OpeningHoursStrings,
-    type OpeningHoursTone,
-    type OpeningHoursVariant,
-    type OpeningHoursWeek
+    parseOsmOpeningHoursSchedule
+} from "./components/dateTime/openingHours/parse";
+export type {
+    OpeningHoursDay,
+    OpeningHoursInterval,
+    OpeningHoursSchedule,
+    OpeningHoursStatus,
+    OpeningHoursStrings,
+    OpeningHoursTone,
+    OpeningHoursVariant,
+    OpeningHoursWeek
 } from "./components/dateTime/openingHours/types";
 
 export {
@@ -274,6 +340,50 @@ export {
     sampleCurve,
     type ColorCurvePoint
 } from "./components/input/colorCurves/curveMath";
+export {
+    type ImageEdits,
+    type CensorRegion,
+    type BrushStroke,
+    type HealSpot,
+    type CropRect,
+    type RegionPivot,
+    type CurvesValue
+} from "./components/input/imageEditor/types";
+export {
+    DEFAULT_IMAGE_EDITOR_STRINGS,
+    type ImageEditorStrings
+} from "./components/input/imageEditor/strings";
+// Only the image-data-level entry points a consumer would plausibly reuse
+// (auto-straighten detection + a full-adjustment pass over an ImageData) are
+// public. The pixel-level primitives (`fillBlackRect`, `boxBlurRect`,
+// `blurRadiusPx`, `revealSpotsHighPass`, `coverScaleForRotation`,
+// `applyCensorRegion`, `applyBrushStroke`, `applyHealSpot`, `BLUR_MAX_FRAC`,
+// `BLUR_DEFAULT_STRENGTH`, …) stay module-internal: they are undocumented
+// implementation details of the editor and should not become frozen API.
+export {
+    applyAdjustmentsToImageData,
+    computeAutoStraightenAngle
+} from "./components/input/imageEditor/imageEditHelpers";
+export {
+    renderEditedCanvas,
+    renderEditedBlob,
+    cropToCanvas,
+    downloadEditedImage,
+    type RenderEdits,
+    type RenderCrop,
+    type RenderSource
+} from "./components/input/imageEditor/renderEdits";
+// Neutral names: these convert between the `{x,y}`-point curve shape used by
+// `ColorCurves` and the flat `number[][]` array shape — no app-specific wire
+// format is implied. (Legacy names were `apiCurvesToMows` / `mowsCurvesToApi`.)
+export {
+    curvesFromArrays,
+    curvesToArrays
+} from "./components/input/imageEditor/curves";
+export {
+    default as ImageEditor,
+    type ImageEditorProps
+} from "./components/input/imageEditor/ImageEditor";
 export { default as CopyValueButton } from "./components/input/copyValueButton/CopyValueButton";
 export {
     default as InlineEdit,
@@ -283,6 +393,10 @@ export {
     default as NumberInput,
     type NumberInputProps
 } from "./components/input/numberInput/NumberInput";
+export {
+    SliderField,
+    type SliderFieldProps
+} from "./components/input/sliderField/SliderField";
 export {
     default as LocationPicker,
     type LocationPickerProps,
@@ -337,8 +451,12 @@ export {
 } from "./components/settings/settingsPanel/SettingsPanel";
 export { default as ThemePicker } from "./components/settings/themePicker/ThemePicker";
 
+// Exported as `MowsMap`, not `Map`: a named `Map` export shadows the ES
+// `Map` constructor for the whole consuming module, so any later
+// `new Map<string, T>()` in the same file becomes a type error or a runtime
+// attempt to construct a React class. `MowsMap` avoids that collision.
 export {
-    default as Map,
+    default as MowsMap,
     type MapProps,
     type MapView
 } from "./components/map/Map";
@@ -382,7 +500,10 @@ export {
     type WeatherRecord
 } from "./components/map/weatherChip/types";
 
-export { default as ResourceList } from "./components/list/ResourceList/ResourceList";
+export {
+    default as ResourceList,
+    type ResourceListProps
+} from "./components/list/ResourceList/ResourceList";
 export * from "./components/list/ResourceList/ResourceListTypes";
 export {
     default as ColumnListRowHandler,

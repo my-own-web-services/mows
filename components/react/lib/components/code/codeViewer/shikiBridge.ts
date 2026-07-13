@@ -93,5 +93,16 @@ export const ensureShikiMonacoReady = (
         }
         shikiToMonaco(hl, m);
     })();
+    // Reset on failure so a transient error (flaky network, CSP blocking
+    // oniguruma WASM, grammar import failure) doesn't permanently cache a
+    // rejected promise and block every future CodeViewer mount. The next
+    // call to ensureShikiMonacoReady will start a fresh attempt.
+    monacoReadyPromise.catch(() => {
+        monacoReadyPromise = null;
+        // Allow rewiring on retry — if the async setup threw before
+        // `monacoWired = true`, this is already false; if it threw after,
+        // resetting lets the next attempt re-run `shikiToMonaco`.
+        monacoWired = false;
+    });
     return monacoReadyPromise;
 };

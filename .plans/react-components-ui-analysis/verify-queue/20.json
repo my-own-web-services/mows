@@ -1,0 +1,12 @@
+{
+ "title": "LocationPicker uncontrolled mode: pin marker never appears/moves on click (componentDidUpdate compares against current state, not prevState)",
+ "file": "lib/components/input/locationPicker/LocationPicker.tsx:104-111",
+ "severity": "major",
+ "category": "REACT",
+ "evidence": "componentDidUpdate = (prevProps) => { const current = this.activeValue(); const previous = prevProps.value !== undefined ? prevProps.value : this.state.internal; ... }. In uncontrolled mode (`value` undefined) `previous` is read from `this.state.internal` — which inside componentDidUpdate is already the NEW state — so `current === previous` always and `syncMarker(current)` is never called. handleMapClick (:188-193) only does setState + onChange, so after an uncontrolled map click the coordinate readout updates but the pin marker is never placed (or never moves if a defaultValue seeded one). Masked everywhere: the only doc example (src/examples/locationPicker/Default.tsx:14-17) is controlled, and the uncontrolled test (LocationPicker.test.tsx:133-140) only asserts the readout text, not the marker.",
+ "recommendation": "Use the second componentDidUpdate argument: `componentDidUpdate = (prevProps, prevState) => { const previous = prevProps.value !== undefined ? prevProps.value : prevState.internal; ... }`. Add a regression test asserting that an uncontrolled click creates/moves a marker stub.",
+ "source": "react:input",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 20
+}

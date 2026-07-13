@@ -26,6 +26,7 @@ const ANCHOR = {
     usage: `usage`,
     composition: `composition`,
     rtl: `rtl`,
+    accessibility: `accessibility`,
     definedBehaviour: `defined-behaviour`,
     apiReference: `api-reference`
 } as const;
@@ -145,6 +146,7 @@ const buildIndexItems = (t: Strings): PageIndexItem[] => {
         { id: ANCHOR.usage, label: doc.usage.title },
         { id: ANCHOR.composition, label: doc.composition.title },
         { id: ANCHOR.rtl, label: doc.rtl.title },
+        { id: ANCHOR.accessibility, label: doc.accessibility.title },
         { id: ANCHOR.definedBehaviour, label: doc.definedBehaviour.title },
         { id: ANCHOR.apiReference, label: doc.apiReference.title }
     ];
@@ -267,7 +269,17 @@ export const NodeEditorDocPage = () => {
                 </ExpandableCode>
             </DocSection>
 
+            {/* RTL prose-only (contract-blessed skip): the graph canvas uses
+                absolute coordinates and does not flip; only consumer-supplied
+                node renderers carry text that could flip, so a dir="rtl"
+                ExampleCard of the bare canvas shows no distinct layout. */}
             <DocSection id={ANCHOR.rtl} title={doc.rtl.title} description={doc.rtl.body} />
+
+            <DocSection
+                id={ANCHOR.accessibility}
+                title={doc.accessibility.title}
+                description={doc.accessibility.body}
+            />
 
             <DocSection
                 id={ANCHOR.definedBehaviour}

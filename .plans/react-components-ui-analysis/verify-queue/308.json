@@ -1,0 +1,12 @@
+{
+ "title": "Category tablist violates the ARIA tabs pattern: no arrow-key nav, no tabpanel wiring, non-tab child inside tablist",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:341",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`role={\\`tablist\\`}` sits on the header row (line 341) that also contains the skin-tone `DropdownMenu` trigger (lines 382-395) — a non-tab child inside a tablist. Each `role={\\`tab\\`}` button (line 351) has `aria-selected` but no `aria-controls`, there is no `role=\"tabpanel\"` anywhere, every tab is its own tab stop (no roving tabindex), and Left/Right arrow navigation between tabs is not implemented. Additionally `onMouseDown={(e) => e.preventDefault()}` (line 359) means clicking a tab never focuses it, so keyboard state and pointer state diverge.",
+ "recommendation": "Move the skin-tone trigger outside the tablist element, implement roving tabindex + ArrowLeft/ArrowRight/Home/End on the tabs, and either wire aria-controls to the scrollport sections or downgrade the semantics to plain buttons with aria-pressed if the tabs pattern is not fully implemented.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 308
+}

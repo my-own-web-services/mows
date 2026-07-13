@@ -1,0 +1,12 @@
+{
+ "title": "ResourceList row handlers use react-icons (Fa/Bs/Io) instead of lucide-react",
+ "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:4",
+ "severity": "minor",
+ "category": "RULES",
+ "evidence": "`import { FaThList } from \"react-icons/fa\"` + `import { IoChevronUp } from \"react-icons/io5\"` (Column.tsx:4-5) and `import { BsFillGridFill } from \"react-icons/bs\"` (Grid.tsx:2); the sort indicator renders `<IoChevronUp className={`mt-[1px] rotate-180`} />` (Column.tsx:203-206). Rule 5 mandates lucide-react icons only; FontAwesome's filled list glyph and Bootstrap's filled grid clash visually with the stroke-based lucide icons used everywhere else in the library (e.g. `LucideColumns3` in the same file, line 225), producing mixed icon weights inside one surface.",
+ "recommendation": "Replace with lucide equivalents: `List`/`Rows3` for FaThList, `LayoutGrid` for BsFillGridFill, and `ChevronUp`/`ChevronDown` for the sort indicator (dropping the `rotate-180` hack).",
+ "source": "visual:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 84
+}

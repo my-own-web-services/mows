@@ -103,11 +103,11 @@ const TEST_FILE = `lib/components/dateTime/dateTimeRangePicker/DateTimeRangePick
 const buildBehaviourEntries = (
     statements: Strings[`doc`][`definedBehaviour`][`statements`]
 ): BehaviourEntry[] => [
-    { statement: statements.rendersBothInputs, testFile: TEST_FILE, testName: `renders two text inputs: start and end`, testLine: 14 },
-    { statement: statements.reflectsFrom, testFile: TEST_FILE, testName: `reflects defaultValue.from on the start input`, testLine: 20 },
-    { statement: statements.reflectsTo, testFile: TEST_FILE, testName: `reflects defaultValue.to on the end input`, testLine: 27 },
-    { statement: statements.fullyControllable, testFile: TEST_FILE, testName: `is fully controllable via value + onChange`, testLine: 34 },
-    { statement: statements.disabledForwards, testFile: TEST_FILE, testName: `disables both inputs when disabled is set`, testLine: 50 }
+    { statement: statements.rendersBothInputs, testFile: TEST_FILE, testName: `renders two text inputs: start and end`, testLine: 20 },
+    { statement: statements.reflectsFrom, testFile: TEST_FILE, testName: `reflects defaultValue.from on the start input`, testLine: 26 },
+    { statement: statements.reflectsTo, testFile: TEST_FILE, testName: `reflects defaultValue.to on the end input`, testLine: 33 },
+    { statement: statements.fullyControllable, testFile: TEST_FILE, testName: `is fully controllable via value + onChange`, testLine: 40 },
+    { statement: statements.disabledForwards, testFile: TEST_FILE, testName: `disables both inputs when disabled is set`, testLine: 56 }
 ];
 
 export const DateTimeRangePickerDocPage = () => {

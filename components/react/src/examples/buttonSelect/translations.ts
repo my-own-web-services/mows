@@ -46,6 +46,10 @@ export interface ButtonSelectTranslation {
         forwardsClassName: string;
         forwardsStyle: string;
         accessibility: string;
+        selectedDistinctFromHover: string;
+        optionAccessibleName: string;
+        customGroupLabel: string;
+        forwardsTestId: string;
       };
     };
     rtl: { title: string; body: string };
@@ -56,7 +60,7 @@ export interface ButtonSelectTranslation {
 export const buttonSelectEn: ButtonSelectTranslation = {
   default: {
     title: `Default`,
-    description: `Three options grouped into one segmented control. The selected option uses the accent background; others use the outline variant.`,
+    description: `Three options grouped into one segmented control. The selected option uses the primary highlight; others use the outline variant.`,
   },
   disabled: {
     title: `Disabled group`,
@@ -104,7 +108,7 @@ export const buttonSelectEn: ButtonSelectTranslation = {
       verifiedBy: `verified by`,
       statements: {
         rendersAllOptions: `Renders every option as a button in the group.`,
-        selectedDefaultVariant: `Marks the selected option with the accent background.`,
+        selectedDefaultVariant: `Marks the selected option with the primary highlight.`,
         nonSelectedOutline: `Renders non-selected options with the outline variant.`,
         clickFiresChange: `Calls onSelectionChange when an option is clicked.`,
         disabledOptionNoChange: `Does not call onSelectionChange when a disabled option is clicked.`,
@@ -112,6 +116,10 @@ export const buttonSelectEn: ButtonSelectTranslation = {
         forwardsClassName: `Forwards className onto the outer group wrapper.`,
         forwardsStyle: `Forwards style onto the outer group wrapper.`,
         accessibility: `Exposes role="group" and an aria-pressed attribute reflecting the selected option.`,
+        selectedDistinctFromHover: `Highlights the selected option with the primary token so it stays distinct from the accent hover of unselected options.`,
+        optionAccessibleName: `Gives each icon-only option an accessible name from its label.`,
+        customGroupLabel: `Uses the ariaLabel prop as the group's accessible name.`,
+        forwardsTestId: `Forwards data-testid and id onto the outer group wrapper.`,
       },
     },
     rtl: {
@@ -128,7 +136,7 @@ export const buttonSelectEn: ButtonSelectTranslation = {
 export const buttonSelectDe: ButtonSelectTranslation = {
   default: {
     title: `Standard`,
-    description: `Drei Optionen, gruppiert zu einem Segmented Control. Die ausgewählte Option erhält den Accent-Hintergrund; die anderen die Outline-Variante.`,
+    description: `Drei Optionen, gruppiert zu einem Segmented Control. Die ausgewählte Option erhält die Primary-Hervorhebung; die anderen die Outline-Variante.`,
   },
   disabled: {
     title: `Gruppe deaktiviert`,
@@ -176,7 +184,7 @@ export const buttonSelectDe: ButtonSelectTranslation = {
       verifiedBy: `geprüft durch`,
       statements: {
         rendersAllOptions: `Rendert jede Option als Button in der Gruppe.`,
-        selectedDefaultVariant: `Markiert die ausgewählte Option mit dem Accent-Hintergrund.`,
+        selectedDefaultVariant: `Markiert die ausgewählte Option mit der Primary-Hervorhebung.`,
         nonSelectedOutline: `Rendert nicht-ausgewählte Optionen mit der Outline-Variante.`,
         clickFiresChange: `Ruft onSelectionChange auf, wenn eine Option geklickt wird.`,
         disabledOptionNoChange: `Ruft onSelectionChange nicht auf, wenn eine deaktivierte Option geklickt wird.`,
@@ -184,6 +192,10 @@ export const buttonSelectDe: ButtonSelectTranslation = {
         forwardsClassName: `Reicht className an den äußeren Gruppen-Wrapper durch.`,
         forwardsStyle: `Reicht style an den äußeren Gruppen-Wrapper durch.`,
         accessibility: `Exponiert role="group" und ein aria-pressed-Attribut, das die ausgewählte Option widerspiegelt.`,
+        selectedDistinctFromHover: `Hebt die ausgewählte Option mit dem Primary-Token hervor, sodass sie sich klar vom Accent-Hover nicht-ausgewählter Optionen unterscheidet.`,
+        optionAccessibleName: `Gibt jeder reinen Icon-Option einen zugänglichen Namen aus ihrem label.`,
+        customGroupLabel: `Verwendet die ariaLabel-Prop als zugänglichen Namen der Gruppe.`,
+        forwardsTestId: `Reicht data-testid und id an den äußeren Gruppen-Wrapper durch.`,
       },
     },
     rtl: {

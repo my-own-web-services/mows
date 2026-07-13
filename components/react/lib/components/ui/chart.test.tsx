@@ -8,14 +8,14 @@ import { describe, expect, it, vi } from "vitest";
 // subtree (and any siblings inside the container) stays invisible. We
 // swap it for a plain pass-through so the test environment can assert on
 // the rendered tooltip / legend rows.
+// forwardRef so the mock keeps recharts' `ForwardRefExoticComponent` shape
+// (a plain fn component lacks the `$$typeof` marker the type requires).
 vi.mock(import(`recharts`), async (importOriginal) => {
     const actual = await importOriginal();
     const ReactImpl = await import(`react`);
-    return {
-        ...actual,
-        ResponsiveContainer: ({ children }: { children: React.ReactNode }) =>
-            ReactImpl.createElement(`div`, { 'data-mock-responsive-container': true }, children)
-    };
+    const Mock: typeof actual.ResponsiveContainer = ReactImpl.forwardRef(({ children }: { children: React.ReactNode }, ref: React.ForwardedRef<HTMLDivElement>) =>
+        ReactImpl.createElement(`div`, { 'data-mock-responsive-container': true, ref }, children));
+    return { ...actual, ResponsiveContainer: Mock };
 });
 
 import {
@@ -159,7 +159,8 @@ describe(`ChartTooltipContent`, () => {
                             name: `desktop`,
                             value: 1234,
                             color: `#4f46e5`,
-                            payload: { month: `Jan`, desktop: 1234 }
+                            payload: { month: `Jan`, desktop: 1234 },
+                            graphicalItemId: `desktop`
                         }
                     ]}
                 />

@@ -1,0 +1,12 @@
+{
+ "title": "Sub-44px interactive targets throughout console/files surfaces without documented exemption",
+ "file": "lib/components/console/consoleManager/ConsoleManager.tsx:924",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "ConsoleManager per-row Split/Kill buttons are `size-4` = 16x16px (lines 924, 941), toolbar +/chevron buttons are `size-6` = 24px (lines 994, 1006), tab rows are `h-[22px]` (line 830). PlaybackRateControl preset chips are `h-7` = 28px (line 196) and its trigger defaults to `icon-sm` = 32px (line 112). LogView's clear button is size `sm` = 32px (LogView.tsx:106). Project rule 6 requires >=44px touch targets or a documented exemption; the VSCode-parity comments document visual intent but not an accessibility exemption, and none of these have expanded hit areas.",
+ "recommendation": "Expand hit areas without changing visuals (e.g. `before:absolute before:-inset-2` pseudo-element hit extension, or min-h/min-w on an invisible padding box), or add an explicit documented exemption per surface stating why dense VSCode-style chrome is exempt and what the keyboard/AT alternative is.",
+ "source": "a11y:files-chat-list-console",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 68
+}

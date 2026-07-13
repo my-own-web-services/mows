@@ -1,5 +1,6 @@
 import { CSSProperties, JSX } from "react";
 import { BsFillGridFill } from "react-icons/bs";
+import { Skeleton } from "../../../ui/skeleton";
 import { Slider } from "../../../ui/slider";
 import { cn } from "../../../../lib/utils";
 import ResourceList from "../ResourceList";
@@ -27,7 +28,12 @@ export default class GridListRowHandler<ResourceType extends BaseResource>
     implements ListRowHandler<ResourceType>
 {
     id = `GridListRowHandler`;
-    name = `Grid`;
+    // Layout display name shown as a ButtonSelect option label — localized
+    // via the active translation, English fallback only before the list is
+    // bound to a context.
+    get name(): string {
+        return this.resourceList?.context?.t.resourceList.gridLayoutName ?? `Grid`;
+    }
     icon = (<BsFillGridFill height={`100%`} />);
     direction = RowRendererDirection.Vertical;
     resourceList: InstanceType<typeof ResourceList> | undefined;
@@ -63,13 +69,19 @@ export default class GridListRowHandler<ResourceType extends BaseResource>
     };
 
     headerRenderer = () => {
+        const rl = this.resourceList;
+        // Reserve the measured scrollbar width so the header lines up with
+        // the grid rows — never a hardcoded 17px (overlay scrollbars are 0).
+        const scrollbarWidth = rl?.state.scrollbarWidth ?? 0;
+        const columnCountLabel = rl?.context?.t.resourceList.gridColumnCount;
         return (
             <div
                 className={`relative flex h-8 justify-end border-t-1 border-b-1`}
-                style={{ width: `calc(100% - 17px)` }}
+                style={{ width: `calc(100% - ${scrollbarWidth}px)` }}
             >
                 <Slider
                     className={`w-52`}
+                    aria-label={columnCountLabel}
                     defaultValue={[this.gridColumnCount]}
                     max={50}
                     min={1}
@@ -103,15 +115,36 @@ export default class GridListRowHandler<ResourceType extends BaseResource>
                     const actualListIndex = index * gridColumnCount + i;
 
                     if (actualListIndex >= total_count) return;
-                    if (item === undefined) return;
+
+                    const key = `GridRowItem` + actualListIndex;
+
+                    // Not-yet-loaded cell: render a skeleton placeholder
+                    // so the grid keeps its predictable layout instead of
+                    // flashing empty gaps during load / fast scrolling.
+                    if (item === undefined) {
+                        return (
+                            <div
+                                aria-hidden
+                                className={cn(
+                                    `GridRowItemSkeleton float-left h-full overflow-hidden p-1`
+                                )}
+                                style={{ width: `calc(100% / ${gridColumnCount})` }}
+                                key={key}
+                            >
+                                <Skeleton className={`h-full w-full`} />
+                            </div>
+                        );
+                    }
 
                     const isSelected = data.selectedItems[actualListIndex] === true;
 
                     const isLastSelected = actualListIndex === data.lastSelectedItemIndex;
 
-                    const key = `GridRowItem` + actualListIndex;
                     return (
                         <div
+                            id={`${data.listInstanceId}-option-${actualListIndex}`}
+                            role={`option`}
+                            aria-selected={isSelected}
                             onClick={(e) => onItemClick?.(e, item, actualListIndex)}
                             onContextMenu={(e) => {
                                 onItemClick?.(e, item, actualListIndex, true);
@@ -190,14 +223,20 @@ export default class GridListRowHandler<ResourceType extends BaseResource>
                     if (e.key === `ArrowUp`) {
                         const mb = lastSelectedItemIndex - this.gridColumnCount;
 
-                        return mb > 0
+                        // `mb >= 0` (not `> 0`) so moving up into the very
+                        // first row can land on the top-left cell (index 0)
+                        // instead of wrapping to the bottom.
+                        return mb >= 0
                             ? mb
                             : lastItemIndex -
                                   (lastItemIndex % this.gridColumnCount) +
                                   (lastSelectedItemIndex % this.gridColumnCount);
                     } else if (e.key === `ArrowDown`) {
                         const mb = lastSelectedItemIndex + this.gridColumnCount;
-                        return mb < lastItemIndex
+                        // `mb <= lastItemIndex` (not `<`) so moving down onto
+                        // the very last cell selects it instead of being
+                        // skipped and wrapping to the top.
+                        return mb <= lastItemIndex
                             ? mb
                             : 0 + (lastSelectedItemIndex % this.gridColumnCount);
                     } else if (e.key === `ArrowLeft`) {

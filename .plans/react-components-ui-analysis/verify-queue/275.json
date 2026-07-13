@@ -1,0 +1,12 @@
+{
+ "title": "No list/option ARIA semantics; rows, grid cells, sort headers and checkbox cell are clickable div/span without role or tabIndex",
+ "file": "lib/components/list/ResourceList/rowHandlers/Column.tsx:497",
+ "severity": "major",
+ "category": "A11Y",
+ "evidence": "Cell: <span onClick={onItemClick} ...> (Column.tsx:497); row outer <div onContextMenu draggable> (Column.tsx:462); checkbox cell <div onClick={...} className=\"...cursor-pointer...\"> (Column.tsx:478); sort header <span onClick cursor-pointer> (Column.tsx:173-197); grid cell <div onClick onContextMenu> (Grid.tsx:114-118). grep shows the only ARIA in the whole component is two aria-hidden overlays — no role=\"listbox\"/\"grid\", no role=\"option\"/\"row\", no aria-selected, no aria-multiselectable, no aria-sort, no aria-activedescendant. Screen readers perceive an empty div soup; selection state is invisible; sorting is mouse-only. Violates project rules 1 and 6.",
+ "recommendation": "Give the scroll container role=\"listbox\" (or grid) with aria-multiselectable, stamp rows with role=\"option\" + aria-selected + id, wire aria-activedescendant to lastSelectedItemIndex, make the sort header a ui/ Button (or role=\"button\" + tabIndex + Enter/Space handling) with aria-sort on the column.",
+ "source": "deep:resourceList",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 275
+}

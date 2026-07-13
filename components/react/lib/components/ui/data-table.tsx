@@ -23,6 +23,7 @@ import {
 } from "@tanstack/react-table";
 import * as React from "react";
 
+import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { cn } from "@/lib/utils";
 import {
     TableBody,
@@ -53,19 +54,34 @@ export const DataTable = <T extends RowData>({
     columns,
     data,
     className,
-    emptyText = `no rows`,
+    emptyText,
     rowClassName,
     onRowClick,
     onRowContextMenu,
     hideHeader,
     tableOptions
 }: DataTableProps<T>) => {
+    // Optional lib translation; provider-free fallback for unit tests. A
+    // caller-supplied `emptyText` always wins.
+    const mows = React.useContext(MowsContext);
+    const resolvedEmptyText = emptyText ?? mows?.t?.ui.noRows ?? `No rows`;
     const table = useReactTable<T>({
         data,
         columns,
         getCoreRowModel: getCoreRowModel(),
         ...tableOptions
     });
+
+    // Whether the caller opted into column sizing at all. We inspect the RAW
+    // column defs (not `column.columnDef`, which TanStack pollutes with its
+    // default `size: 150` for every column) plus the resize flag. Only then do
+    // we pin an inline header width; otherwise every column would get
+    // `width: 150px` and the content-proportional auto layout is destroyed
+    // (finding 162).
+    const sizingConfigured =
+        tableOptions?.enableColumnResizing === true ||
+        tableOptions?.defaultColumn?.size !== undefined ||
+        columns.some((c) => c.size !== undefined);
 
     return (
         // Render the table directly (instead of via the shadcn `Table`
@@ -81,10 +97,20 @@ export const DataTable = <T extends RowData>({
                     {table.getHeaderGroups().map((hg) => (
                         <TableRow key={hg.id}>
                             {hg.headers.map((h) => (
-                                <TableHead key={h.id} style={{ width: h.getSize() }}>
+                                <TableHead
+                                    key={h.id}
+                                    style={
+                                        sizingConfigured
+                                            ? { width: h.getSize() }
+                                            : undefined
+                                    }
+                                >
                                     {h.isPlaceholder
                                         ? null
-                                        : flexRender(h.column.columnDef.header, h.getContext())}
+                                        : flexRender(
+                                              h.column.columnDef.header,
+                                              h.getContext()
+                                          )}
                                 </TableHead>
                             ))}
                         </TableRow>
@@ -98,7 +124,7 @@ export const DataTable = <T extends RowData>({
                             colSpan={columns.length}
                             className={`text-muted-foreground text-center`}
                         >
-                            {emptyText}
+                            {resolvedEmptyText}
                         </TableCell>
                     </TableRow>
                 ) : (
@@ -106,11 +132,30 @@ export const DataTable = <T extends RowData>({
                         <TableRow
                             key={row.id}
                             data-state={row.getIsSelected() ? `selected` : undefined}
+                            // A clickable row is an interactive affordance, so it
+                            // must be reachable and activatable by keyboard, not
+                            // mouse-only (finding 136): expose it as a focusable
+                            // button-role and map Enter/Space to a real click
+                            // (which flows through `onClick` above), with a
+                            // focus-visible ring.
+                            role={onRowClick ? `button` : undefined}
+                            tabIndex={onRowClick ? 0 : undefined}
                             className={cn(
-                                onRowClick && `cursor-pointer`,
+                                onRowClick &&
+                                    `cursor-pointer focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset`,
                                 rowClassName?.(row.original)
                             )}
                             onClick={onRowClick ? (e) => onRowClick(row.original, e) : undefined}
+                            onKeyDown={
+                                onRowClick
+                                    ? (e) => {
+                                          if (e.key === `Enter` || e.key === ` `) {
+                                              e.preventDefault();
+                                              e.currentTarget.click();
+                                          }
+                                      }
+                                    : undefined
+                            }
                             onContextMenu={
                                 onRowContextMenu
                                     ? (e) => onRowContextMenu(row.original, e)

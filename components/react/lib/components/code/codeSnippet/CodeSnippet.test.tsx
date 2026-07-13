@@ -3,6 +3,14 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import CodeSnippet from "./CodeSnippet";
 import { safeColorizedHtml } from "./safeColorizedHtml";
+import { MowsContext, type MowsContextType } from "../../../lib/mowsContext/MowsContext";
+import baseEn from "../../../lib/languages/en-US/default";
+import * as React from "react";
+
+const mowsContext = { t: baseEn } as unknown as MowsContextType;
+const withProvider = (ui: React.ReactNode) => (
+    <MowsContext.Provider value={mowsContext}>{ui}</MowsContext.Provider>
+);
 
 // Monaco is heavy and not friendly to jsdom (it pulls workers, canvas,
 // etc.), so we deliberately only exercise the lightweight outer Suspense
@@ -62,6 +70,29 @@ describe(`CodeSnippet`, () => {
         // sites still see the code.
         render(<CodeSnippet code={`fallback works`} />);
         expect(screen.getByText(`fallback works`)).toBeInTheDocument();
+    });
+
+    it(`block-mode fallback has tabIndex=0 so keyboard users can scroll it`, () => {
+        const { container } = render(<CodeSnippet code={`a`.repeat(300)} />);
+        const pre = container.querySelector(`pre.CodeSnippet`);
+        expect(pre).toHaveAttribute(`tabindex`, `0`);
+    });
+
+    it(`block-mode fallback has a role and aria-label for accessibility`, () => {
+        const { container } = render(
+            withProvider(<CodeSnippet code={`x`} />)
+        );
+        const pre = container.querySelector(`pre.CodeSnippet`);
+        expect(pre).toHaveAttribute(`role`, `group`);
+        expect(pre).toHaveAttribute(`aria-label`, baseEn.codeSnippet.blockAriaLabel);
+    });
+
+    it(`inline-mode fallback does not have tabIndex=0`, () => {
+        const { container } = render(
+            <CodeSnippet mode={`inline`} code={`x`} />
+        );
+        const code = container.querySelector(`code.CodeSnippet`);
+        expect(code).not.toHaveAttribute(`tabindex`);
     });
 });
 

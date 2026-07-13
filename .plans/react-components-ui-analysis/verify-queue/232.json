@@ -1,0 +1,12 @@
+{
+ "title": "11 DocPages render the RTL section as prose-only — no dir=\"rtl\" ExampleCard and no skip-justification comment",
+ "file": "src/examples/imageEditor/ImageEditorDocPage.tsx:263",
+ "severity": "minor",
+ "category": "DOC",
+ "evidence": "CLAUDE.md:155-158: RTL is 'one <DocSection> with an <ExampleCard hideHeader> showing the component wrapped in dir=\"rtl\"; skip ONLY when provably direction-agnostic and write the reason in the doc page comment.' These pages keep the section but render only a translated paragraph (e.g. ImageEditorDocPage.tsx:263 `<DocSection id={ANCHOR.rtl} title={doc.rtl.title} description={doc.rtl.body} />`) with no example and no code comment: avatar, badge, checkbox, compass, dateTimeDisplay, fileViewer, image360Viewer, machineMonitor, nodeEditor, skeleton, imageEditor. For imageEditor the prose itself asserts direction-SENSITIVE behavior ('the tool sidebar's text and controls flip under dir=\"rtl\"' — translations.ts:99), and Checkbox label/box order visibly flips in RTL, so at least those two need real examples.",
+ "recommendation": "Add Rtl.tsx examples for the direction-sensitive pages (imageEditor, checkbox, badge at minimum); for genuinely direction-agnostic canvas components (compass, image360Viewer, machineMonitor) either keep the prose but add the contract-required justification comment, or update the CLAUDE.md contract to bless the prose-only form.",
+ "source": "docs-site",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 232
+}

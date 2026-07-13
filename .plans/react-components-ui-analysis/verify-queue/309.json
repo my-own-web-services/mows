@@ -1,0 +1,12 @@
+{
+ "title": "Skin-tone menu communicates selection by background color alone and has no translatable text labels",
+ "file": "lib/components/input/emojiPicker/EmojiPicker.tsx:400",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "`<DropdownMenuItem ... className={cn(\\`gap-2\\`, sw.tone === skinTone && \\`bg-accent\\`)}>` — the selected tone is indicated only by `bg-accent` (color alone; no check icon, no `aria-checked`, plain menuitem instead of menuitemradio). The item content is only `<span className={\\`text-base\\`}>{sw.emoji}</span>`; `EmojiPickerStrings` has no per-tone labels (types.ts:8-16), so tones cannot be named in the app language.",
+ "recommendation": "Use DropdownMenuRadioGroup/DropdownMenuRadioItem (gives aria-checked plus the built-in indicator dot) and add tone label strings (default/light/…​/dark) to EmojiPickerStrings, rendered next to the swatch.",
+ "source": "deep:emojiPicker",
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 309
+}

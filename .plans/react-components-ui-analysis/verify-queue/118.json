@@ -1,0 +1,16 @@
+{
+ "title": "Map overlay controls are 32px, below the touch-target floor on a touch-first surface",
+ "file": "lib/components/map/Map.tsx:552",
+ "severity": "minor",
+ "category": "A11Y",
+ "evidence": "All six overlay buttons (zoom in/out, compass, 2D/3D, locate, attribution) force `className={`h-8 w-8 shadow-md ...`}` (lines 552, 562, 572, 592, 627, 679) — 32px squares, shrunk even below the ui/ `size=\"icon\"` default. Maps are one of the most touch-driven surfaces in the library; rule 6 requires >=44px targets or a documented exemption, and none is documented.",
+ "recommendation": "Bump the stack to `h-11 w-11` (or keep 32px visuals but extend the hit area with padding/`before:absolute before:-inset-1.5`), or record an explicit exemption in Map's docpage stating why map controls follow the 32-40px map-widget convention.",
+ "source": "visual:shell-nav-misc",
+ "mergedSources": [
+  "a11y:shell-nav-misc",
+  "visual:shell-nav-misc"
+ ],
+ "status": "unverified",
+ "finalSeverity": "minor",
+ "i": 118
+}

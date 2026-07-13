@@ -109,7 +109,7 @@ height.
 | `getResourcesList`      | `(req) => Promise<ListResourceResponseBody<T>>` (required) | Paginated data source. Receives `{ fromIndex, limit, sortBy, sortDirection }`.                  |
 | `defaultSortBy`         | `string`                                            | Field name to sort by on first fetch. Defaults to `"CreatedTime"`.                                    |
 | `defaultSortDirection`  | `SortDirection`                                     | Initial direction. Defaults to `Descending`.                                                          |
-| `handlers`              | `ResourceListHandlers<T>`                           | Optional callbacks: `onSelect`, `onSearch`, `onRefresh`, `onCreateClick`, `onListTypeChange`.          |
+| `handlers`              | `ResourceListHandlers<T>`                           | Optional callbacks: `onSelect`, `onSearch`, `onRefresh`, `onListTypeChange`, `onItemRightClick`, `onReorder`, `onItemsAccepted`, `onItemsMovedOut`. |
 | `displayListHeader`     | `boolean`                                           | Hide the header bar (row-handler picker / refresh) when `false`. Defaults to `true`.                  |
 | `listHeaderElement`     | `JSX.Element`                                       | Custom content rendered inside the header bar.                                                        |
 | `overscanCount`         | `number`                                            | Rows rendered outside the visible window. Defaults to `20`.                                           |

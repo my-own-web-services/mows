@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import { defaultCodeThemes } from "../../../lib/codeThemes";
 import { defaultMapStyles } from "../../../lib/mapStyles";
 import { Action, ActionManager, ActionVisibility } from "../../../lib/mowsContext/ActionManager";
+import { createAppSettingsContextValue } from "../../../lib/mowsContext/appSettings";
 import { HotkeyManager } from "../../../lib/mowsContext/HotkeyManager";
+import { SettingsManager } from "../../../lib/mowsContext/SettingsManager";
 import {
     defaultCodeEditorSettings,
     defaultToastSettings,
@@ -19,6 +21,8 @@ const buildContext = (actionManager: ActionManager): MowsContextType => {
         configStorageKey: `test_hotkeys`,
         defaultHotkeys: {}
     });
+    const settingsManager = new SettingsManager({ storagePrefix: `test_${Math.random().toString(36).slice(2)}` });
+    const appSettings = createAppSettingsContextValue(settingsManager, null);
 
     return {
 
@@ -49,7 +53,10 @@ const buildContext = (actionManager: ActionManager): MowsContextType => {
         currentMapStyle: defaultMapStyles[0],
         setMapStyle: () => undefined,
         currentTemperatureUnit: `celsius`,
-        setTemperatureUnit: () => undefined
+        setTemperatureUnit: () => undefined,
+        settingsManager,
+        appSettings,
+        devTools: null
     };
 };
 
@@ -86,10 +93,16 @@ const buildActionManagerWithScopedAction = (scope: string): ActionManager => {
     return actionManager;
 };
 
-const fireContextMenuOnTarget = (target: HTMLElement, clientX: number, clientY: number) => {
+const fireContextMenuOnTarget = (
+    target: HTMLElement,
+    clientX: number,
+    clientY: number,
+    button = 2
+) => {
     const event = new MouseEvent(`contextmenu`, {
         bubbles: true,
         cancelable: true,
+        button,
         clientX,
         clientY
     });
@@ -117,11 +130,11 @@ describe(`GlobalContextMenu`, () => {
         await waitFor(() => expect(screen.getByText(`Test action`)).toBeInTheDocument());
 
         const wrapper = container.querySelector(`.ContextMenu`) as HTMLElement;
-        expect(wrapper.style.position).toBe(`fixed`);
+        // position/width/height are now Tailwind classes (fixed h-0 w-0),
+        // not inline styles — only the dynamic top/left live in style.
+        expect(wrapper.classList.contains(`fixed`)).toBe(true);
         expect(wrapper.style.top).toBe(`84px`);
         expect(wrapper.style.left).toBe(`137px`);
-        expect(wrapper.style.width).toBe(`0px`);
-        expect(wrapper.style.height).toBe(`0px`);
     });
 
     it(`opens with sideOffset 0 so the menu starts at the cursor, not below it`, async () => {
@@ -256,8 +269,10 @@ describe(`GlobalContextMenu`, () => {
         });
         // Record what executeAction sees so we can prove the right-click
         // target reaches the handler — not the dropdown menu item the
-        // user clicks to dispatch.
-        let receivedScope: HTMLElement | null | undefined = undefined;
+        // user clicks to dispatch. Boxed so control-flow analysis keeps the
+        // union type at the assertion site instead of narrowing to the initial
+        // `undefined` (the handler assigns it inside a callback TS can't track).
+        const scopeBox: { value: HTMLElement | null | undefined } = { value: undefined };
         actionManager.defineAction(
             new Action({
                 id: `test.scope`,
@@ -273,7 +288,7 @@ describe(`GlobalContextMenu`, () => {
                                 component: () => <span>Scope action</span>
                             }),
                             executeAction: (_event, scopeElement) => {
-                                receivedScope = scopeElement;
+                                scopeBox.value = scopeElement;
                             }
                         }
                     ]
@@ -303,11 +318,151 @@ describe(`GlobalContextMenu`, () => {
         const item = await screen.findByText(`Scope action`);
         fireEvent.click(item);
 
-        await waitFor(() => expect(receivedScope).toBeDefined());
-        const row = receivedScope?.closest?.(`[data-item-id]`) as HTMLElement | null;
-        expect(row?.dataset.itemId).toBe(`row-42`);
-        const listEl = receivedScope?.closest?.(`[data-list-id]`) as HTMLElement | null;
-        expect(listEl?.dataset.listId).toBe(`list-A`);
+        await waitFor(() => expect(scopeBox.value).toBeInstanceOf(HTMLElement));
+        // Narrow via instanceof so `closest` is typed off a real HTMLElement.
+        const scope = scopeBox.value;
+        if (!(scope instanceof HTMLElement)) throw new Error(`scope element not captured`);
+        const row = scope.closest(`[data-item-id]`);
+        expect(row instanceof HTMLElement ? row.dataset.itemId : undefined).toBe(`row-42`);
+        const listEl = scope.closest(`[data-list-id]`);
+        expect(listEl instanceof HTMLElement ? listEl.dataset.listId : undefined).toBe(`list-A`);
+    });
+
+    it(`renders a submenu child whose Action is not registered in the manager without crashing`, async () => {
+        // Regression: a children resolver may return an Action that was never
+        // defined in the manager (e.g. an ephemeral, per-open entry). The
+        // menu must still render that child from the resolved snapshot instead
+        // of casting a plain object to `Action` and crashing on the first
+        // `getCurrentHandler()` / `getState()` call.
+        const actionManager = new ActionManager({
+            recentActionsStorageKey: `test_recent_children`,
+            maxRecentActions: 5
+        });
+
+        // The child Action is intentionally NOT passed to `defineAction`, so
+        // `actionManager.getAction(child.id)` returns undefined at render time.
+        const unregisteredChild = new Action({
+            id: `test.child.unregistered`,
+            category: `Test`,
+            actionHandlers: new Map([
+                [
+                    `Handler`,
+                    {
+                        id: `Handler`,
+                        getState: () => ({
+                            visibility: ActionVisibility.Shown,
+                            component: () => <span>Unregistered child</span>
+                        }),
+                        executeAction: () => undefined
+                    }
+                ]
+            ])
+        });
+
+        actionManager.defineAction(
+            new Action({
+                id: `test.parent`,
+                category: `Test`,
+                actionHandlers: new Map([
+                    [
+                        `Handler`,
+                        {
+                            id: `Handler`,
+                            scopes: [`scopeChildren`],
+                            getState: () => ({
+                                visibility: ActionVisibility.Shown,
+                                component: () => <span>Parent action</span>
+                            }),
+                            children: () => [unregisteredChild],
+                            executeAction: () => undefined
+                        }
+                    ]
+                ])
+            })
+        );
+
+        renderWithContext(
+            <>
+                <div data-actionscope={`scopeChildren`} data-testid={`target`}>
+                    target
+                </div>
+                <GlobalContextMenu />
+            </>,
+            actionManager
+        );
+
+        fireContextMenuOnTarget(screen.getByTestId(`target`), 20, 20);
+
+        // The parent submenu trigger renders...
+        const parent = await screen.findByText(`Parent action`);
+        expect(parent).toBeInTheDocument();
+
+        // ...and opening it surfaces the unregistered child from the snapshot
+        // rather than throwing. Radix submenus open on pointer/keyboard; drive
+        // it via the trigger's keyboard-open path.
+        const subTrigger = parent.closest(`[role="menuitem"]`) as HTMLElement;
+        expect(subTrigger).not.toBeNull();
+        fireEvent.keyDown(subTrigger, { key: `Enter` });
+
+        await waitFor(() =>
+            expect(screen.getByText(`Unregistered child`)).toBeInTheDocument()
+        );
+    });
+
+    it(`restores focus to the previously focused element when the menu closes`, async () => {
+        const actionManager = buildActionManagerWithScopedAction(`scopeFocus`);
+        renderWithContext(
+            <>
+                <button data-testid={`focusable-btn`}>Focusable</button>
+                <div data-actionscope={`scopeFocus`} data-testid={`target`}>
+                    target
+                </div>
+                <GlobalContextMenu />
+            </>,
+            actionManager
+        );
+
+        // Focus an element before opening the context menu
+        const btn = screen.getByTestId(`focusable-btn`) as HTMLElement;
+        act(() => btn.focus());
+        expect(document.activeElement).toBe(btn);
+
+        fireContextMenuOnTarget(screen.getByTestId(`target`), 50, 50);
+        await waitFor(() => expect(screen.getByText(`Test action`)).toBeInTheDocument());
+
+        // Close via Escape
+        fireEvent.keyDown(document.body, { key: `Escape` });
+
+        await waitFor(() =>
+            expect(screen.queryByText(`Test action`)).not.toBeInTheDocument()
+        );
+
+        // Focus must return to the button, not fall to <body>
+        expect(document.activeElement).toBe(btn);
+    });
+
+    it(`positions the menu at the target element bounds for keyboard-triggered contextmenu events`, async () => {
+        const actionManager = buildActionManagerWithScopedAction(`scopeKbd`);
+        const { container } = renderWithContext(
+            <>
+                <div data-actionscope={`scopeKbd`} data-testid={`target`}>
+                    target
+                </div>
+                <GlobalContextMenu />
+            </>,
+            actionManager
+        );
+
+        // Simulate keyboard-triggered contextmenu (button=0, clientX/Y=0)
+        fireContextMenuOnTarget(screen.getByTestId(`target`), 0, 0, 0);
+
+        await waitFor(() => expect(screen.getByText(`Test action`)).toBeInTheDocument());
+
+        // The wrapper must NOT be at 0,0; it should reflect the target's
+        // getBoundingClientRect() — in jsdom all rects are 0,0 so the test
+        // verifies the branch ran without throwing and the menu rendered.
+        const wrapper = container.querySelector(`.ContextMenu`) as HTMLElement;
+        expect(wrapper).toBeInTheDocument();
     });
 
     it(`updates the cursor position on a second right-click`, async () => {

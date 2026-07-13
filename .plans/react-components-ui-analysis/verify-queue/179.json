@@ -1,0 +1,12 @@
+{
+ "title": "ResourceList grid items are click-only <div>s — not focusable, no keyboard activation",
+ "file": "lib/components/list/ResourceList/rowHandlers/Grid.tsx:114",
+ "severity": "major",
+ "category": "RULES",
+ "evidence": "Lines 113-121: `<div onClick={(e) => onItemClick?.(e, item, actualListIndex)} onContextMenu={(e) => { onItemClick?.(e, item, actualListIndex, true); }} className={cn(\\`GridRowItem\\`, isSelected && \\`bg-secondary/60\\`, ...)}` — no role, no tabIndex, no key handler, no focus ring. Rule 1 (clickable div without role+tabIndex) and rule 6: grid-mode items cannot be reached or selected via keyboard.",
+ "recommendation": "Render items as buttons or divs with `role=\"option\"`/`gridcell` + `tabIndex` (roving tabindex at list level), Enter/Space activation wired to onItemClick, and `aria-selected`; add a focus-visible ring consistent with the ui/ primitives.",
+ "source": "rules-grep",
+ "status": "unverified",
+ "finalSeverity": "major",
+ "i": 179
+}

@@ -1,0 +1,7 @@
+{
+    "i": 133,
+    "lens": "FACTUAL",
+    "isReal": true,
+    "adjustedSeverity": "critical",
+    "reasoning": "Verified in current code. CalendarDayButton (calendar.tsx:394-441) destructures onClick away and only attaches onPointerDown (411-417, 439); CalendarNavButton (450-466), the caption year button (283-288), decade prev/next/close (314, 332, 347) and year-grid buttons (374-379) are all pointerdown-only with e.button===0 guards. react-day-picker 10.0.0 wires selection solely via DayButton onClick (dist/esm/DayPicker.js:325, handleDayClick:156) and its keydown handler (:174) maps only Arrow/Page/Home/End — Enter/Space rely on the native click, which now has no listener. Keyboard activation therefore fires nothing: a keyboard user can arrow-focus days but cannot select a date or use the year picker. Minor overstatement: months ARE still reachable via PageUp/PageDown, but date selection — the core flow — is keyboard-unusable, so critical stands."
+}

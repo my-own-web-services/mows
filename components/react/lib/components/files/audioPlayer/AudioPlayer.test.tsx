@@ -263,6 +263,11 @@ describe(`AudioPlayer`, () => {
                 pointerId: 1
             });
         });
+        // pointerDown only pins scrubProgress for visual feedback; the seek
+        // commits to audio.currentTime on pointerUp (commit-on-release design).
+        act(() => {
+            fireEvent.pointerUp(wave, { clientX: 300, clientY: 20, pointerId: 1 });
+        });
         expect(audio.currentTime).toBeCloseTo(75, 1);
     });
 
@@ -635,7 +640,88 @@ describe(`AudioPlayer`, () => {
                 pointerId: 1
             });
         });
+        // Commit on release (commit-on-release design).
+        act(() => {
+            fireEvent.pointerUp(wave, { clientX: 300, clientY: 20, pointerId: 1 });
+        });
         expect(audio.currentTime).toBeCloseTo(25, 1);
+    });
+
+    it(`waveform slider is focusable and seeks on arrow / Home / End keys`, () => {
+        // Regression for the a11y gap: the waveform advertises role="slider"
+        // but was neither focusable nor keyboard-operable. It must now sit in
+        // the tab order and respond to the WAI-ARIA slider keys.
+        const { container } = render(<AudioPlayer src={TEST_SRC} />);
+        const audio = container.querySelector(`audio`);
+        if (!audio) throw new Error(`audio element missing`);
+        fakeAudioWithDuration(audio, 100);
+
+        const wave = container.querySelector(
+            `[data-testid="audio-waveform"]`
+        ) as HTMLElement;
+        expect(wave).toHaveAttribute(`tabindex`, `0`);
+
+        act(() => {
+            wave.focus();
+            fireEvent.keyDown(wave, { key: `ArrowRight` });
+        });
+        // 5 % step of a 100 s track → 5 s.
+        expect(audio.currentTime).toBeCloseTo(5, 1);
+
+        act(() => {
+            fireEvent.keyDown(wave, { key: `End` });
+        });
+        expect(audio.currentTime).toBeCloseTo(100, 1);
+
+        act(() => {
+            fireEvent.keyDown(wave, { key: `Home` });
+        });
+        expect(audio.currentTime).toBe(0);
+    });
+
+    it(`disabled waveform (error state) is removed from the tab order`, () => {
+        const { container } = render(<AudioPlayer src={TEST_SRC} />);
+        const audio = container.querySelector(`audio`);
+        if (!audio) throw new Error(`audio element missing`);
+        Object.defineProperty(audio, `error`, {
+            configurable: true,
+            value: { code: 3 } as MediaError
+        });
+        dispatchMediaEvent(audio, `error`);
+        const wave = container.querySelector(
+            `[data-testid="audio-waveform"]`
+        ) as HTMLElement;
+        // A disabled seek surface must not be a keyboard tab stop.
+        expect(wave).not.toHaveAttribute(`tabindex`);
+    });
+
+    it(`keeps status listeners live after a variant change (no orphaned <audio>)`, () => {
+        // Regression for the mount-only listener bug: switching variant
+        // reconciles the shared <audio> at a different child index. Without a
+        // stable key + element-keyed listener effect the element remounted and
+        // every status listener stayed bound to the dead node, freezing the
+        // UI. Assert the element identity is preserved AND timeupdate still
+        // drives the visible timestamp after the switch.
+        const { container, rerender } = render(
+            <AudioPlayer src={TEST_SRC} variant={`bar`} />
+        );
+        const audioBefore = container.querySelector(`audio`);
+        if (!audioBefore) throw new Error(`audio element missing`);
+        fakeAudioWithDuration(audioBefore, 100);
+
+        rerender(<AudioPlayer src={TEST_SRC} variant={`card`} />);
+        const audioAfter = container.querySelector(`audio`);
+        // Stable key: React reuses the very same DOM node across variants.
+        expect(audioAfter).toBe(audioBefore);
+
+        Object.defineProperty(audioAfter, `currentTime`, {
+            configurable: true,
+            value: 42,
+            writable: true
+        });
+        dispatchMediaEvent(audioAfter as HTMLAudioElement, `timeupdate`);
+        const time = container.querySelector(`[data-testid="audio-time"]`);
+        expect(time?.textContent).toContain(`0:42`);
     });
 
     it(`ArrowRight near duration clamps to duration`, () => {
@@ -651,5 +737,78 @@ describe(`AudioPlayer`, () => {
         fireEvent.keyDown(root, { key: `ArrowRight` });
         // SEEK_STEP is 5; from 58 we'd hit 63, must clamp to duration 60.
         expect(audio.currentTime).toBeCloseTo(60, 1);
+    });
+
+    it(`mute button is always present regardless of viewport (i=72)`, () => {
+        // Regression: previously the mute button was inside the same
+        // `hidden sm:flex` wrapper as the slider, making it invisible on
+        // narrow viewports. The mute button must now be a direct sibling of
+        // the slider wrapper (never a descendant of a hidden container) so
+        // touch users always have a mute affordance even without the slider.
+        render(<AudioPlayer src={TEST_SRC} />);
+        const muteBtn = screen.getByRole(`button`, { name: `Mute` });
+        // The mute button's nearest wrapping div must NOT carry the `hidden`
+        // Tailwind class (which maps to display:none) on its own element.
+        expect(muteBtn.closest(`div.hidden`)).toBeNull();
+    });
+
+    it(`waveform pointerDown alone does not commit to audio.currentTime (i=92)`, () => {
+        // Regression: previously onSeek was wired directly to seekTo, so every
+        // pointermove during a waveform drag issued a range request. Now only
+        // onSeekCommit (fired on pointerUp) writes to currentTime.
+        const { container } = render(<AudioPlayer src={TEST_SRC} />);
+        const audio = container.querySelector(`audio`);
+        if (!audio) throw new Error(`audio element missing`);
+        fakeAudioWithDuration(audio, 100);
+
+        const wave = container.querySelector(
+            `[data-testid="audio-waveform"]`
+        ) as HTMLElement;
+        wave.getBoundingClientRect = () => ({
+            x: 0, y: 0, top: 0, left: 0,
+            right: 400, bottom: 40, width: 400, height: 40,
+            toJSON: () => undefined
+        });
+
+        act(() => {
+            fireEvent.pointerDown(wave, { clientX: 200, clientY: 20, pointerId: 1 });
+        });
+        // pointerDown should NOT seek — only set scrubProgress.
+        expect(audio.currentTime).toBe(0);
+
+        act(() => {
+            fireEvent.pointerUp(wave, { clientX: 200, clientY: 20, pointerId: 1 });
+        });
+        // pointerUp commits the seek to 50 % of 100 s = 50 s.
+        expect(audio.currentTime).toBeCloseTo(50, 1);
+    });
+
+    it(`resets currentTime and duration when src changes (i=93)`, () => {
+        // Regression: the event-listener effect keyed only on the audio
+        // element identity, not on src. When src changed without remounting
+        // the audio element, the previous track's time and duration stayed
+        // on screen until loadedmetadata fired for the new source — which
+        // never happens with preload="none" until the user presses play.
+        const { container, rerender } = render(<AudioPlayer src={TEST_SRC} />);
+        const audio = container.querySelector(`audio`);
+        if (!audio) throw new Error(`audio element missing`);
+
+        // Simulate a fully loaded first track.
+        fakeAudioWithDuration(audio, 120);
+        Object.defineProperty(audio, `currentTime`, {
+            configurable: true,
+            value: 60,
+            writable: true
+        });
+        dispatchMediaEvent(audio, `timeupdate`);
+        const time = container.querySelector(`[data-testid="audio-time"]`);
+        expect(time?.textContent).toContain(`1:00`);
+
+        // Switch to a new source — status should reset immediately.
+        rerender(<AudioPlayer src={`https://example.test/new-track.mp3`} />);
+        // Both currentTime and duration reset to 0:00 without waiting for
+        // loadedmetadata from the new source.
+        expect(time?.textContent).not.toContain(`1:00`);
+        expect(time?.textContent).toContain(`0:00`);
     });
 });
