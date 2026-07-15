@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { StrictMode } from "react";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -366,5 +367,27 @@ describe(`<LocationPicker>`, () => {
         await flushMarkerAsync();
         const added = markers.filter((m) => m.added && !m.removed);
         expect(added.length).toBe(0);
+    });
+
+    it(`attaches the pin under React 18 StrictMode instance reuse (regression: stale destroyed flag)`, async () => {
+        // React 18 StrictMode mounts → unmounts → REMOUNTS the same class
+        // instance in dev. componentWillUnmount flips the private `destroyed`
+        // flag; the remount must clear it again. Before the fix the flag stayed
+        // true, so the post-load syncMarker bailed after its loadMapbox await
+        // and the pin never appeared even though the map + value were live (the
+        // GPX route still drew because syncTrack has no destroyed guard).
+        mapStubs.length = 0;
+        markers.length = 0;
+        render(
+            <StrictMode>
+                <MowsContext.Provider value={buildContext()}>
+                    <LocationPicker value={{ longitude: 7, latitude: 8 }} />
+                </MowsContext.Provider>
+            </StrictMode>
+        );
+        await flushMarkerAsync();
+        const added = markers.filter((m) => m.added && !m.removed);
+        expect(added.length).toBeGreaterThanOrEqual(1);
+        expect(added.at(-1)!.lngLat).toEqual([7, 8]);
     });
 });

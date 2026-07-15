@@ -2653,6 +2653,19 @@ const ImageEditorImpl = forwardRef<HTMLDivElement, ImageEditorProps>((
                                 // Pivot expressed relative to the region div (percent).
                                 const originX = box.w !== 0 ? ((piv.x - box.x) / box.w) * 100 : 50;
                                 const originY = box.h !== 0 ? ((piv.y - box.y) / box.h) * 100 : 50;
+                                // The outline must stay a CONSTANT on-screen thickness at any zoom.
+                                // The div lives inside the `scale(zoom)` wrapper, so a fixed `border-2`
+                                // would render at 2px×zoom (thicker when zoomed in). Divide the px widths
+                                // by `zoom` — the SAME counter-scale the transform handles use — so the
+                                // border + its dark casing are always exactly N screen-pixels.
+                                const outline = selected
+                                    ? { w: 2, color: `rgb(255,255,255)`, shadow: 0.85 as number | null }
+                                    : hovered
+                                      ? { w: 1, color: `rgba(255,255,255,0.7)`, shadow: 0.45 as number | null }
+                                      : highlightCensorRegions
+                                        ? // #178 "show censored areas": a bright, always-visible outline.
+                                          { w: 2, color: `rgb(245,158,11)`, shadow: 0.7 as number | null } // amber-500
+                                        : { w: 1, color: `transparent`, shadow: null as number | null };
                                 return (
                                     <div
                                         key={idx}
@@ -2665,19 +2678,10 @@ const ImageEditorImpl = forwardRef<HTMLDivElement, ImageEditorProps>((
                                            will be exported — no red outline or red fill (#145). The div
                                            is only a selection/hover affordance: a neutral white outline
                                            when selected, a subtle white hairline on hover (#144/#141). */
-                                        className={cn(
-                                            `pointer-events-none absolute`,
-                                            selected
-                                                ? `border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.85)]`
-                                                : hovered
-                                                  ? `border border-white/70 shadow-[0_0_0_1px_rgba(0,0,0,0.45)]`
-                                                  : highlightCensorRegions
-                                                    ? // #178 "show censored areas": a bright, always-visible
-                                                      // outline so the host can point out every censor at a glance.
-                                                      `border-2 border-amber-500 shadow-[0_0_0_1px_rgba(0,0,0,0.7)]`
-                                                    : `border border-transparent`,
-                                        )}
-                                        /* inline style: runtime-computed from normalised coords + rotation */
+                                        className={`pointer-events-none absolute`}
+                                        /* inline style: runtime-computed from normalised coords + rotation.
+                                           Border width + shadow spread are /zoom so they stay constant on
+                                           screen regardless of zoom (the div is inside the scaled wrapper). */
                                         style={{
                                             left: `${box.x * 100}%`,
                                             top: `${box.y * 100}%`,
@@ -2685,6 +2689,13 @@ const ImageEditorImpl = forwardRef<HTMLDivElement, ImageEditorProps>((
                                             height: `${box.h * 100}%`,
                                             transform: box.rotation ? `rotate(${box.rotation}deg)` : undefined,
                                             transformOrigin: `${originX}% ${originY}%`,
+                                            borderStyle: `solid`,
+                                            borderWidth: `${outline.w / zoom}px`,
+                                            borderColor: outline.color,
+                                            boxShadow:
+                                                outline.shadow != null
+                                                    ? `0 0 0 ${1 / zoom}px rgba(0,0,0,${outline.shadow})`
+                                                    : undefined,
                                         }}
                                     />
                                 );
@@ -2767,13 +2778,19 @@ const ImageEditorImpl = forwardRef<HTMLDivElement, ImageEditorProps>((
                                 Photoshop marching-ants look the committed regions use (#145). */}
                             {drawingRect && (
                                 <div
-                                    className={`pointer-events-none absolute border border-dashed border-white bg-white/10 shadow-[0_0_0_1px_rgba(0,0,0,0.5)]`}
-                                    /* inline style: runtime-computed from live drag coords */
+                                    className={`pointer-events-none absolute bg-white/10`}
+                                    /* inline style: runtime-computed from live drag coords. Border +
+                                       shadow are /zoom so the marquee stays a constant on-screen
+                                       thickness inside the scaled wrapper. */
                                     style={{
                                         left: `${drawingRect.x * 100}%`,
                                         top: `${drawingRect.y * 100}%`,
                                         width: `${drawingRect.w * 100}%`,
                                         height: `${drawingRect.h * 100}%`,
+                                        borderStyle: `dashed`,
+                                        borderWidth: `${1 / zoom}px`,
+                                        borderColor: `rgb(255,255,255)`,
+                                        boxShadow: `0 0 0 ${1 / zoom}px rgba(0,0,0,0.5)`,
                                     }}
                                 />
                             )}
@@ -3019,8 +3036,18 @@ const ImageEditorImpl = forwardRef<HTMLDivElement, ImageEditorProps>((
                                                     boxShadow: `0 0 0 9999px rgba(0,0,0,0.5)`,
                                                 }}
                                             >
-                                                <div className={`absolute inset-0 border border-white shadow-[0_0_0_1px_rgba(0,0,0,0.85)]`} />
-                                                <CropGrid fine={cropDragging} />
+                                                {/* Border + casing /zoom so the crop outline is a constant
+                                                    on-screen thickness at any zoom (inside the scaled wrapper). */}
+                                                <div
+                                                    className={`absolute inset-0`}
+                                                    style={{
+                                                        borderStyle: `solid`,
+                                                        borderWidth: `${1 / zoom}px`,
+                                                        borderColor: `rgb(255,255,255)`,
+                                                        boxShadow: `0 0 0 ${1 / zoom}px rgba(0,0,0,0.85)`,
+                                                    }}
+                                                />
+                                                <CropGrid fine={cropDragging} zoom={zoom} />
                                             </div>
                                             {/* Centred hollow square handles at the rotated corner +
                                                 side positions (sides 50/50, corners ¾ out / ¼ in). */}
@@ -3776,26 +3803,30 @@ const CensorPanel = ({
 
 // ---- Straighten tool panel ----
 
-/** Crop-frame rule-of-thirds / fine grid drawn inside the crop rectangle (#110). */
-const CropGrid = ({ fine }: { fine: boolean }) => {
+/** Crop-frame rule-of-thirds / fine grid drawn inside the crop rectangle (#110).
+ *  `zoom` counter-scales the line thickness + shadow so the grid stays a constant
+ *  on-screen weight at any zoom (the grid lives inside the scaled canvas wrapper). */
+const CropGrid = ({ fine, zoom }: { fine: boolean; zoom: number }) => {
     const n = fine ? 8 : 3;
     const lines = [];
+    // 1px line + subtle dark halo, divided by zoom → constant on screen.
+    const halo = `0 0 ${1.5 / zoom}px ${0.5 / zoom}px rgba(0,0,0,0.85)`;
     for (let i = 1; i < n; i++) {
         const p = (i / n) * 100;
         lines.push(
             <div
                 key={`v${i}`}
-                className={`absolute inset-y-0 w-px bg-white/80 shadow-[0_0_1.5px_0.5px_rgba(0,0,0,0.85)]`}
-                /* inline style: runtime grid-line position */
-                style={{ left: `${p}%` }}
+                className={`absolute inset-y-0 bg-white/80`}
+                /* inline style: runtime grid-line position + /zoom thickness */
+                style={{ left: `${p}%`, width: `${1 / zoom}px`, boxShadow: halo }}
             />,
         );
         lines.push(
             <div
                 key={`h${i}`}
-                className={`absolute inset-x-0 h-px bg-white/80 shadow-[0_0_1.5px_0.5px_rgba(0,0,0,0.85)]`}
-                /* inline style: runtime grid-line position */
-                style={{ top: `${p}%` }}
+                className={`absolute inset-x-0 bg-white/80`}
+                /* inline style: runtime grid-line position + /zoom thickness */
+                style={{ top: `${p}%`, height: `${1 / zoom}px`, boxShadow: halo }}
             />,
         );
     }

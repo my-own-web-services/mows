@@ -118,6 +118,15 @@ export default class LocationPicker extends PureComponent<
     }
 
     componentDidMount = () => {
+        // Re-arm the mount guard. React 18 StrictMode mounts → unmounts →
+        // remounts the SAME class instance in dev: componentWillUnmount sets
+        // `destroyed = true`, and without resetting it here that stale `true`
+        // makes every later syncMarker() bail right after its async
+        // loadMapbox() await, so the pin never attaches even though the map,
+        // the value and the track are all live. (The GPX route still drew
+        // because syncTrack has no destroyed guard — which is exactly why the
+        // line showed but the marker did not.)
+        this.destroyed = false;
         if (this.props.value !== undefined) {
             void this.syncMarker(this.props.value);
         } else if (this.state.internal) {
