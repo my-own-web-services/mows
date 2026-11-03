@@ -1,7 +1,16 @@
 import type { AccessibilityViolation } from "./accessibility.js";
 import type { OverflowingElement } from "./overflow.js";
+import type { PageOverflowIssue } from "./pageOverflow.js";
 import type { ThemeTestResult } from "./theme.js";
-import type { ViewportResult } from "./viewports.js";
+import type { ViewportResult, ViewportSpec } from "./viewports.js";
+
+const describeViewport = (spec: ViewportSpec): string => {
+    const parts = [`${spec.name} ${spec.width}x${spec.height}`];
+    if (spec.deviceScaleFactor !== undefined) parts.push(`dpr ${spec.deviceScaleFactor}`);
+    if (spec.isMobile) parts.push("mobile");
+    if (spec.hasTouch) parts.push("touch");
+    return parts.join(", ");
+};
 
 export const formatOverflowReport = (elements: OverflowingElement[]): string => {
     if (elements.length === 0) return "";
@@ -11,6 +20,17 @@ export const formatOverflowReport = (elements: OverflowingElement[]): string => 
                 `[${el.axis}] ${el.selector} (${el.tagName}) — ` +
                 `scroll ${el.scrollWidth}x${el.scrollHeight} > ` +
                 `client ${el.clientWidth}x${el.clientHeight}`
+        )
+        .join("\n");
+};
+
+export const formatPageOverflowReport = (issues: PageOverflowIssue[]): string => {
+    if (issues.length === 0) return "";
+    return issues
+        .map((issue) =>
+            issue.kind === "document"
+                ? `[page] document scrolls sideways — scrollWidth ${issue.scrollWidth} > clientWidth ${issue.clientWidth}`
+                : `[page] ${issue.selector} (${issue.tagName}) spans ${issue.left}..${issue.right}, viewport 0..${issue.clientWidth}`
         )
         .join("\n");
 };
@@ -34,11 +54,11 @@ export const formatViewportReport = <T>(
     filter?: (result: T) => boolean
 ): string => {
     const lines: string[] = [];
-    for (const { viewport, result } of results) {
+    for (const { viewport, spec, result } of results) {
         if (filter && !filter(result)) continue;
         const formatted = formatter(result);
         if (formatted) {
-            lines.push(`--- ${viewport}px ---\n${formatted}`);
+            lines.push(`--- ${viewport}px (${describeViewport(spec)}) ---\n${formatted}`);
         }
     }
     return lines.join("\n\n");

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { checkAccessibility, type AccessibilityOptions, type AccessibilityViolation } from "./accessibility.js";
 import { findOverflowingElements, type OverflowingElement, type OverflowOptions } from "./overflow.js";
+import { findPageOverflow, type PageOverflowIssue, type PageOverflowOptions } from "./pageOverflow.js";
 
 export type ColorScheme = "light" | "dark";
 
@@ -31,22 +32,27 @@ export const testBothThemes = async <T>(
 export interface FullCheckOptions {
     readonly accessibilityOptions?: AccessibilityOptions;
     readonly overflowOptions?: OverflowOptions;
+    readonly pageOverflowOptions?: PageOverflowOptions;
 }
 
 export interface FullCheckResult {
     readonly accessibility: AccessibilityViolation[];
+    /** Elements overflowing their own box ({@link findOverflowingElements}). */
     readonly overflow: OverflowingElement[];
+    /** Page-level horizontal overflow ({@link findPageOverflow}). */
+    readonly pageOverflow: PageOverflowIssue[];
 }
 
 export const fullCheck = async (
     page: Page,
     options?: FullCheckOptions
 ): Promise<FullCheckResult> => {
-    const [accessibility, overflow] = await Promise.all([
-        checkAccessibility(page, options?.accessibilityOptions),
-        findOverflowingElements(page, options?.overflowOptions),
-    ]);
-    return { accessibility, overflow };
+    // Sequential on purpose: the page-overflow pass scrolls to the left edge,
+    // which must not race with axe or the element sweep.
+    const pageOverflow = await findPageOverflow(page, options?.pageOverflowOptions);
+    const overflow = await findOverflowingElements(page, options?.overflowOptions);
+    const accessibility = await checkAccessibility(page, options?.accessibilityOptions);
+    return { accessibility, overflow, pageOverflow };
 };
 
 export const fullCheckBothThemes = async (

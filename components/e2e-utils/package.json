@@ -1,6 +1,6 @@
 {
     "name": "@my-own-web-services/e2e-utils",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "type": "module",
     "description": "Reusable Playwright e2e testing utilities for MOWS projects: overflow detection, accessibility (axe-core), contrast, and dark/light mode checks.",
     "main": "dist/index.js",
@@ -16,6 +16,9 @@
     ],
     "scripts": {
         "build": "tsc",
+        "typecheck": "tsc --noEmit -p tsconfig.test.json",
+        "test": "playwright test",
+        "test:docker": "bash scripts/test-docker.sh",
         "prepublishOnly": "pnpm build"
     },
     "peerDependencies": {
