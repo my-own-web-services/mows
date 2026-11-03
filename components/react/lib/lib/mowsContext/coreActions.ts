@@ -1,5 +1,6 @@
 import { Action, ActionVisibility } from "./ActionManager";
 import { log } from "../logging";
+import { writeStorageItem } from "../webStorage";
 import type { MowsClientManagerBase } from "./MowsContext";
 import type { HotkeyConfig } from "./HotkeyManager";
 import type { SettingsBlob } from "./SettingsManager";
@@ -43,7 +44,9 @@ export const signinRedirectSavePath = async (
     storageKey: string
 ) => {
     const redirect_uri = window.location.pathname + window.location.search;
-    localStorage.setItem(storageKey, redirect_uri);
+    // Best effort: with storage blocked the sign-in still proceeds, the user
+    // just lands on the default path afterwards instead of where they were.
+    writeStorageItem(`localStorage`, storageKey, redirect_uri);
     await signinRedirectFunction();
 };
 

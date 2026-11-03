@@ -60,6 +60,7 @@ import {
     CommandList,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { writeStorageItem } from "@/lib/webStorage";
 import ColorCurves from "../colorCurves/ColorCurves";
 import {
     applyColorCurvesToImageData,
@@ -433,21 +434,15 @@ const ImageEditorImpl = forwardRef<HTMLDivElement, ImageEditorProps>((
     // gesture settles on (≥300 ms idle) actually hits storage.
     useEffect(() => {
         const id = setTimeout(() => {
-            try {
-                localStorage.setItem(storageKeys.brushRadius, String(brushRadius));
-            } catch {
-                /* storage disabled — non-fatal */
-            }
+            // Blocked storage / quota: the write is dropped (non-fatal).
+            writeStorageItem(`localStorage`, storageKeys.brushRadius, String(brushRadius));
         }, 300);
         return () => clearTimeout(id);
     }, [brushRadius, storageKeys.brushRadius]);
     useEffect(() => {
         const id = setTimeout(() => {
-            try {
-                localStorage.setItem(storageKeys.brushFeather, String(brushFeather));
-            } catch {
-                /* storage disabled — non-fatal */
-            }
+            // Blocked storage / quota: the write is dropped (non-fatal).
+            writeStorageItem(`localStorage`, storageKeys.brushFeather, String(brushFeather));
         }, 300);
         return () => clearTimeout(id);
     }, [brushFeather, storageKeys.brushFeather]);
@@ -509,21 +504,15 @@ const ImageEditorImpl = forwardRef<HTMLDivElement, ImageEditorProps>((
     );
     useEffect(() => {
         const id = setTimeout(() => {
-            try {
-                localStorage.setItem(storageKeys.spotRadius, String(spotRadius));
-            } catch {
-                /* storage disabled — non-fatal */
-            }
+            // Blocked storage / quota: the write is dropped (non-fatal).
+            writeStorageItem(`localStorage`, storageKeys.spotRadius, String(spotRadius));
         }, 300);
         return () => clearTimeout(id);
     }, [spotRadius, storageKeys.spotRadius]);
     useEffect(() => {
         const id = setTimeout(() => {
-            try {
-                localStorage.setItem(storageKeys.spotFeather, String(spotFeather));
-            } catch {
-                /* storage disabled — non-fatal */
-            }
+            // Blocked storage / quota: the write is dropped (non-fatal).
+            writeStorageItem(`localStorage`, storageKeys.spotFeather, String(spotFeather));
         }, 300);
         return () => clearTimeout(id);
     }, [spotFeather, storageKeys.spotFeather]);

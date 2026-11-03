@@ -3,6 +3,19 @@ import * as React from "react"
 import * as ResizablePrimitive from "react-resizable-panels"
 
 import { cn } from "@/lib/utils"
+import { readStorageItem, writeStorageItem } from "@/lib/webStorage"
+
+// `autoSaveId` persistence through the never-throwing storage helpers.
+// react-resizable-panels' own default storage reads the `localStorage` getter
+// itself: with site data blocked that throws, and the library logs it with
+// `console.error` (and on a `null` storage, Firefox with storage disabled, it
+// logs a TypeError on every layout save). Same keys, same values otherwise.
+export const resizablePanelStorage: ResizablePrimitive.PanelGroupStorage = {
+  getItem: (name) => readStorageItem(`localStorage`, name),
+  setItem: (name, value) => {
+    writeStorageItem(`localStorage`, name, value)
+  },
+}
 
 // Context lets <ResizableHandle> reset the surrounding group to its
 // declared `defaultSize` layout on double-click. Group-less handles still
@@ -54,6 +67,7 @@ export const isResetLayoutSafe = (
 const ResizablePanelGroup = ({
   className,
   children,
+  storage = resizablePanelStorage,
   ...props
 }: React.ComponentProps<typeof ResizablePrimitive.PanelGroup>) => {
   const groupRef = React.useRef<ResizablePrimitive.ImperativePanelGroupHandle>(null)
@@ -99,6 +113,7 @@ const ResizablePanelGroup = ({
           `flex h-full w-full data-[panel-group-direction=vertical]:flex-col`,
           className
         )}
+        storage={storage}
         {...props}
       >
         {children}

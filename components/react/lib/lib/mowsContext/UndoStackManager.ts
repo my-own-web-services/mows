@@ -1,4 +1,5 @@
 import { log } from "../logging";
+import { getWebStorage } from "../webStorage";
 import type { UndoableAction } from "./ActionManager";
 
 /**
@@ -12,9 +13,6 @@ export interface UndoStackStorageAdapter {
     setItem(key: string, value: string): void;
     removeItem(key: string): void;
 }
-
-const browserSession: UndoStackStorageAdapter | undefined =
-    typeof sessionStorage !== `undefined` ? sessionStorage : undefined;
 
 /** Two distinct stacks live behind one manager so callers don't juggle
  * separate persistence + fallback wiring. */
@@ -49,7 +47,10 @@ export class UndoStackManager {
             undo: `${opts.storagePrefix}_undoStack`,
             redo: `${opts.storagePrefix}_redoStack`
         };
-        this.storage = opts.storage ?? browserSession;
+        // Resolved per instance, never at module load (a blocked
+        // `sessionStorage` getter throws). Unavailable -> undefined -> the
+        // in-memory stacks below.
+        this.storage = opts.storage ?? getWebStorage(`sessionStorage`);
     }
 
     // ---- Public surface — kept narrow on purpose -----------------------

@@ -1,6 +1,7 @@
 import ReactDOM from "react-dom/client";
 import "../lib/main.css";
 import { MowsProvider } from "../lib/lib/mowsContext/MowsContext";
+import { readStorageItem } from "../lib/lib/webStorage";
 import App from "./App";
 import { exampleActions, exampleDefaultHotkeys } from "./exampleActions";
 import { languages, type Translation } from "./languages";
@@ -12,7 +13,9 @@ const SELECTED_LANGUAGE_KEY = `${STORAGE_PREFIX}_language`;
 type SupportedLocale = `en-US` | `de`;
 
 const pickInitialLocale = (): SupportedLocale => {
-    const stored = localStorage.getItem(SELECTED_LANGUAGE_KEY);
+    // Not `localStorage.getItem`: with site data blocked the getter throws
+    // and the app would never mount.
+    const stored = readStorageItem(`localStorage`, SELECTED_LANGUAGE_KEY);
     if (stored === `de` || stored === `en-US`) return stored;
     const browser = navigator.language;
     if (browser === `de` || browser.startsWith(`de-`)) return `de`;

@@ -75,4 +75,31 @@ export default tseslint.config([
       ],
     },
   },
+  // Web storage goes through `lib/lib/webStorage.ts` only (also in the docs
+  // app under src/, whose main.tsx is the documented mounting pattern). With site data
+  // blocked, merely reading the `localStorage` / `sessionStorage` getter
+  // (even via `typeof localStorage`) throws `SecurityError`; an unguarded
+  // read once left `<MowsProvider>` rendering nothing. The helpers there
+  // never throw and fall back to memory.
+  {
+    files: ['lib/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+    ignores: ['lib/lib/webStorage.ts', '**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'localStorage', message: 'Use the helpers in lib/lib/webStorage.ts — the storage getter throws when site data is blocked.' },
+        { name: 'sessionStorage', message: 'Use the helpers in lib/lib/webStorage.ts — the storage getter throws when site data is blocked.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['window', 'globalThis', 'self'].flatMap((object) =>
+          ['localStorage', 'sessionStorage'].map((property) => ({
+            object,
+            property,
+            message: 'Use the helpers in lib/lib/webStorage.ts — the storage getter throws when site data is blocked.',
+          })),
+        ),
+      ],
+    },
+  },
 ])

@@ -603,5 +603,6 @@ export * from "./lib/mapStyles";
 export * from "./lib/themes";
 export * from "./lib/timezoneUtils";
 export * from "./lib/utils";
+export * from "./lib/webStorage";
 
 import "./main.css";

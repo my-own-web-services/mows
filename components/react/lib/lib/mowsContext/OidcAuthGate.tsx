@@ -1,7 +1,8 @@
-import { type User, WebStorageStateStore } from "oidc-client-ts";
+import { InMemoryWebStorage, type User, WebStorageStateStore } from "oidc-client-ts";
 import type { ReactNode } from "react";
 import { AuthProvider, withAuth } from "react-oidc-context";
 
+import { getWebStorage } from "../webStorage";
 import {
     MowsClientManagerBase,
     type MowsClientManagerProps,
@@ -25,6 +26,10 @@ export interface OidcAuthGateProps {
     readonly children: ReactNode;
 }
 
+/** `localStorage`, or oidc-client-ts' in-memory store when it is unavailable. */
+export const resolveOidcStorage = (): Storage =>
+    getWebStorage(`localStorage`) ?? new InMemoryWebStorage();
+
 const OidcAuthGate = ({
     oidc,
     managerProps,
@@ -32,7 +37,14 @@ const OidcAuthGate = ({
     children
 }: OidcAuthGateProps) => {
     const oidcConfig = {
-        userStore: new WebStorageStateStore({ store: window.localStorage }),
+        // Both stores are passed explicitly: oidc-client-ts' own default for
+        // `stateStore` reads `window.localStorage`, which throws when site
+        // data is blocked. With storage unavailable the session lives in
+        // memory (a reload signs the user out, and a redirect sign-in cannot
+        // complete because its state does not survive the navigation) — the
+        // app still renders instead of crashing.
+        userStore: new WebStorageStateStore({ store: resolveOidcStorage() }),
+        stateStore: new WebStorageStateStore({ store: resolveOidcStorage() }),
         authority: oidc.issuerUrl,
         client_id: oidc.clientId,
         redirect_uri: window.location.origin + (oidc.redirectPath ?? `/auth/callback`),

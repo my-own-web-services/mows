@@ -1,3 +1,5 @@
+import { readStorageItem } from "@/lib/webStorage";
+
 /**
  * Read a numeric setting from `localStorage`, clamped to `[min, max]` with a
  * fallback (#168).
@@ -10,12 +12,9 @@
  * the RAW string first and only coerce when it actually holds a value.
  */
 export const readNum = (key: string, fallback: number, min: number, max: number): number => {
-    try {
-        const raw = localStorage.getItem(key);
-        if (raw == null || raw === ``) return fallback;
-        const v = Number(raw);
-        return Number.isFinite(v) && v >= min && v <= max ? v : fallback;
-    } catch {
-        return fallback;
-    }
+    // Blocked / unavailable storage reads as null -> fallback.
+    const raw = readStorageItem(`localStorage`, key);
+    if (raw == null || raw === ``) return fallback;
+    const v = Number(raw);
+    return Number.isFinite(v) && v >= min && v <= max ? v : fallback;
 };

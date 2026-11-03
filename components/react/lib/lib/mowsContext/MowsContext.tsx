@@ -12,6 +12,7 @@ import baseEnglishTranslation from "../languages/en-US/default";
 import { log } from "../logging";
 import { defaultMapStyles, type MowsMapStyle } from "../mapStyles";
 import { defaultThemes, loadThemeCSS, type MowsTheme } from "../themes";
+import { getWebStorage, readStorageItem, removeStorageItem } from "../webStorage";
 import {
     type Action,
     type ActionManagerToastStrings,
@@ -424,10 +425,15 @@ export class MowsClientManagerBase extends Component<
         // — if the old keys exist and the new key doesn't, we pre-seed
         // the manager so its first persistence pass writes the unified
         // blob in the same tick (no half-migrated state on disk).
-        const migration =
-            typeof localStorage !== `undefined`
-                ? migrateLegacySettings(props.storagePrefix, localStorage)
-                : { migrated: false };
+        //
+        // `getWebStorage` instead of `typeof localStorage`: with site data
+        // blocked, even `typeof localStorage` throws `SecurityError`, and a
+        // throw here left the whole provider tree unrendered. Without storage
+        // there is nothing to migrate and SettingsManager runs in memory.
+        const localStore = getWebStorage(`localStorage`);
+        const migration = localStore
+            ? migrateLegacySettings(props.storagePrefix, localStore)
+            : { migrated: false };
         this.settingsManager = new SettingsManager({
             storagePrefix: props.storagePrefix,
             initialBlob: migration.blob
@@ -584,10 +590,10 @@ export class MowsClientManagerBase extends Component<
     };
 
     restoreRedirectPath = () => {
-        const redirectPath = localStorage.getItem(this.postLoginRedirectKey);
+        const redirectPath = readStorageItem(`localStorage`, this.postLoginRedirectKey);
         log.info(`Restoring redirect path:`, redirectPath);
         if (redirectPath) {
-            localStorage.removeItem(this.postLoginRedirectKey);
+            removeStorageItem(`localStorage`, this.postLoginRedirectKey);
             window.history.replaceState({}, document.title, redirectPath);
         }
     };
@@ -965,9 +971,9 @@ export class MowsProvider extends Component<MowsProviderProps> {
             return;
         }
         const storageKey = `${this.props.storagePrefix}${POST_LOGIN_REDIRECT_PATH_SUFFIX}`;
-        const redirectUri = localStorage.getItem(storageKey);
+        const redirectUri = readStorageItem(`localStorage`, storageKey);
         if (redirectUri) {
-            localStorage.removeItem(storageKey);
+            removeStorageItem(`localStorage`, storageKey);
             window.history.replaceState({}, document.title, redirectUri);
         }
     };

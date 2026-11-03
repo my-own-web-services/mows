@@ -1,4 +1,5 @@
 import { log } from "../logging";
+import { getWebStorage } from "../webStorage";
 
 /**
  * Unified settings model — every value the library and consumer apps
@@ -94,9 +95,6 @@ export interface SettingsStorageAdapter {
     removeItem(key: string): void;
 }
 
-const browserStorage: SettingsStorageAdapter | undefined =
-    typeof localStorage !== `undefined` ? localStorage : undefined;
-
 type Listener = () => void;
 type Unsubscribe = () => void;
 
@@ -173,7 +171,11 @@ export class SettingsManager {
     }) {
         validateStoragePrefix(opts.storagePrefix);
         this.storageKey = `${opts.storagePrefix}_settings`;
-        this.storage = opts.storage ?? browserStorage;
+        // Resolved per instance, never at module load: a blocked
+        // `localStorage` getter throws, and a module-level read made the
+        // whole package import fail. Unavailable storage -> undefined ->
+        // the blob lives in memory only (see readBlob / writeBlob).
+        this.storage = opts.storage ?? getWebStorage(`localStorage`);
         this.onPersistError = opts.onPersistError;
         if (opts.initialBlob) {
             const validation = validateBlob(opts.initialBlob);
@@ -372,7 +374,13 @@ export class SettingsManager {
 
     private readBlob = (): SettingsBlob => {
         if (!this.storage) return emptySettingsBlob();
-        const raw = this.storage.getItem(this.storageKey);
+        let raw: string | null;
+        try {
+            raw = this.storage.getItem(this.storageKey);
+        } catch (error) {
+            log.warn(`Failed to read settings blob at ${this.storageKey}; using defaults`, error);
+            return emptySettingsBlob();
+        }
         if (!raw) return emptySettingsBlob();
         let parsed: unknown;
         try {

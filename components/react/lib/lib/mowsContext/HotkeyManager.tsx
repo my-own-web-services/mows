@@ -1,5 +1,6 @@
 import React from "react";
 import { log } from "../logging";
+import { getWebStorageOrMemory } from "../webStorage";
 import { ActionManager } from "./ActionManager";
 
 /**
@@ -355,9 +356,12 @@ const resolveHotkeyConfigSlot = (config: HotkeyManagerConfig): HotkeyConfigSlot 
     if (config.configSlot) return config.configSlot;
     if (config.configStorageKey) {
         const key = config.configStorageKey;
+        // Resolved once per manager; a blocked or absent localStorage falls
+        // back to memory so a rebind still applies for this page session.
+        const storage = getWebStorageOrMemory(`localStorage`);
         return {
             get: () => {
-                const raw = localStorage.getItem(key);
+                const raw = storage.getItem(key);
                 if (!raw) return undefined;
                 try {
                     return JSON.parse(raw) as unknown;
@@ -367,7 +371,7 @@ const resolveHotkeyConfigSlot = (config: HotkeyManagerConfig): HotkeyConfigSlot 
                 }
             },
             set: (value) => {
-                localStorage.setItem(key, JSON.stringify(value));
+                storage.setItem(key, JSON.stringify(value));
             }
         };
     }

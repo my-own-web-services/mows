@@ -72,7 +72,7 @@ export interface Language {
     import: () => Promise<{ default: Translation }>;
 }`;
 
-const PROVIDER_MOUNT_SNIPPET = `import { MowsProvider } from "@my-own-web-services/react-components";
+const PROVIDER_MOUNT_SNIPPET = `import { MowsProvider, readStorageItem } from "@my-own-web-services/react-components";
 import { languages, type Translation } from "./languages";
 
 const STORAGE_PREFIX = "my-app";
@@ -81,7 +81,9 @@ const SELECTED_LANGUAGE_KEY = \`\${STORAGE_PREFIX}_language\`;
 type SupportedLocale = "en-US" | "de";
 
 const pickInitialLocale = (): SupportedLocale => {
-    const stored = localStorage.getItem(SELECTED_LANGUAGE_KEY);
+    // readStorageItem never throws: with site data blocked, even reading
+    // \`localStorage\` throws a SecurityError and the app would never mount.
+    const stored = readStorageItem("localStorage", SELECTED_LANGUAGE_KEY);
     if (stored === "de" || stored === "en-US") return stored;
     const browser = navigator.language;
     if (browser === "de" || browser.startsWith("de-")) return "de";

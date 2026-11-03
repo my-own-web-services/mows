@@ -39,6 +39,7 @@ import {
 import type { Translation } from "@/lib/languages";
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { cn } from "@/lib/utils";
+import { readStorageItem, removeStorageItem, writeStorageItem } from "@/lib/webStorage";
 
 // VSCode-style console host. Source-derived layout from
 // `vscode/src/vs/workbench/contrib/terminal/browser/terminalTabsList.ts`
@@ -410,12 +411,7 @@ const hydrateFromStorage = (
     if (!props.persistenceKey) return null;
     if (typeof window === `undefined`) return null;
     const key = buildStorageKey(props.persistenceKey, storagePrefix);
-    let raw: string | null = null;
-    try {
-        raw = window.localStorage.getItem(key);
-    } catch {
-        return null;
-    }
+    const raw = readStorageItem(`localStorage`, key);
     if (!raw) return null;
     // Everything below runs on fully untrusted, possibly schema-drifted
     // JSON. A single malformed node used to throw a TypeError inside the
@@ -468,11 +464,7 @@ const hydrateFromStorage = (
     } catch {
         // Corrupt / incompatible persisted value — drop it so the next
         // mount starts clean instead of crash-looping.
-        try {
-            window.localStorage.removeItem(key);
-        } catch {
-            /* storage disabled — nothing else we can do. */
-        }
+        removeStorageItem(`localStorage`, key);
         return null;
     }
 };
@@ -484,16 +476,13 @@ const writeToStorage = (
 ): void => {
     if (typeof window === `undefined`) return;
     const key = buildStorageKey(persistenceKey, storagePrefix);
-    try {
-        if (state.groups.length === 0) {
-            window.localStorage.removeItem(key);
-            return;
-        }
-        window.localStorage.setItem(key, JSON.stringify(serializeState(state)));
-    } catch {
-        // Quota exceeded / storage disabled — silently ignore; the
-        // running UI keeps working, only persistence is degraded.
+    if (state.groups.length === 0) {
+        removeStorageItem(`localStorage`, key);
+        return;
     }
+    // Quota exceeded / storage disabled — the write is dropped; the
+    // running UI keeps working, only persistence is degraded.
+    writeStorageItem(`localStorage`, key, JSON.stringify(serializeState(state)));
 };
 
 export default class ConsoleManager extends PureComponent<
@@ -646,21 +635,20 @@ export default class ConsoleManager extends PureComponent<
         const legacyKey = buildStorageKey(persistenceKey);
         const prefixedKey = buildStorageKey(persistenceKey, prefix);
         if (legacyKey === prefixedKey) return;
-        try {
-            const legacyValue = window.localStorage.getItem(legacyKey);
-            if (legacyValue !== null) {
-                if (window.localStorage.getItem(prefixedKey) === null) {
-                    window.localStorage.setItem(prefixedKey, legacyValue);
-                    // Re-hydrate from the migrated value so the mounted
-                    // tree matches what future reloads will read.
-                    const migrated = hydrateFromStorage(this.props, prefix);
-                    if (migrated) this.setState(migrated);
-                }
-                window.localStorage.removeItem(legacyKey);
-            }
-        } catch {
-            // Storage disabled — nothing to migrate.
+        // Storage disabled / blocked: the legacy read yields null and there
+        // is nothing to migrate.
+        const legacyValue = readStorageItem(`localStorage`, legacyKey);
+        if (legacyValue === null) return;
+        if (readStorageItem(`localStorage`, prefixedKey) === null) {
+            // Only drop the legacy key once its value really landed under
+            // the prefixed key — a rejected write must not lose it.
+            if (!writeStorageItem(`localStorage`, prefixedKey, legacyValue)) return;
+            // Re-hydrate from the migrated value so the mounted
+            // tree matches what future reloads will read.
+            const migrated = hydrateFromStorage(this.props, prefix);
+            if (migrated) this.setState(migrated);
         }
+        removeStorageItem(`localStorage`, legacyKey);
     };
 
     componentDidUpdate = (

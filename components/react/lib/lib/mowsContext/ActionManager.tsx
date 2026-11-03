@@ -1,6 +1,7 @@
 import { JSX } from "react";
 import { toast as sonnerToast } from "sonner";
 import { log } from "../logging";
+import { readStorageItem, writeStorageItem, getWebStorageOrMemory } from "../webStorage";
 import type { Translation } from "../languages";
 import type { UndoStackManager } from "./UndoStackManager";
 
@@ -487,18 +488,12 @@ interface BaseActionManagerConfig {
  */
 const TAB_ID_SESSION_KEY = `mows_actionManager_tabId`;
 const generateTabId = (): string => {
-    if (typeof sessionStorage !== `undefined`) {
-        try {
-            const existing = sessionStorage.getItem(TAB_ID_SESSION_KEY);
-            if (existing) return existing;
-            const fresh = generateRandomId();
-            sessionStorage.setItem(TAB_ID_SESSION_KEY, fresh);
-            return fresh;
-        } catch {
-            // sessionStorage may throw in private browsing — fall through.
-        }
-    }
-    return generateRandomId();
+    const existing = readStorageItem(`sessionStorage`, TAB_ID_SESSION_KEY);
+    if (existing) return existing;
+    const fresh = generateRandomId();
+    // Unavailable / blocked sessionStorage: the id is simply per page load.
+    writeStorageItem(`sessionStorage`, TAB_ID_SESSION_KEY, fresh);
+    return fresh;
 };
 
 const generateRandomId = (): string => {
@@ -1276,9 +1271,12 @@ const resolveRecentActionsSlot = (config: ActionManagerConfig): RecentActionsSlo
     if (config.recentActionsSlot) return config.recentActionsSlot;
     if (config.recentActionsStorageKey) {
         const key = config.recentActionsStorageKey;
+        // Resolved once per manager; a blocked or absent localStorage falls
+        // back to memory so recents still work for this page session.
+        const storage = getWebStorageOrMemory(`localStorage`);
         return {
             get: () => {
-                const raw = localStorage.getItem(key);
+                const raw = storage.getItem(key);
                 if (!raw) return undefined;
                 try {
                     return JSON.parse(raw) as unknown;
@@ -1288,7 +1286,7 @@ const resolveRecentActionsSlot = (config: ActionManagerConfig): RecentActionsSlo
                 }
             },
             set: (value) => {
-                localStorage.setItem(key, JSON.stringify(value));
+                storage.setItem(key, JSON.stringify(value));
             }
         };
     }

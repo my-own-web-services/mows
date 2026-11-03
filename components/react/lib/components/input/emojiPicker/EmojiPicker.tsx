@@ -13,6 +13,7 @@ import {
     type KeyboardEvent
 } from "react";
 import { cn } from "@/lib/utils";
+import { readStorageItem, writeStorageItem } from "@/lib/webStorage";
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { scrollBehaviorForMotionPreference } from "@/lib/motion";
 import { Button } from "../../ui/button";
@@ -80,16 +81,16 @@ const readJson = <T,>(
     fallback: T,
     validate?: (value: unknown) => value is T
 ): T => {
-    if (typeof window === `undefined`) return fallback;
+    // Unavailable storage reads as null -> treated as empty.
+    const raw = readStorageItem(`localStorage`, key);
+    if (!raw) return fallback;
     try {
-        const raw = window.localStorage.getItem(key);
-        if (!raw) return fallback;
         const parsed: unknown = JSON.parse(raw);
         if (validate && !validate(parsed)) return fallback;
         return parsed as T;
     } catch {
-        // Corrupted or unavailable storage — treat as empty rather than
-        // tearing down the whole picker.
+        // Corrupted value — treat as empty rather than tearing down the
+        // whole picker.
         return fallback;
     }
 };
@@ -100,12 +101,8 @@ const isStringArray = (value: unknown): value is ReadonlyArray<string> =>
 const isNumber = (value: unknown): value is number => typeof value === `number`;
 
 const writeJson = (key: string, value: unknown): void => {
-    if (typeof window === `undefined`) return;
-    try {
-        window.localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-        // Quota exhaustion or private-mode lockout — silently ignore.
-    }
+    // Quota exhaustion or blocked storage — the write is dropped.
+    writeStorageItem(`localStorage`, key, JSON.stringify(value));
 };
 
 const SKIN_TONE_SWATCHES: ReadonlyArray<{ tone: SkinToneIndex; emoji: string }> = [

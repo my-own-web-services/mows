@@ -30,6 +30,15 @@ app-specific imports (no `filez-client-typescript`, no filez-named constants).
 - Use only arrow functions where possible (especially in classes). Enforced by
   ESLint.
 - All constants live in `lib/lib/constants.ts` (e.g. localStorage suffix names).
+- `localStorage` / `sessionStorage` only through `lib/lib/webStorage.ts`
+  (`getWebStorage`, `readStorageItem`, `writeStorageItem`,
+  `removeStorageItem`, `getWebStorageOrMemory`). With site data blocked the
+  storage getter itself throws `SecurityError` — even `typeof localStorage`
+  does — and an unguarded read once left `<MowsProvider>` rendering nothing.
+  Never read storage at module load. ESLint (`no-restricted-globals` /
+  `no-restricted-properties`) enforces this outside tests;
+  `lib/lib/webStorage.test.tsx` renders the provider with throwing and `null`
+  storage.
 - Run `pnpm lint:fix` to format files — but see the "ESLint `quotes: backtick`
   gotcha" under Testing: `--fix` can emit invalid TS for hyphenated property
   keys and import-type specifiers, so always `pnpm build` + `pnpm run build:site`
@@ -385,14 +394,15 @@ alone misses `src/`-only breakage; esbuild/vite catch the invalid backticks.
 This project uses `@my-own-web-services/e2e-utils` (source:
 `../e2e-utils/`) for automated quality checks in Playwright. The test
 lives in `e2e/quality.spec.ts` and walks every page in the docs site,
-checking at all standard viewports (320–2560px) in both light and dark
-mode:
+checking at all standard viewport widths (320, 390, 768, 1024, 1440, 1920,
+2560px) in both light and dark mode:
 
 - **Overflow detection** — flags elements where `scrollWidth >
   clientWidth` or `scrollHeight > clientHeight` (skips intentional
   `overflow: auto/scroll` containers).
-- **Accessibility (axe-core)** — full WCAG 2.0 AA audit including color
-  contrast, ARIA misuse, missing alt text, keyboard traps, form labels.
+- **Accessibility (axe-core)** — WCAG 2.0 + 2.1 A/AA plus axe best-practice
+  rules (e2e-utils `DEFAULT_ACCESSIBILITY_TAGS`) including color contrast,
+  ARIA misuse, missing alt text, keyboard traps, form labels, landmarks.
 
 The test runs automatically as part of `pnpm test:e2e`. When adding new
 components or pages, they are covered automatically (the test scrapes

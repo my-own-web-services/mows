@@ -1,4 +1,5 @@
 import { MOWS_LOG_LEVEL_LOCAL_STORAGE_KEY } from "./constants";
+import { getWebStorage } from "./webStorage";
 
 type LogLevel = `TRACE` | `DEBUG` | `INFO` | `WARN` | `ERROR`;
 
@@ -17,10 +18,14 @@ export class Logger {
 	enableCallerInfo: boolean = true;
 
 	static loadConfig = (): void => {
-		if (typeof window === `undefined`) return;
+		// Blocked or absent storage simply means "no saved config": keep the
+		// defaults silently. Logging an error here put a console error on
+		// every page load for users who block site data.
+		const storage = getWebStorage(`localStorage`);
+		if (!storage) return;
 
 		try {
-			const stored = localStorage.getItem(MOWS_LOG_LEVEL_LOCAL_STORAGE_KEY);
+			const stored = storage.getItem(MOWS_LOG_LEVEL_LOCAL_STORAGE_KEY);
 			if (stored) {
 				const config: LogConfig = JSON.parse(stored);
 				Logger.defaultLevel = config.defaultLevel;
@@ -32,14 +37,15 @@ export class Logger {
 	};
 
 	static saveConfig = (): void => {
-		if (typeof window === `undefined`) return;
+		const storage = getWebStorage(`localStorage`);
+		if (!storage) return;
 
 		try {
 			const config: LogConfig = {
 				defaultLevel: Logger.defaultLevel,
 				fileFilter: Logger.fileFilter
 			};
-			localStorage.setItem(MOWS_LOG_LEVEL_LOCAL_STORAGE_KEY, JSON.stringify(config));
+			storage.setItem(MOWS_LOG_LEVEL_LOCAL_STORAGE_KEY, JSON.stringify(config));
 		} catch (error) {
 			console.error(`Failed to save logging config to localStorage:`, error);
 		}

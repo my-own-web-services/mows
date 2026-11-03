@@ -32,6 +32,7 @@ import GlobalContextMenu from "../lib/components/appShell/globalContextMenu/Glob
 import ModalHandler from "../lib/components/appShell/modalHandler/ModalHandler";
 import PrimaryMenu from "../lib/components/appShell/primaryMenu/PrimaryMenu";
 import SearchInput from "../lib/components/input/searchInput/SearchInput";
+import { readStorageItem, writeStorageItem } from "../lib/lib/webStorage";
 import {
     ResizableHandle,
     ResizablePanel,
@@ -86,29 +87,23 @@ interface AppState {
 const FAVORITES_STORAGE_KEY = `mows-components-example-favorites`;
 
 const loadFavorites = (): Set<string> => {
+    // Unavailable / blocked storage reads as null — start fresh.
+    const raw = readStorageItem(`localStorage`, FAVORITES_STORAGE_KEY);
+    if (!raw) return new Set();
     try {
-        const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-        if (!raw) return new Set();
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed)) return new Set();
         return new Set(parsed.filter((v): v is string => typeof v === `string`));
     } catch {
-        // Corrupted or unavailable storage — start fresh; favorites are
-        // purely a convenience feature so it's safe to lose them.
+        // Corrupted value — start fresh; favorites are purely a
+        // convenience feature so it's safe to lose them.
         return new Set();
     }
 };
 
 const saveFavorites = (favorites: ReadonlySet<string>): void => {
-    try {
-        window.localStorage.setItem(
-            FAVORITES_STORAGE_KEY,
-            JSON.stringify([...favorites])
-        );
-    } catch {
-        // localStorage may be unavailable (private mode, quota); favorites
-        // simply won't persist this session.
-    }
+    // Unavailable storage or quota: favorites simply won't persist.
+    writeStorageItem(`localStorage`, FAVORITES_STORAGE_KEY, JSON.stringify([...favorites]));
 };
 
 // FUTURE-22: the canonical list of sidebar groups lives in
