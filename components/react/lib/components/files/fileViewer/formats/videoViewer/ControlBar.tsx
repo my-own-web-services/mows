@@ -20,7 +20,8 @@ import {
     useState,
     type CSSProperties,
     type MouseEvent,
-    type PointerEvent
+    type PointerEvent,
+    type ReactNode
 } from "react";
 import { cn } from "@/lib/utils";
 import { Badge } from "../../../../ui/badge";
@@ -36,6 +37,7 @@ import {
     DropdownMenuTrigger
 } from "../../../../ui/dropdown-menu";
 import { Slider } from "../../../../ui/slider";
+import { Switch } from "../../../../ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../../../ui/tooltip";
 import PlaybackRateControl from "../../../playbackRateControl/PlaybackRateControl";
 import { formatTimestamp } from "./keyboard";
@@ -121,6 +123,17 @@ export interface ControlBarProps {
     readonly onSetPlaybackRate: (rate: number) => void;
     readonly onTogglePictureInPicture: () => void;
     readonly onToggleFullscreen: () => void;
+    /** Extra icon-button slot rendered at the head of the right-hand control
+     * cluster (consumers inject e.g. an info/metadata button). Rendered as-is
+     * — callers bring their own library `Button` + tooltip. */
+    readonly actions?: ReactNode;
+    /** Controlled autoplay-next flag. Rendered ONLY when
+     * `onAutoplayNextChange` is provided (mirrors how the captions button
+     * appears only when text tracks exist); state is owned by the parent and
+     * changes flow through the callback so the consumer can persist it. */
+    readonly autoplayNext?: boolean;
+    /** Presence gates the autoplay switch; receives the requested next state. */
+    readonly onAutoplayNextChange?: (enabled: boolean) => void;
     /** Bubbles pointer-down on the control surface so the parent can keep the
      * focus ring; the seek slider/dropdowns shouldn't toggle play on click. */
     readonly onSurfacePointerDown?: (e: PointerEvent<HTMLDivElement>) => void;
@@ -148,6 +161,9 @@ export const ControlBar = ({
     onSetPlaybackRate,
     onTogglePictureInPicture,
     onToggleFullscreen,
+    actions,
+    autoplayNext,
+    onAutoplayNextChange,
     onSurfacePointerDown
 }: ControlBarProps) => {
     const t = { ...DEFAULT_STRINGS, ...strings };
@@ -593,6 +609,8 @@ export const ControlBar = ({
                     </span>
 
                     <div className={`ml-auto flex items-center gap-1`}>
+                        {actions}
+
                         {hasVariants && (
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
@@ -716,6 +734,26 @@ export const ControlBar = ({
                                     </DropdownMenuRadioGroup>
                                 </DropdownMenuContent>
                             </DropdownMenu>
+                        )}
+
+                        {onAutoplayNextChange !== undefined && (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    {/* Controlled switch — the parent owns the
+                                      * state; every toggle flows through the
+                                      * callback so the consumer can persist it.
+                                      * The dense-bar touch-target exemption
+                                      * covers the 20px-tall switch (see
+                                      * package CLAUDE.md). */}
+                                    <Switch
+                                        checked={autoplayNext ?? false}
+                                        onCheckedChange={onAutoplayNextChange}
+                                        aria-label={t.autoplayNext}
+                                        className={`data-[state=checked]:bg-white data-[state=unchecked]:bg-white/30 data-[state=checked]:text-black`}
+                                    />
+                                </TooltipTrigger>
+                                <TooltipContent>{t.autoplayNext}</TooltipContent>
+                            </Tooltip>
                         )}
 
                         <PlaybackRateControl

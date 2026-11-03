@@ -31,17 +31,27 @@ const formatDate = (
 };
 
 const DateDivider = (props: DateDividerProps) => {
+    const label = formatDate(props.date, props.strings, props.locale);
     return (
+        // The divider sits directly inside the message list (role="list"), whose
+        // required children are `listitem`/`group` only — a bare role="separator"
+        // here fails aria-required-children. So the outer element is a listitem
+        // (a valid list child) labelled with the date; the decorative rules are
+        // hidden from assistive tech.
         <div
-            role={`separator`}
+            role={`listitem`}
+            aria-label={label}
             data-testid={`chat-date-divider`}
             className={`flex items-center gap-3 px-4 pt-4 pb-2`}
         >
-            <div className={`bg-border h-px flex-1`} />
-            <span className={`text-muted-foreground text-xs font-medium tracking-wide uppercase`}>
-                {formatDate(props.date, props.strings, props.locale)}
+            <div aria-hidden={true} className={`bg-border h-px flex-1`} />
+            <span
+                aria-hidden={true}
+                className={`text-muted-foreground text-xs font-medium tracking-wide uppercase`}
+            >
+                {label}
             </span>
-            <div className={`bg-border h-px flex-1`} />
+            <div aria-hidden={true} className={`bg-border h-px flex-1`} />
         </div>
     );
 };

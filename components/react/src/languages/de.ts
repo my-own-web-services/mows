@@ -28,6 +28,7 @@ import { dateTimeDisplayDe } from "../examples/dateTimeDisplay/translations";
 import { durationDe } from "../examples/duration/translations";
 import { schedulerDe } from "../examples/scheduler/translations";
 import { dateTimePickerDe } from "../examples/dateTimePicker/translations";
+import { datePickerDe } from "../examples/datePicker/translations";
 import { dateTimeRangePickerDe } from "../examples/dateTimeRangePicker/translations";
 import { dialogDe } from "../examples/dialog/translations";
 import { dropdownMenuDe } from "../examples/dropdownMenu/translations";
@@ -489,6 +490,7 @@ const translation: Translation = {
             coordinateLinks: coordinateLinksDe,
             iconBadge: iconBadgeDe,
             dateTimePicker: dateTimePickerDe,
+            datePicker: datePickerDe,
             timePicker: timePickerDe,
             timezoneSelector: timezoneSelectorDe,
             dateTimeRangePicker: dateTimeRangePickerDe,
@@ -549,6 +551,9 @@ const translation: Translation = {
             },
             dateTimePicker: {
                 description: `Datums- und Uhrzeitauswahl.`
+            },
+            datePicker: {
+                description: `Reine Datumsauswahl (ohne Uhrzeit).`
             },
             timePicker: {
                 description: `Auswahl von Stunden, Minuten und Sekunden.`

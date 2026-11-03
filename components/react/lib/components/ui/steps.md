@@ -73,6 +73,21 @@ Pass `status` on `<Step>` to override the derived value (e.g. to force an
 `error`-like presentation by setting `current` on a step that index-wise is
 `upcoming`).
 
+### Connector coloring
+
+In `progress` mode a connector is painted with the primary color only when
+**both** steps it joins are completed (a fully-traversed segment). This keeps
+every line a single color end-to-end:
+
+- The line between two completed steps is fully primary.
+- The line leading into the current step, and the current step's marker
+  itself, are muted — the primary run ends cleanly at the last completed
+  step, so the active marker never sits on a half-primary / half-muted line.
+- In `selection` mode connectors are always muted (there is no progress run).
+
+The transition from primary to muted therefore happens at the last *completed*
+marker, never at the current/active one.
+
 The current step gets `aria-current="step"`. Orientation is exposed only as a
 `data-orientation` styling hook on the `<ol>` — never as `aria-orientation`,
 which is not a valid attribute for the implicit `list` role and would fail the
@@ -111,8 +126,13 @@ translated `"Loading"`) to set the announced accessible name; it defaults to
 <Step title="Upload" description={`${progress}% uploaded`} loading={progress} />
 ```
 
-The ring sits outside the 28×28 indicator and uses the primary color, so
-the numeric badge / check icon underneath stays readable.
+The 28×28 indicator sits centered inside a 36×36 marker slot, and the ring
+fills that slot. Because the slot reserves the ring's full footprint in
+layout (rather than hugging the 28px indicator and letting the ring bleed
+past it), an ancestor with `overflow: hidden` / `auto` — e.g. a horizontally
+scrollable rail — cannot clip the ring's top or bottom. The primary-colored
+ring stays outside the numeric badge / check icon, so the label underneath
+remains readable.
 
 ## End alignment (`endAlignment`)
 

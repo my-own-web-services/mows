@@ -4,6 +4,7 @@ import {
     Action,
     ActionManager,
     ActionVisibility,
+    CONTEXT_ACTIONS_ATTRIBUTE,
     DEFAULT_ACTION_HISTORY_CONFIG,
     formatActionLabel,
     measurePayloadBytes,
@@ -17,6 +18,7 @@ import {
     type ActionHistoryConfigSlot,
     type ActionToastFn,
     type ActionManagerToastStrings,
+    type ContextActionProvider,
     type ModifierMask,
     type UndoableAction
 } from "./ActionManager";
@@ -1315,5 +1317,216 @@ describe(`HotkeyManager → ActionManager event passthrough`, () => {
         document.dispatchEvent(event);
         expect(dispatchSpy).toHaveBeenCalledWith(`hk.undo`, event);
         hotkeyManager.destroy();
+    });
+});
+
+describe(`ActionManager — contextual action providers`, () => {
+    const newManager = () =>
+        new ActionManager({ recentActionsStorageKey: `ctx_${Math.random()}`, maxRecentActions: 5 });
+
+    const rowAction = (id: string) =>
+        new Action({
+            id,
+            category: `Row`,
+            actionHandlers: new Map([
+                [
+                    `h`,
+                    {
+                        id: `h`,
+                        getState: () => ({ visibility: ActionVisibility.Shown, label: id }),
+                        executeAction: () => undefined
+                    }
+                ]
+            ])
+        });
+
+    afterEach(() => {
+        document.body.innerHTML = ``;
+    });
+
+    it(`returns no contextual actions when nothing is registered`, () => {
+        const manager = newManager();
+        const el = document.createElement(`div`);
+        el.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `row`);
+        expect(manager.getContextActions(el)).toEqual([]);
+    });
+
+    it(`calls the provider for the element carrying the matching id`, () => {
+        const manager = newManager();
+        const seen: HTMLElement[] = [];
+        manager.registerContextActionProvider(`row`, (target) => {
+            seen.push(target);
+            return [rowAction(`row.pin`)];
+        });
+
+        const row = document.createElement(`li`);
+        row.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `row`);
+        row.setAttribute(`data-customer-id`, `42`);
+        const inner = document.createElement(`span`);
+        row.appendChild(inner);
+        document.body.appendChild(row);
+
+        // Right-clicking the inner span must still resolve the row element.
+        const actions = manager.getContextActions(inner);
+        expect(actions.map((a) => a.id)).toEqual([`row.pin`]);
+        expect(seen).toHaveLength(1);
+        expect(seen[0]).toBe(row);
+        expect(seen[0]?.getAttribute(`data-customer-id`)).toBe(`42`);
+    });
+
+    it(`collects innermost-first across nested provider elements`, () => {
+        const manager = newManager();
+        manager.registerContextActionProvider(`outer`, () => [rowAction(`outer.a`)]);
+        manager.registerContextActionProvider(`inner`, () => [rowAction(`inner.a`)]);
+
+        const outer = document.createElement(`div`);
+        outer.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `outer`);
+        const inner = document.createElement(`div`);
+        inner.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `inner`);
+        const leaf = document.createElement(`span`);
+        inner.appendChild(leaf);
+        outer.appendChild(inner);
+        document.body.appendChild(outer);
+
+        // Innermost provider leads, outer follows.
+        expect(manager.getContextActions(leaf).map((a) => a.id)).toEqual([
+            `inner.a`,
+            `outer.a`
+        ]);
+    });
+
+    it(`skips a provider whose id has no registration (attribute without provider)`, () => {
+        const manager = newManager();
+        const el = document.createElement(`div`);
+        el.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `ghost`);
+        document.body.appendChild(el);
+        expect(manager.getContextActions(el)).toEqual([]);
+    });
+
+    it(`isolates a throwing provider — logs + skips, others still contribute`, () => {
+        const manager = newManager();
+        manager.registerContextActionProvider(`boom`, () => {
+            throw new Error(`provider blew up`);
+        });
+        manager.registerContextActionProvider(`ok`, () => [rowAction(`ok.a`)]);
+
+        const boom = document.createElement(`div`);
+        boom.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `boom`);
+        const ok = document.createElement(`div`);
+        ok.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `ok`);
+        boom.appendChild(ok);
+        document.body.appendChild(boom);
+
+        // The `ok` provider (inner) still runs even though `boom` (outer) throws.
+        expect(manager.getContextActions(ok).map((a) => a.id)).toEqual([`ok.a`]);
+    });
+
+    it(`unregister via the returned disposer removes the provider`, () => {
+        const manager = newManager();
+        const dispose = manager.registerContextActionProvider(`row`, () => [rowAction(`row.a`)]);
+        const el = document.createElement(`div`);
+        el.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `row`);
+        expect(manager.hasContextActionProvider(`row`)).toBe(true);
+        expect(manager.getContextActions(el).map((a) => a.id)).toEqual([`row.a`]);
+
+        dispose();
+        expect(manager.hasContextActionProvider(`row`)).toBe(false);
+        expect(manager.getContextActions(el)).toEqual([]);
+    });
+
+    it(`overwrites an id on re-register and warns; the stale disposer is a no-op`, () => {
+        const manager = newManager();
+        const disposeFirst = manager.registerContextActionProvider(`row`, () => [rowAction(`first`)]);
+        // Second registration for the same id wins.
+        manager.registerContextActionProvider(`row`, () => [rowAction(`second`)]);
+        const el = document.createElement(`div`);
+        el.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `row`);
+        expect(manager.getContextActions(el).map((a) => a.id)).toEqual([`second`]);
+
+        // The first disposer must NOT tear down the second (overwriting) provider.
+        disposeFirst();
+        expect(manager.hasContextActionProvider(`row`)).toBe(true);
+        expect(manager.getContextActions(el).map((a) => a.id)).toEqual([`second`]);
+    });
+
+    it(`returns [] for a null target`, () => {
+        const manager = newManager();
+        manager.registerContextActionProvider(`row`, () => [rowAction(`row.a`)]);
+        expect(manager.getContextActions(null)).toEqual([]);
+    });
+
+    it(`reads the freshest provider closure on each call (no stale capture)`, () => {
+        const manager = newManager();
+        let n = 1;
+        // A stable wrapper delegating to a mutable inner provider — mirrors how
+        // useContextActions keeps the latest closure via a ref.
+        let inner: ContextActionProvider = () => [rowAction(`v${n}`)];
+        manager.registerContextActionProvider(`row`, (t) => inner(t));
+        const el = document.createElement(`div`);
+        el.setAttribute(CONTEXT_ACTIONS_ATTRIBUTE, `row`);
+
+        expect(manager.getContextActions(el).map((a) => a.id)).toEqual([`v1`]);
+        n = 2;
+        inner = () => [rowAction(`v${n}`)];
+        expect(manager.getContextActions(el).map((a) => a.id)).toEqual([`v2`]);
+    });
+});
+
+// Die Befehlspalette liess sich monatelang nicht oeffnen — weder mit `mod+k`
+// noch mit `mod+shift+p`. Die Ursache lag hier und nicht in der Tastatur:
+//
+// React ruft `componentDidMount` der KINDER vor dem des Elternteils auf. Ein
+// als Kind gerendertes `<CommandPalette />` registriert seinen Handler also,
+// bevor `MowsProvider.componentDidMount` die Core-Actions definiert. In
+// `registerActionHandler` fehlte fuer diesen Fall der `else`-Zweig: Die
+// Registrierung verfiel ersatzlos und ohne jede Meldung.
+//
+// Von aussen sah das besonders tueckisch aus: Der HotkeyManager ERKENNT die
+// Kombination und ruft `preventDefault()` — es passiert nur nichts. Nach
+// „Tastenkombination wird ignoriert" sucht man dann an der falschen Stelle.
+describe(`ActionManager – Handler vor der Action`, () => {
+    it(`traegt einen zu frueh registrierten Handler nach, sobald die Action entsteht`, () => {
+        const am = new ActionManager({
+            recentActionsStorageKey: `t`,
+            maxRecentActions: 10
+        });
+        let gelaufen = 0;
+
+        // Reihenfolge wie im echten Mount: erst der Handler …
+        am.registerActionHandler(`test.action`, {
+            id: `TestHandler`,
+            executeAction: () => {
+                gelaufen++;
+            },
+            getState: () => ({ visibility: ActionVisibility.Shown })
+        });
+
+        // … dann die Action.
+        am.defineAction(new Action({ id: `test.action`, category: `General` }));
+
+        am.dispatchAction(`test.action`);
+        expect(gelaufen).toBe(1);
+    });
+
+    it(`traegt einen abgemeldeten Handler NICHT nachtraeglich ein`, () => {
+        const am = new ActionManager({
+            recentActionsStorageKey: `t`,
+            maxRecentActions: 10
+        });
+        let gelaufen = 0;
+
+        am.registerActionHandler(`test.action`, {
+            id: `TestHandler`,
+            executeAction: () => {
+                gelaufen++;
+            },
+            getState: () => ({ visibility: ActionVisibility.Shown })
+        });
+        // Komponente wird wieder ausgehaengt, bevor die Action existiert.
+        am.unregisterActionHandler(`test.action`, `TestHandler`);
+        am.defineAction(new Action({ id: `test.action`, category: `General` }));
+
+        am.dispatchAction(`test.action`);
+        expect(gelaufen).toBe(0);
     });
 });

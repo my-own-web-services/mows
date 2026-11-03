@@ -27,6 +27,10 @@ const translation: BaseTranslation = {
         pictureInPicture: `Picture in picture`,
         fullscreen: `Enter fullscreen`,
         exitFullscreen: `Exit fullscreen`,
+        autoplayNext: `Autoplay next`,
+        skipAheadSeconds: `+{seconds} s`,
+        skipBackSeconds: `−{seconds} s`,
+        showControls: `Show controls`,
         errorTitle: `Playback failed`,
         errorRetry: `Retry`,
         errorShaka: `Shaka error (code {code}, category {category})`,
@@ -249,6 +253,13 @@ const translation: BaseTranslation = {
         errors: {
             invalidInput: `Enter a valid date and time`,
             endBeforeStart: `End must be on or after the start`
+        }
+    },
+    datePicker: {
+        ariaLabel: `Date`,
+        clearDate: `Clear date`,
+        errors: {
+            invalidInput: `Enter a valid date`
         }
     },
     timeline: {

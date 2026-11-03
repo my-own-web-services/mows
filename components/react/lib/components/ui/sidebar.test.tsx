@@ -112,7 +112,48 @@ describe(`Sidebar (resizable)`, () => {
         expect(getHandle()).toBeInTheDocument();
     });
 
-    it(`does not render the resize handle when resizable is false`, () => {
+    it(`positions the handle flush INSIDE the edge (no straddling pseudo that overflows)`, () => {
+        // Regression guard for the overflow bug: the old handle put a 4px bar at
+        // the edge and a `left-1/2 -translate-x-1/2 w-4` pseudo centered ON the
+        // edge, so the ~16px hit area poked ~6px PAST the sidebar's scroll box
+        // and tripped the e2e overflow gate. The fix pins both the hit area and
+        // the visible line WITHIN the box: the handle is an 8px column tucked
+        // against the inner edge (`right-0` on a left sidebar) and the pseudo is
+        // a 2px line pinned to that same edge (`after:right-0`) — never a
+        // centered/translated pseudo.
+        renderResizable();
+        const cls = getHandle().className;
+        // New within-bounds geometry.
+        expect(cls).toContain(`w-2`);
+        expect(cls).toContain(`right-0`);
+        expect(cls).toContain(`after:right-0`);
+        expect(cls).toContain(`after:w-[2px]`);
+        expect(cls).toContain(`focus-visible:ring-inset`);
+        // Old straddling geometry must be gone.
+        expect(cls).not.toContain(`after:left-1/2`);
+        expect(cls).not.toContain(`after:-translate-x-1/2`);
+        expect(cls).not.toContain(`after:w-4`);
+    });
+
+    it(`pins the handle to the LEFT edge (inside) for a right-side sidebar`, () => {
+        // Mirror image: a right sidebar's inner edge is on its left, so the
+        // handle and its line hug `left-0` / `after:left-0` — still fully inside.
+        render(
+            <SidebarProvider resizable defaultWidthPx={256} minWidthPx={160} maxWidthPx={512}>
+                <Sidebar side={`right`} />
+            </SidebarProvider>
+        );
+        const handles = document.querySelectorAll(
+            `[data-sidebar="resize-handle"]`
+        );
+        const cls = (handles[handles.length - 1] as HTMLElement).className;
+        expect(cls).toContain(`left-0`);
+        expect(cls).toContain(`after:left-0`);
+        expect(cls).not.toContain(`after:right-0`);
+    });
+
+    it(`renders the resize handle by default (resizable is on unless opted out)`, () => {
+        // No `resizable` prop: every MOWS sidebar is resizable by default.
         render(
             <SidebarProvider>
                 <Sidebar />
@@ -120,7 +161,67 @@ describe(`Sidebar (resizable)`, () => {
         );
         expect(
             document.querySelector(`[data-sidebar="resize-handle"]`)
+        ).toBeInTheDocument();
+    });
+
+    it(`does not render the resize handle when resizable is false`, () => {
+        render(
+            <SidebarProvider resizable={false}>
+                <Sidebar />
+            </SidebarProvider>
+        );
+        expect(
+            document.querySelector(`[data-sidebar="resize-handle"]`)
         ).toBeNull();
+    });
+
+    it(`does not render the resize handle in mobile (sheet) mode`, () => {
+        // Below the 768px breakpoint the Sidebar renders as an off-canvas Sheet,
+        // which has no draggable edge — the handle must not exist at all.
+        const originalWidth = window.innerWidth;
+        Object.defineProperty(window, `innerWidth`, {
+            configurable: true,
+            writable: true,
+            value: 400
+        });
+        try {
+            render(
+                <SidebarProvider resizable>
+                    <Sidebar />
+                </SidebarProvider>
+            );
+            // The desktop fixed wrapper (and thus its handle) is not rendered.
+            expect(document.querySelector(`.fixed.inset-y-0`)).toBeNull();
+            expect(
+                document.querySelector(`[data-sidebar="resize-handle"]`)
+            ).toBeNull();
+        } finally {
+            Object.defineProperty(window, `innerWidth`, {
+                configurable: true,
+                writable: true,
+                value: originalWidth
+            });
+        }
+    });
+
+    it(`hides the resize handle while collapsed to the icon strip`, () => {
+        // In `collapsible="icon"` the collapsed state shrinks the sidebar to a
+        // fixed icon rail (`data-collapsible="icon"`); the handle must not be
+        // draggable there. It stays in the DOM but is hidden via the
+        // `group-data-[collapsible=icon]:hidden` class the group applies.
+        render(
+            <SidebarProvider resizable defaultOpen={false}>
+                <Sidebar collapsible={`icon`} />
+            </SidebarProvider>
+        );
+        const sidebar = document.querySelector(`.group.peer`) as HTMLElement;
+        // Collapsed + icon mode => the group advertises data-collapsible=icon,
+        // which is what the handle's hide class keys off.
+        expect(sidebar).toHaveAttribute(`data-state`, `collapsed`);
+        expect(sidebar).toHaveAttribute(`data-collapsible`, `icon`);
+        expect(getHandle().className).toContain(
+            `group-data-[collapsible=icon]:hidden`
+        );
     });
 
     it(`updates width and persists to cookie on drag`, () => {
@@ -438,7 +539,7 @@ describe(`Sidebar (resizable perf)`, () => {
 
     it(`keeps the gap width transition for a non-resizable sidebar (collapse animates)`, () => {
         render(
-            <SidebarProvider>
+            <SidebarProvider resizable={false}>
                 <Sidebar />
             </SidebarProvider>
         );

@@ -493,3 +493,116 @@ describe(`GlobalContextMenu`, () => {
         });
     });
 });
+
+// A contextual action carries a real handler but is NOT registered in the
+// manager (it is built per menu-open by a `data-context-actions` provider).
+const contextualAction = (id: string, label: string, onRun: (target: HTMLElement | null | undefined) => void) =>
+    new Action({
+        id,
+        category: `Row`,
+        actionHandlers: new Map([
+            [
+                `Handler`,
+                {
+                    id: `Handler`,
+                    getState: () => ({
+                        visibility: ActionVisibility.Shown,
+                        component: () => <span>{label}</span>
+                    }),
+                    executeAction: (_event, scopeElement) => {
+                        onRun(scopeElement);
+                    }
+                }
+            ]
+        ])
+    });
+
+describe(`GlobalContextMenu — contextual (data-context-actions) providers`, () => {
+    it(`opens with contextual actions even when there is no data-actionscope`, async () => {
+        const actionManager = new ActionManager({
+            recentActionsStorageKey: `test_ctx_open`,
+            maxRecentActions: 5
+        });
+        actionManager.registerContextActionProvider(`row`, () => [
+            contextualAction(`row.pin`, `Pin row`, () => undefined)
+        ]);
+
+        renderWithContext(
+            <>
+                {/* No data-actionscope anywhere — only the contextual owner. */}
+                <div data-context-actions={`row`} data-testid={`row`}>
+                    <span data-testid={`cell`}>cell</span>
+                </div>
+                <GlobalContextMenu />
+            </>,
+            actionManager
+        );
+
+        const event = fireContextMenuOnTarget(screen.getByTestId(`cell`), 10, 10);
+        expect(event.defaultPrevented).toBe(true);
+        await waitFor(() => expect(screen.getByText(`Pin row`)).toBeInTheDocument());
+    });
+
+    it(`lists contextual actions BEFORE the static scope actions`, async () => {
+        const actionManager = buildActionManagerWithScopedAction(`scopeMix`);
+        actionManager.registerContextActionProvider(`row`, () => [
+            contextualAction(`row.pin`, `Pin row`, () => undefined)
+        ]);
+
+        renderWithContext(
+            <>
+                <div data-actionscope={`scopeMix`} data-testid={`scope`}>
+                    <div data-context-actions={`row`} data-testid={`row`}>
+                        row
+                    </div>
+                </div>
+                <GlobalContextMenu />
+            </>,
+            actionManager
+        );
+
+        fireContextMenuOnTarget(screen.getByTestId(`row`), 10, 10);
+        await waitFor(() => expect(screen.getByText(`Pin row`)).toBeInTheDocument());
+
+        // Both entries render; the contextual one leads the static scope one.
+        const items = screen.getAllByRole(`menuitem`).map((n) => n.textContent);
+        const pinIdx = items.findIndex((t) => t?.includes(`Pin row`));
+        const testIdx = items.findIndex((t) => t?.includes(`Test action`));
+        expect(pinIdx).toBeGreaterThanOrEqual(0);
+        expect(testIdx).toBeGreaterThanOrEqual(0);
+        expect(pinIdx).toBeLessThan(testIdx);
+    });
+
+    it(`executes a contextual action directly with the right-clicked target`, async () => {
+        const actionManager = new ActionManager({
+            recentActionsStorageKey: `test_ctx_exec`,
+            maxRecentActions: 5
+        });
+        const seen: { target?: HTMLElement | null } = {};
+        actionManager.registerContextActionProvider(`row`, () => [
+            contextualAction(`row.pin`, `Pin row`, (target) => {
+                seen.target = target;
+            })
+        ]);
+
+        renderWithContext(
+            <>
+                <div data-context-actions={`row`} data-customer-id={`77`} data-testid={`row`}>
+                    <span data-testid={`cell`}>cell</span>
+                </div>
+                <GlobalContextMenu />
+            </>,
+            actionManager
+        );
+
+        // Right-click the inner cell; execution must receive the right-clicked
+        // element so the handler can read `data-customer-id` off the row.
+        fireContextMenuOnTarget(screen.getByTestId(`cell`), 10, 10);
+        const item = await screen.findByText(`Pin row`);
+        fireEvent.click(item);
+
+        await waitFor(() => expect(seen.target).toBeInstanceOf(HTMLElement));
+        const row = seen.target?.closest(`[data-customer-id]`);
+        expect(row instanceof HTMLElement ? row.dataset.customerId : undefined).toBe(`77`);
+    });
+});

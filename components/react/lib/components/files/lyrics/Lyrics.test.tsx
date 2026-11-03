@@ -516,6 +516,38 @@ describe(`<Lyrics>`, () => {
         expect(lines[lastIndex]).toHaveAttribute(`tabindex`, `0`);
     });
 
+    it(`keeps exactly one Tab stop after the source shrinks to fewer lines (regression: unclamped rovingIndex)`, () => {
+        // `source` is a controlled prop a playlist can swap in place. Mount
+        // with a long source at a late time so rovingIndex initialises to the
+        // last (high) line index, then swap to a shorter source while mounted.
+        // Without clamping rovingIndex to the new line count, the stale index
+        // points past the last line, NO line matches, every line renders
+        // tabindex=-1, and the interactive list becomes keyboard-unreachable.
+        // Exactly one line must remain a Tab stop.
+        const LONG_LRC = [
+            `[00:01.00]line one`,
+            `[00:02.00]line two`,
+            `[00:03.00]line three`,
+            `[00:04.00]line four`,
+            `[00:05.00]line five`,
+            `[00:06.00]line six`
+        ].join(`\n`);
+        const SHORT_LRC = [`[00:01.00]only one`, `[00:02.00]only two`].join(`\n`);
+
+        const { rerender } = render(
+            <Lyrics source={LONG_LRC} currentTime={999} onSeek={vi.fn()} />
+        );
+        let lines = screen.getAllByTestId(`lyrics-line`);
+        // rovingIndex initialised to the long source's last index.
+        expect(lines[lines.length - 1]).toHaveAttribute(`tabindex`, `0`);
+
+        rerender(<Lyrics source={SHORT_LRC} currentTime={999} onSeek={vi.fn()} />);
+        lines = screen.getAllByTestId(`lyrics-line`);
+        expect(lines).toHaveLength(2);
+        const tabZero = lines.filter((l) => l.getAttribute(`tabindex`) === `0`);
+        expect(tabZero).toHaveLength(1);
+    });
+
     it(`interactive lines carry a distinct focus-visible ring (not just bg-accent)`, () => {
         render(<Lyrics source={SAMPLE_LRC} currentTime={0} onSeek={vi.fn()} />);
         const lines = screen.getAllByTestId(`lyrics-line`);

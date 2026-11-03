@@ -8,9 +8,11 @@ import { cn } from "../../../lib/utils";
 //
 // The previous static import caused every FileIcon consumer to eagerly pull
 // 274 KB gzip (all 910 vscode-material-icons SVGs as data-URLs) even before
-// rendering a single icon.  A module-level dynamic import defers that cost to
-// the first FileIcon mount while still sharing one promise across all instances
-// so the network round-trip only happens once.
+// rendering a single icon.  A module-level dynamic import code-splits the map
+// into a separate async chunk that is fetched when THIS module is first
+// evaluated (i.e. when a consumer first imports FileIcon, not on first mount),
+// so the initial bundle parse is no longer blocked. One shared promise is
+// reused across all instances so the network round-trip only happens once.
 //
 // For the published library build the data-URLs are still baked into the
 // prebuilt JS, meaning consumers don't need to serve any extra assets.

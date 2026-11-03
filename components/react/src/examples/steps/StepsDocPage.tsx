@@ -216,6 +216,18 @@ const buildBehaviourEntries = (
         testLine: 154
     },
     {
+        statement: statements.connectorNoBreakAtCurrent,
+        testFile: TEST_FILE,
+        testName: `the current (active) marker has no colour break — both its connectors are muted`,
+        testLine: 276
+    },
+    {
+        statement: statements.connectorSegmentsUniform,
+        testFile: TEST_FILE,
+        testName: `horizontal segment between two markers is a single colour (both half-spans agree)`,
+        testLine: 307
+    },
+    {
         statement: statements.loadingIndeterminate,
         testFile: TEST_FILE,
         testName: `loading=true renders an indeterminate spinner ring around the indicator`,
@@ -228,16 +240,22 @@ const buildBehaviourEntries = (
         testLine: 221
     },
     {
+        statement: statements.loadingSlotNotClipped,
+        testFile: TEST_FILE,
+        testName: `loading marker slot reserves the ring's 36px box so an overflow ancestor cannot clip it`,
+        testLine: 392
+    },
+    {
         statement: statements.throwsOutsideSteps,
         testFile: TEST_FILE,
         testName: `throws when <Step> is rendered outside <Steps>`,
-        testLine: 276
+        testLine: 419
     },
     {
         statement: statements.onClickIsButton,
         testFile: TEST_FILE,
         testName: `renders an onClick step as a focusable native button that fires the handler`,
-        testLine: 284
+        testLine: 427
     }
 ];
 

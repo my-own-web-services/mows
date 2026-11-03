@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/input-group";
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { cn } from "@/lib/utils";
-import { CalendarIcon, CheckIcon } from "lucide-react";
+import { CalendarIcon, CheckIcon, XIcon } from "lucide-react";
 import * as React from "react";
 
 /** Props for the `DateTimeInput` component. */
@@ -50,6 +50,14 @@ export interface DateTimeInputProps {
      * it. Pass `undefined` for the valid state.
      */
     error?: string;
+    /**
+     * When provided (and the field is non-empty), renders an inline-end clear
+     * button that calls this. Used by optional date fields where an empty value
+     * is a valid "no date" state. Omit to hide the clear affordance entirely.
+     */
+    onClear?: () => void;
+    /** Accessible label for the clear button (required when `onClear` is set). */
+    clearLabel?: string;
 }
 
 const DateTimeInput = React.forwardRef<HTMLDivElement, DateTimeInputProps>(
@@ -67,7 +75,9 @@ const DateTimeInput = React.forwardRef<HTMLDivElement, DateTimeInputProps>(
             className,
             [`aria-label`]: ariaLabel,
             hideCalendarButton,
-            error
+            error,
+            onClear,
+            clearLabel
         },
         ref
     ) => {
@@ -143,6 +153,30 @@ const DateTimeInput = React.forwardRef<HTMLDivElement, DateTimeInputProps>(
                             aria-label={t?.confirmInput ?? `Confirm date input`}
                         >
                             <CheckIcon />
+                        </InputGroupButton>
+                    </InputGroupAddon>
+                )}
+                {!isDirty && onClear && value.trim() !== `` && (
+                    <InputGroupAddon align={`inline-end`}>
+                        <InputGroupButton
+                            size={`icon-sm`}
+                            variant={`ghost`}
+                            // Clear on pointer-down (before the input can steal
+                            // focus / reopen the popover) and keep focus in the
+                            // field so keyboard flow is uninterrupted.
+                            onPointerDown={(e) => {
+                                if (e.button !== 0) return;
+                                e.preventDefault();
+                                onClear();
+                            }}
+                            onClick={(e) => {
+                                if (e.detail !== 0) return;
+                                onClear();
+                            }}
+                            disabled={disabled}
+                            aria-label={clearLabel ?? `Clear date`}
+                        >
+                            <XIcon />
                         </InputGroupButton>
                     </InputGroupAddon>
                 )}

@@ -101,8 +101,8 @@ const PROVIDER_PROPS: PropRow[] = [
     {
         name: `resizable`,
         type: `boolean`,
-        default: `false`,
-        description: `Enable the drag handle on the trailing edge of the fixed wrapper. The resulting width is persisted to a cookie (sidebar_width).`
+        default: `true`,
+        description: `Show the drag handle on the trailing edge of the fixed wrapper — on by default so every MOWS sidebar is resizable. The resulting width is persisted to a cookie (sidebar_width). Pass resizable={false} for a fixed-width sidebar.`
     },
     {
         name: `appearance`,
@@ -220,52 +220,70 @@ const buildBehaviourEntries = (
         testLine: 110
     },
     {
+        statement: statements.handleOnByDefault,
+        testFile: TEST_FILE,
+        testName: `renders the resize handle by default (resizable is on unless opted out)`,
+        testLine: 155
+    },
+    {
         statement: statements.noHandleWhenNotResizable,
         testFile: TEST_FILE,
         testName: `does not render the resize handle when resizable is false`,
-        testLine: 115
+        testLine: 167
+    },
+    {
+        statement: statements.noHandleInMobile,
+        testFile: TEST_FILE,
+        testName: `does not render the resize handle in mobile (sheet) mode`,
+        testLine: 178
+    },
+    {
+        statement: statements.hiddenWhenIconCollapsed,
+        testFile: TEST_FILE,
+        testName: `hides the resize handle while collapsed to the icon strip`,
+        testLine: 207
     },
     {
         statement: statements.dragPersists,
         testFile: TEST_FILE,
         testName: `updates width and persists to cookie on drag`,
-        testLine: 126
+        testLine: 227
     },
     {
         statement: statements.clampsToMax,
         testFile: TEST_FILE,
         testName: `clamps drag to maxWidthPx`,
-        testLine: 133
+        testLine: 234
     },
     {
         statement: statements.clampsToMin,
         testFile: TEST_FILE,
         testName: `clamps drag to minWidthPx`,
-        testLine: 140
+        testLine: 241
     },
     {
         statement: statements.doubleClickReset,
         testFile: TEST_FILE,
         testName: `double-clicking the handle resets to defaultWidthPx`,
-        testLine: 147
+        testLine: 248
     },
     {
         statement: statements.restoresFromCookie,
         testFile: TEST_FILE,
         testName: `restores the persisted width from cookie on mount`,
-        testLine: 162
+        testLine: 263
     },
     {
         statement: statements.reclampsPersisted,
         testFile: TEST_FILE,
         testName: `re-clamps a persisted width that falls outside new bounds`,
-        testLine: 168
+        testLine: 269
     },
     {
         statement: statements.dragsInwardOnRight,
         testFile: TEST_FILE,
         testName: `drags inward when the sidebar is on the right`,
-        testLine: 174
+        testLine: 275
     }
 ];
 

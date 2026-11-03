@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -100,16 +101,70 @@ describe(`AudioPlayer`, () => {
         expect(playSpy).toHaveBeenCalledOnce();
     });
 
-    it(`clicking mute toggles the audio element's muted flag`, () => {
+    // Stummschalten liegt jetzt IM Lautstaerke-Popover, nicht mehr direkt in
+    // der Leiste. Grund: Der Regler stand dauerhaft daneben und nahm der
+    // Zeitleiste rund 80 px — an jeder Breite. Der Knopf oeffnet, im Popover
+    // liegen Stummschalten und Lautstaerke beieinander.
+    it(`clicking mute toggles the audio element's muted flag`, async () => {
+        const user = userEvent.setup();
         const { container } = render(<AudioPlayer src={TEST_SRC} />);
         const audio = container.querySelector(`audio`);
         if (!audio) throw new Error(`audio element missing`);
 
-        fireEvent.click(screen.getByRole(`button`, { name: `Mute` }));
+        await user.click(screen.getByTestId(`audio-volume-trigger`));
+        await user.click(await screen.findByRole(`button`, { name: `Mute` }));
         expect(audio.muted).toBe(true);
         // After mute, the same button is relabelled Unmute.
-        fireEvent.click(screen.getByRole(`button`, { name: `Unmute` }));
+        await user.click(screen.getByRole(`button`, { name: `Unmute` }));
         expect(audio.muted).toBe(false);
+    });
+
+    // Ein Player steht in sehr verschiedenen Umgebungen. In einer
+    // Sprachnachricht will niemand die Aufnahme herunterladen oder ihre
+    // Geschwindigkeit aendern — dort sind diese Knoepfe nur Platz, der der
+    // Zeitleiste fehlt. In einer Mediathek sind sie das Wichtigste.
+    //
+    // Die Entscheidung gehoert deshalb dem Aufrufer und nicht einem
+    // Bildschirm-Breakpoint: Wie breit der Player wirklich ist, weiss nur er.
+    it(`blendet einzelne Bedienelemente auf Wunsch aus`, () => {
+        const { container, rerender } = render(<AudioPlayer src={TEST_SRC} />);
+        // Vollausstattung: alles da.
+        expect(screen.getByTestId(`audio-volume-trigger`)).toBeInTheDocument();
+        expect(container.querySelector(`[data-testid="audio-time"]`)).not.toBeNull();
+
+        rerender(
+            <AudioPlayer
+                src={TEST_SRC}
+                hiddenControls={[`volume`, `rate`, `download`, `time`]}
+            />
+        );
+        expect(screen.queryByTestId(`audio-volume-trigger`)).toBeNull();
+        expect(container.querySelector(`[data-testid="audio-time"]`)).toBeNull();
+        // Das Wesentliche bleibt: Abspielen und die Zeitleiste. In der
+        // `bar`-Variante ist Letztere die Wellenform (ein `slider`), nicht der
+        // einfache Regler der `minimal`-Variante.
+        expect(
+            screen.getAllByRole(`slider`).length,
+            `die Zeitleiste darf nie verschwinden`
+        ).toBeGreaterThan(0);
+    });
+
+    // Der Lautstaerkeregler lag dauerhaft neben dem Knopf und verschwand nur
+    // unterhalb eines BILDSCHIRM-Breakpoints. Jetzt liegt er im Popover und ist
+    // erst nach einem Klick da — die Zeitleiste bekommt den Platz.
+    it(`zeigt den Lautstaerkeregler erst nach einem Klick auf den Knopf`, async () => {
+        const user = userEvent.setup();
+        render(<AudioPlayer src={TEST_SRC} />);
+
+        expect(
+            screen.queryByTestId(`audio-volume-slider`),
+            `der Regler darf die Leiste nicht dauerhaft belegen`
+        ).toBeNull();
+
+        await user.click(screen.getByTestId(`audio-volume-trigger`));
+        expect(await screen.findByTestId(`audio-volume-slider`)).toBeInTheDocument();
+        // Und das Stummschalten liegt gleich daneben.
+        expect(screen.getByRole(`button`, { name: `Mute` })).toBeInTheDocument();
     });
 
     it(`renders the duration once metadata is loaded`, () => {
@@ -187,9 +242,9 @@ describe(`AudioPlayer`, () => {
             />
         );
         expect(screen.getByRole(`button`, { name: `Lecture` })).toBeInTheDocument();
-        expect(
-            screen.getByRole(`button`, { name: `Couper le son` })
-        ).toBeInTheDocument();
+        // Die Stummschalt-Beschriftung sitzt im Popover — der Ausloeser traegt
+        // die Beschriftung „Lautstaerke".
+        expect(screen.getByTestId(`audio-volume-trigger`)).toBeInTheDocument();
     });
 
     it(`surfaces an error row when the media element emits error`, () => {
@@ -738,18 +793,34 @@ describe(`AudioPlayer`, () => {
         // SEEK_STEP is 5; from 58 we'd hit 63, must clamp to duration 60.
         expect(audio.currentTime).toBeCloseTo(60, 1);
     });
-
-    it(`mute button is always present regardless of viewport (i=72)`, () => {
-        // Regression: previously the mute button was inside the same
-        // `hidden sm:flex` wrapper as the slider, making it invisible on
-        // narrow viewports. The mute button must now be a direct sibling of
-        // the slider wrapper (never a descendant of a hidden container) so
-        // touch users always have a mute affordance even without the slider.
+    // Die urspruengliche Fassung dieses Tests hielt fest, dass der
+    // Stummschalt-Knopf nie in einem `hidden`-Container stecken darf — damals
+    // lagen Knopf und Regler nebeneinander in der Leiste, und der Regler
+    // verschwand unterhalb des `sm`-Breakpoints.
+    //
+    // Diese Aussage ist bewusst aufgegeben. Sie hing an der falschen Groesse:
+    // Massgeblich ist die Breite des PLAYERS, nicht die des Bildschirms. Eine
+    // schmale Sprechblase auf einem grossen Monitor zeigte den Regler weiter
+    // und nahm der Zeitleiste den Platz, den sie zum Bedienen braucht.
+    //
+    // Jetzt entscheiden Container-Queries: Unterhalb von 16rem bleibt nur
+    // Abspielen und die Leiste. Genau das wird hier geprueft — dass die
+    // Bedingung am CONTAINER haengt und nicht am Viewport. jsdom rechnet keine
+    // Container-Queries aus, die Struktur ist deshalb das Pruefbare.
+    it(`macht die Nebenbedienung von der Container-Breite abhaengig, nicht vom Viewport (i=72)`, () => {
         render(<AudioPlayer src={TEST_SRC} />);
-        const muteBtn = screen.getByRole(`button`, { name: `Mute` });
-        // The mute button's nearest wrapping div must NOT carry the `hidden`
-        // Tailwind class (which maps to display:none) on its own element.
-        expect(muteBtn.closest(`div.hidden`)).toBeNull();
+        const trigger = screen.getByTestId(`audio-volume-trigger`);
+        const huelle = trigger.closest(`div.hidden`);
+
+        expect(huelle, `die Nebenbedienung muss bei wenig Platz weichen koennen`).not.toBeNull();
+        expect(
+            huelle!.className,
+            `die Bedingung muss am Container haengen (@[…]), nicht am Viewport (sm:)`
+        ).toMatch(/@\[\d+rem\]:/);
+        expect(huelle!.className).not.toMatch(/\bsm:/);
+
+        // Und der Player selbst muss ein Container sein, sonst greift nichts.
+        expect(screen.getByTestId(`audio-player`).className).toContain(`@container`);
     });
 
     it(`waveform pointerDown alone does not commit to audio.currentTime (i=92)`, () => {
@@ -810,5 +881,94 @@ describe(`AudioPlayer`, () => {
         // loadedmetadata from the new source.
         expect(time?.textContent).not.toContain(`1:00`);
         expect(time?.textContent).toContain(`0:00`);
+    });
+
+
+    // Die Anzeige sprang im Sekundentakt und riss die ganze Zeile mit.
+    //
+    // `tabular-nums` steht zwar an der Klasse, setzt aber nur
+    // `font-variant-numeric` — ob das wirkt, entscheidet die SCHRIFT. Libre
+    // Franklin (das Standardgesicht in firstdorsal) hat keine Tabellenziffern.
+    // Im Browser gemessen: „0:00" ist 27,26 px breit, „0:11" nur 21,91 px, und
+    // die breiteste Ziffer ist die `0` (8,26 px gegen 5,58 px fuer die `1`).
+    //
+    // Deshalb liegt hinter jedem Zeitwert ein unsichtbarer Platzhalter
+    // GLEICHER FORM, der nur aus Nullen besteht: Er ist nie schmaler als der
+    // Wert davor und haelt die Breite konstant, ganz ohne Schriftmerkmal.
+    // jsdom rechnet kein Layout — geprueft wird deshalb, dass der Platzhalter
+    // da ist und die richtige Form hat.
+    it(`haelt die Zeitanzeige mit einem Nullen-Platzhalter auf konstanter Breite`, () => {
+        const { container } = render(<AudioPlayer src={TEST_SRC} />);
+        const audio = container.querySelector(`audio`);
+        if (!audio) throw new Error(`audio element missing`);
+        fakeAudioWithDuration(audio, 98); // 1:38
+
+        const time = container.querySelector(`[data-testid="audio-time"]`);
+        const platzhalter = [...(time?.querySelectorAll(`.invisible`) ?? [])].map(
+            (e) => e.textContent
+        );
+
+        expect(
+            platzhalter.length,
+            `beide Zeitwerte brauchen einen Platzhalter, nicht nur einer`
+        ).toBe(2);
+        for (const p of platzhalter) {
+            expect(p, `Platzhalter fehlt`).toBeTruthy();
+            expect(
+                /^[0:]+$/.test(p!),
+                `der Platzhalter darf nur aus Nullen und Doppelpunkten bestehen, ist aber "${p}"`
+            ).toBe(true);
+        }
+        // Gleiche Form wie der echte Wert: 1:38 -> 0:00
+        expect(platzhalter[1]).toBe(`0:00`);
+        expect(time?.textContent).toContain(`1:38`);
+    });
+
+    // Eine gerade aufgenommene Sprachnachricht zeigte als Gesamtlaenge
+    // dauerhaft „0:00" — bis die Seite neu geladen wurde.
+    //
+    // Ursache: `MediaRecorder` schreibt WebM als Datenstrom. Zum Zeitpunkt des
+    // Kopfes ist die Laenge unbekannt und wird spaeter nicht nachgetragen, der
+    // Browser meldet `duration === Infinity`. Der Player machte daraus `0`.
+    //
+    // Der uebliche Weg, die echte Laenge zu erfahren: einmal weit hinter das
+    // Ende springen. Der Browser liest bis ans Ende, kennt die Dauer und meldet
+    // sie; danach wird die Position zurueckgesetzt.
+    it(`ermittelt die Dauer nach, wenn die Quelle keine mitbringt (Infinity)`, () => {
+        const { container } = render(<AudioPlayer src={TEST_SRC} />);
+        const audio = container.querySelector(`audio`);
+        if (!audio) throw new Error(`audio element missing`);
+
+        // Aufnahme ohne Laengenangabe.
+        let gemeldeteDauer = Infinity;
+        Object.defineProperty(audio, `duration`, {
+            configurable: true,
+            get: () => gemeldeteDauer
+        });
+        let position = 0;
+        Object.defineProperty(audio, `currentTime`, {
+            configurable: true,
+            get: () => position,
+            set: (v: number) => {
+                position = v;
+                // Der Browser klemmt den Sprung ans Ende und kennt danach die
+                // Dauer — genau dieses Verhalten wird hier nachgestellt.
+                if (v > 1e9) {
+                    gemeldeteDauer = 7.5;
+                    position = 7.5;
+                    fireEvent.timeUpdate(audio);
+                }
+            }
+        });
+
+        fireEvent.loadedMetadata(audio);
+
+        const time = container.querySelector(`[data-testid="audio-time"]`);
+        expect(
+            time?.textContent,
+            `die Gesamtlaenge muss nach der Messung stimmen, nicht 0:00 bleiben`
+        ).toContain(`0:07`);
+        // Und die Abspielposition steht wieder am Anfang, nicht am Ende.
+        expect(position, `die Sprungposition darf nicht stehen bleiben`).toBe(0);
     });
 });

@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { Button } from "../../../../ui/button";
 import ControlBar from "./ControlBar";
 import { chapterAt } from "./types";
 import type { PlayerStatus, ThumbnailFrame, VariantOption } from "./types";
@@ -494,5 +495,120 @@ describe(`ControlBar live-capture blob URL lifecycle`, () => {
         } finally {
             URL.revokeObjectURL = original;
         }
+    });
+});
+
+describe(`ControlBar autoplay switch and actions slot`, () => {
+    it(`omits the autoplay switch when onAutoplayNextChange is not provided`, () => {
+        // Even with autoplayNext=true the switch stays hidden — presence of
+        // the callback gates rendering (mirrors the captions button).
+        render(
+            <ControlBar
+                status={baseStatus}
+                variants={[]}
+                textTracks={[]}
+                autoVariantActive
+                visible
+                autoplayNext={true}
+                onTogglePlay={noop}
+                onSeek={noop}
+                onVolume={noop}
+                onToggleMute={noop}
+                onSelectVariant={noop}
+                onSelectTextTrack={noop}
+                onSetPlaybackRate={noop}
+                onTogglePictureInPicture={noop}
+                onToggleFullscreen={noop}
+            />
+        );
+        expect(screen.queryByRole(`switch`)).not.toBeInTheDocument();
+    });
+
+    it(`renders the autoplay switch only when the callback is provided and round-trips controlled state`, async () => {
+        const onAutoplayNextChange = vi.fn();
+        const { rerender } = render(
+            <ControlBar
+                status={baseStatus}
+                variants={[]}
+                textTracks={[]}
+                autoVariantActive
+                visible
+                autoplayNext={true}
+                onAutoplayNextChange={onAutoplayNextChange}
+                onTogglePlay={noop}
+                onSeek={noop}
+                onVolume={noop}
+                onToggleMute={noop}
+                onSelectVariant={noop}
+                onSelectTextTrack={noop}
+                onSetPlaybackRate={noop}
+                onTogglePictureInPicture={noop}
+                onToggleFullscreen={noop}
+            />
+        );
+        const switchEl = screen.getByRole(`switch`, { name: `Autoplay next` });
+        expect(switchEl).toHaveAttribute(`aria-checked`, `true`);
+        await userEvent.setup().click(switchEl);
+        // Controlled: the callback carries the requested next state; the
+        // rendered state still reflects the parent-owned prop until it
+        // feeds back.
+        expect(onAutoplayNextChange).toHaveBeenCalledTimes(1);
+        expect(onAutoplayNextChange).toHaveBeenCalledWith(false);
+        expect(switchEl).toHaveAttribute(`aria-checked`, `true`);
+
+        rerender(
+            <ControlBar
+                status={baseStatus}
+                variants={[]}
+                textTracks={[]}
+                autoVariantActive
+                visible
+                autoplayNext={false}
+                onAutoplayNextChange={onAutoplayNextChange}
+                onTogglePlay={noop}
+                onSeek={noop}
+                onVolume={noop}
+                onToggleMute={noop}
+                onSelectVariant={noop}
+                onSelectTextTrack={noop}
+                onSetPlaybackRate={noop}
+                onTogglePictureInPicture={noop}
+                onToggleFullscreen={noop}
+            />
+        );
+        expect(screen.getByRole(`switch`, { name: `Autoplay next` })).toHaveAttribute(
+            `aria-checked`,
+            `false`
+        );
+    });
+
+    it(`renders the injected actions slot inside the toolbar cluster`, () => {
+        render(
+            <ControlBar
+                status={baseStatus}
+                variants={[]}
+                textTracks={[]}
+                autoVariantActive
+                visible
+                actions={
+                    <Button size={`icon-sm`} aria-label={`Episode info`}>
+                        i
+                    </Button>
+                }
+                onTogglePlay={noop}
+                onSeek={noop}
+                onVolume={noop}
+                onToggleMute={noop}
+                onSelectVariant={noop}
+                onSelectTextTrack={noop}
+                onSetPlaybackRate={noop}
+                onTogglePictureInPicture={noop}
+                onToggleFullscreen={noop}
+            />
+        );
+        const toolbar = screen.getByRole(`toolbar`);
+        expect(within(toolbar).getByRole(`button`, { name: `Episode info` })).toBeInTheDocument();
+        // No stray switch without the autoplay callback.
+        expect(screen.queryByRole(`switch`)).not.toBeInTheDocument();
     });
 });

@@ -449,6 +449,43 @@ export interface RecentActionsSlot {
     set(value: RecentAction[]): void;
 }
 
+// =====================================================================
+// Contextual (target-scoped) actions
+// =====================================================================
+
+/**
+ * Contributes actions for the element the user is interacting with — the
+ * per-target counterpart to the static, string-keyed `scopes` mechanism.
+ *
+ * Where a `scope` says "these actions apply anywhere inside this region", a
+ * `ContextActionProvider` answers "given THIS element, what can I do to it?".
+ * The classic case is a list row: right-clicking row #42 should surface
+ * "Pin customer 42" — an action bound to that specific row, not to the list
+ * as a whole.
+ *
+ * Wiring is data-driven and generic: a consumer marks the contributing
+ * element with `data-context-actions="<providerId>"` and registers a provider
+ * under the same id via {@link ActionManager.registerContextActionProvider}.
+ * At context-menu time the manager walks up from the cursor target, finds
+ * every `[data-context-actions]` ancestor, and calls the matching provider
+ * with that ancestor element. The provider reads whatever it needs off the
+ * element (typically `data-*`) and returns fresh `Action`s.
+ *
+ * Providers must be pure and cheap: they run synchronously every time a menu
+ * opens. Returning `[]` (or nothing relevant) is fine — it simply contributes
+ * no entries.
+ *
+ * @param target The `[data-context-actions]` element that matched this
+ *   provider's id (NOT necessarily the exact node under the cursor — the
+ *   provider owns the element it registered for).
+ */
+export type ContextActionProvider = (target: HTMLElement) => Action[];
+
+/** Attribute a consumer sets on an element to contribute contextual actions
+ * for that element, resolved against the provider registered under the same
+ * id. Exported so consumers (and tests) never hard-code the string. */
+export const CONTEXT_ACTIONS_ATTRIBUTE = `data-context-actions`;
+
 /** Subset of the surface needed by ActionManager. */
 export type ActionManagerConfig =
     | (BaseActionManagerConfig & {
@@ -506,6 +543,22 @@ const generateRandomId = (): string => {
 
 export class ActionManager {
     private actions: Map<string, Action> = new Map();
+    /**
+     * Handler, die registriert wurden, BEVOR ihre Action definiert war.
+     *
+     * Das ist kein Randfall, sondern die Regel bei jeder Komponente, die sich
+     * im `componentDidMount` anmeldet: React ruft `componentDidMount` der
+     * KINDER vor dem des Elternteils auf. `MowsProvider` definiert die
+     * Core-Actions aber erst in seinem eigenen `componentDidMount` — ein als
+     * Kind gerendertes `<CommandPalette />` registriert seinen Handler damit
+     * zwangsläufig zu früh.
+     *
+     * Vorher fiel die Registrierung in diesem Fall ersatzlos weg (kein
+     * `else`-Zweig, kein Log). Sichtbar wurde das als: Die Tastenkombination
+     * wird erkannt, das Ereignis sogar `preventDefault()`-t — und dann
+     * passiert nichts. Genau so lag die Befehlspalette monatelang tot.
+     */
+    private pendingActionHandlers: Map<string, Map<string, ActionHandler>> = new Map();
     private recentActions: RecentAction[] = [];
     private config: ActionManagerConfig;
     private slot: RecentActionsSlot;
@@ -527,6 +580,9 @@ export class ActionManager {
     private auditEntryCounter = 0;
     private readonly _tabId: string;
     private subscribers: Set<() => void> = new Set();
+    // Providers of target-scoped contextual actions, keyed by the id a
+    // consumer puts in `data-context-actions`. See `ContextActionProvider`.
+    private contextActionProviders: Map<string, ContextActionProvider> = new Map();
 
     constructor(config: ActionManagerConfig) {
         this.config = config;
@@ -1051,11 +1107,92 @@ export class ActionManager {
     defineAction(action: Action): void {
         log.debug(`Defining action: ${action.id}`, action);
         this.actions.set(action.id, action);
+        // Vorgemerkte Handler nachtragen (siehe `pendingActionHandlers`).
+        const wartend = this.pendingActionHandlers.get(action.id);
+        if (wartend) {
+            this.pendingActionHandlers.delete(action.id);
+            wartend.forEach((handler, id) => {
+                if (!action.actionHandlers.has(id)) action.actionHandlers.set(id, handler);
+            });
+        }
     }
 
     defineMultipleActions(actions: Action[]): void {
         actions.forEach((action) => this.defineAction(action));
     }
+
+    // ---- Contextual (target-scoped) action providers ------------------
+
+    /**
+     * Register a provider of target-scoped contextual actions under `id`.
+     * Any element carrying `data-context-actions="<id>"` will have this
+     * provider consulted when a context menu opens on (or inside) it.
+     *
+     * Registering an id that already exists overwrites the previous provider
+     * (last writer wins) and warns — two live owners of one id is a bug. The
+     * returned function unregisters this exact provider (a later overwrite is
+     * left in place, so React strict-mode double-mounts stay safe).
+     */
+    registerContextActionProvider = (
+        id: string,
+        provider: ContextActionProvider
+    ): (() => void) => {
+        if (this.contextActionProviders.has(id)) {
+            log.warn(
+                `Context action provider already registered for id "${id}"; overwriting`
+            );
+        }
+        this.contextActionProviders.set(id, provider);
+        return () => {
+            // Only remove if we are still the registered provider — avoids a
+            // stale cleanup wiping a provider that overwrote ours.
+            if (this.contextActionProviders.get(id) === provider) {
+                this.contextActionProviders.delete(id);
+            }
+        };
+    };
+
+    /** Remove a context-action provider by id (no-op if absent). */
+    unregisterContextActionProvider = (id: string): void => {
+        this.contextActionProviders.delete(id);
+    };
+
+    hasContextActionProvider = (id: string): boolean =>
+        this.contextActionProviders.has(id);
+
+    /**
+     * Collect contextual actions contributed by `target` and its ancestors.
+     * Walks up the DOM from `target`, and for every `[data-context-actions]`
+     * element whose id has a registered provider, calls that provider with
+     * that element and gathers its actions.
+     *
+     * Order is innermost-first: the element closest to the cursor contributes
+     * first, so the most specific actions lead. Providers that throw are
+     * logged and skipped — one bad provider never blocks the menu.
+     */
+    getContextActions = (target: HTMLElement | null | undefined): Action[] => {
+        if (!target || this.contextActionProviders.size === 0) return [];
+        const collected: Action[] = [];
+        let element: HTMLElement | null = target;
+        while (element) {
+            const providerId = element.getAttribute(CONTEXT_ACTIONS_ATTRIBUTE);
+            if (providerId) {
+                const provider = this.contextActionProviders.get(providerId);
+                if (provider) {
+                    try {
+                        collected.push(...provider(element));
+                    } catch (error) {
+                        log.warn(
+                            `Context action provider "${providerId}" threw; skipping`,
+                            error
+                        );
+                    }
+                }
+            }
+            element = element.parentElement;
+        }
+        return collected;
+    };
 
     getActionHandlersByScope = (scope: string): ActionHandler[] => {
         const handlers: ActionHandler[] = [];
@@ -1112,11 +1249,34 @@ export class ActionManager {
                 ...existingAction,
                 actionHandlers: existingAction.actionHandlers.set(actionHandler.id, actionHandler)
             });
+            return;
         }
+
+        // Action noch nicht definiert: Handler vormerken statt verwerfen.
+        // `defineAction` traegt ihn nach, sobald die Action entsteht.
+        let wartend = this.pendingActionHandlers.get(actionId);
+        if (!wartend) {
+            wartend = new Map();
+            this.pendingActionHandlers.set(actionId, wartend);
+        }
+        if (wartend.has(actionHandler.id)) {
+            log.warn(
+                `Action handler already pending for action: ${actionId} with handler ID: ${actionHandler.id}`
+            );
+            return;
+        }
+        wartend.set(actionHandler.id, actionHandler);
+        log.debug(`Handler pending until action is defined: ${actionId}`);
     };
 
     unregisterActionHandler = (actionId: string, actionHandlerId: string): void => {
         log.debug(`Unsetting handler for action: ${actionId}`);
+        // Auch die Vormerkung loesen: Sonst traegt `defineAction` den Handler
+        // einer laengst ausgehaengten Komponente spaeter doch noch ein.
+        const wartend = this.pendingActionHandlers.get(actionId);
+        if (wartend?.delete(actionHandlerId) && wartend.size === 0) {
+            this.pendingActionHandlers.delete(actionId);
+        }
         const existingAction = this.actions.get(actionId);
 
         if (existingAction) {

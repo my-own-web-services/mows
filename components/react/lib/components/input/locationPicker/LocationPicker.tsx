@@ -1,4 +1,5 @@
 import Map, { type MapView } from "@/components/map/Map";
+import type { MowsMapStyle } from "@/lib/mapStyles";
 import NumberInput from "@/components/input/numberInput/NumberInput";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,13 @@ export interface PickedLocation {
 export interface LocationPickerProps {
     readonly className?: string;
     readonly style?: CSSProperties;
+    /**
+     * Override the map style for this picker, forwarded to `<Map>`. Without
+     * it the map falls back to `currentMapStyle` on `MowsContext` — a picker
+     * rendered OUTSIDE a `<MowsProvider>` MUST pass this, otherwise the map
+     * has no style at all and renders its error state.
+     */
+    readonly mapStyle?: MowsMapStyle;
     /** Controlled value — the currently selected point, or `null` for none. */
     readonly value?: PickedLocation | null;
     /** Uncontrolled seed. Ignored when `value` is set. */
@@ -154,7 +162,7 @@ export default class LocationPicker extends PureComponent<
         // PureComponent still re-renders on consumed-context changes; we
         // repaint the existing element's SVG in place rather than
         // tearing the Marker down.
-        const desired = buildMarkerSvg(this.context?.currentMapStyle?.mode);
+        const desired = buildMarkerSvg(this.markerMode());
         if (this.markerEl && this.markerEl.innerHTML !== desired) {
             this.markerEl.innerHTML = desired;
         }
@@ -176,6 +184,12 @@ export default class LocationPicker extends PureComponent<
 
     private activeValue = (): PickedLocation | null => {
         return this.props.value !== undefined ? this.props.value : this.state.internal;
+    };
+
+    /** The style mode the marker halo keys off — a `mapStyle` prop override
+     * wins over the context style, mirroring what `<Map>` itself renders. */
+    private markerMode = (): `dark` | `light` | undefined => {
+        return this.props.mapStyle?.mode ?? this.context?.currentMapStyle?.mode;
     };
 
     private handleMapLoad = (map: MapLibre.Map) => {
@@ -300,7 +314,7 @@ export default class LocationPicker extends PureComponent<
         }
         const el = document.createElement(`div`);
         el.className = `flex h-7 w-7 items-center justify-center`;
-        el.innerHTML = buildMarkerSvg(this.context?.currentMapStyle?.mode);
+        el.innerHTML = buildMarkerSvg(this.markerMode());
         this.markerEl = el;
         // Anchor `bottom` so the tip of the pin sits at the picked
         // coordinates, not its centroid.
@@ -337,6 +351,7 @@ export default class LocationPicker extends PureComponent<
                     style={{ height }}
                 >
                     <Map
+                        mapStyle={this.props.mapStyle}
                         initialView={view}
                         onLoad={this.handleMapLoad}
                         onClick={this.handleMapClick}

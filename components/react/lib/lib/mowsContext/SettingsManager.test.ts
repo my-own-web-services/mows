@@ -51,6 +51,33 @@ describe(`SettingsManager`, () => {
         errorSpy.mockRestore();
     });
 
+    it(`attach() after destroy() restores cross-tab sync — React StrictMode re-mounts the same instance`, () => {
+        const manager = new SettingsManager({ storagePrefix: `mows`, storage });
+        manager.destroy();
+        manager.attach();
+        const seen = vi.fn();
+        manager.subscribe(`*`, seen);
+
+        const other = { ...manager.getBlob(), core: { ...manager.getBlob().core, language: `de` } };
+        storage.setItem(`mows_settings`, JSON.stringify(other));
+        window.dispatchEvent(new StorageEvent(`storage`, { key: `mows_settings` }));
+
+        expect(seen).toHaveBeenCalled();
+        expect(manager.getCore(`language`)).toBe(`de`);
+        manager.destroy();
+    });
+
+    it(`attach() holds the storage listener at most once`, () => {
+        const added = vi.spyOn(window, `addEventListener`);
+        const manager = new SettingsManager({ storagePrefix: `mows`, storage });
+        manager.attach();
+        manager.attach();
+        const storageAdds = added.mock.calls.filter(([type]) => type === `storage`).length;
+        added.mockRestore();
+        manager.destroy();
+        expect(storageAdds).toBe(1);
+    });
+
     it(`accepts a valid storagePrefix without logging an error`, () => {
         const errorSpy = vi.spyOn(log, `error`).mockImplementation(() => {});
         new SettingsManager({ storagePrefix: `mows-app_1`, storage });

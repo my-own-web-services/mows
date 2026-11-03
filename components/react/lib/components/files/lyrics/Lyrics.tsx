@@ -130,6 +130,19 @@ export const Lyrics = ({
 
     const isScrolling = variant === `scrolling`;
 
+    // Clamp the roving Tab stop to the current line count. `source` is a
+    // controlled prop that can shrink in place (e.g. a playlist swapping to a
+    // shorter LRC while this component stays mounted). `rovingIndex` is only
+    // ever advanced by a line's onFocus or the Arrow handlers and is never
+    // reset downward, so without this clamp it can point past the new last
+    // line — then NO line satisfies `effectiveRoving === index`, every line
+    // renders `tabIndex=-1`, and the interactive list has zero Tab stops
+    // (keyboard-unreachable, since the recovery Arrow handler on the <ol>
+    // only fires once a child already holds focus). lines.length >= 1 here
+    // (the empty case returned above) and rovingIndex >= 0 always, so this is
+    // always a valid index and exactly one line stays a Tab stop.
+    const effectiveRoving = Math.min(rovingIndex, lines.length - 1);
+
     const resolvedHeader = header ?? (metadata.title || metadata.artist ? (
         <header className={`mb-3 shrink-0`}>
             {metadata.title ? (
@@ -180,11 +193,11 @@ export const Lyrics = ({
                             ? (e) => {
                                   if (e.key === `ArrowDown`) {
                                       e.preventDefault();
-                                      const next = Math.min(lines.length - 1, rovingIndex + 1);
+                                      const next = Math.min(lines.length - 1, effectiveRoving + 1);
                                       lineRefs.current[next]?.focus();
                                   } else if (e.key === `ArrowUp`) {
                                       e.preventDefault();
-                                      const next = Math.max(0, rovingIndex - 1);
+                                      const next = Math.max(0, effectiveRoving - 1);
                                       lineRefs.current[next]?.focus();
                                   }
                               }
@@ -256,7 +269,7 @@ export const Lyrics = ({
                                 {...(isInteractive && hasAnyTimings
                                     ? {
                                           role: `button`,
-                                          tabIndex: rovingIndex === index ? 0 : -1,
+                                          tabIndex: effectiveRoving === index ? 0 : -1,
                                           "aria-label": `${t.seekToLine} — ${line.text}`,
                                           onClick: () => onSeek?.(line.time),
                                           onFocus: () => setRovingIndex(index),

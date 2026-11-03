@@ -21,6 +21,7 @@ import {
 interface MapStub {
     onClick?: (event: { longitude: number; latitude: number }) => void;
     onLoad?: (map: unknown) => void;
+    mapStyle?: { id: string; mode?: string };
 }
 const { mapStubs } = vi.hoisted(() => ({ mapStubs: [] as MapStub[] }));
 
@@ -367,6 +368,29 @@ describe(`<LocationPicker>`, () => {
         await flushMarkerAsync();
         const added = markers.filter((m) => m.added && !m.removed);
         expect(added.length).toBe(0);
+    });
+
+    it(`forwards a mapStyle prop to <Map> and keys the marker halo off it — works WITHOUT a MowsProvider`, async () => {
+        // Regression for provider-free consumers (aeterna islands): without
+        // a MowsProvider there is no `currentMapStyle` on context, so the
+        // map used to come up style-less and render its error state. The
+        // prop must reach <Map> verbatim and drive the marker halo.
+        mapStubs.length = 0;
+        markers.length = 0;
+        const darkStyle = defaultMapStyles.find((s) => s.mode === `dark`)!;
+        render(
+            <LocationPicker
+                mapStyle={darkStyle}
+                defaultValue={{ longitude: 1, latitude: 2 }}
+            />
+        );
+        expect(mapStubs.at(-1)!.mapStyle).toBe(darkStyle);
+        await flushMarkerAsync();
+        const svg = markers[0]!.element!.querySelector(`svg`)!;
+        expect(svg.getAttribute(`data-map-mode`)).toBe(`dark`);
+        expect(
+            svg.querySelector(`path`)!.getAttribute(`stroke`)?.toLowerCase()
+        ).toBe(`#ffffff`);
     });
 
     it(`attaches the pin under React 18 StrictMode instance reuse (regression: stale destroyed flag)`, async () => {

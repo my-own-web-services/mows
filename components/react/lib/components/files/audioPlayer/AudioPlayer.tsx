@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { MowsContext } from "../../../lib/mowsContext/MowsContext";
 import { Button } from "../../ui/button";
 import { Slider } from "../../ui/slider";
+import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover";
 import {
     Tooltip,
     TooltipContent,
@@ -130,6 +131,18 @@ export interface AudioPlayerProps {
     /** When false, the download button is hidden in the trailing action
      * group. Defaults to true. */
     readonly downloadable?: boolean;
+    /**
+     * Bedienelemente, die NICHT gezeigt werden sollen.
+     *
+     * Ein Player steht in sehr verschiedenen Umgebungen. In einer
+     * Sprachnachricht will niemand die Aufnahme herunterladen oder ihre
+     * Geschwindigkeit ändern — dort sind diese Knöpfe nur Platz, der der
+     * Zeitleiste fehlt. In einer Mediathek sind sie das Wichtigste.
+     *
+     * Die Entscheidung gehört deshalb dem Aufrufer und nicht einem
+     * Bildschirm-Breakpoint: Wie breit der Player wirklich ist, weiß nur er.
+     */
+    readonly hiddenControls?: ReadonlyArray<`volume` | `rate` | `download` | `time`>;
     /** Optional filename suggestion for the download anchor. */
     readonly downloadName?: string;
     /** Translation overrides. Defaults to English. */
@@ -183,6 +196,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
             crossOrigin,
             preload = `metadata`,
             downloadable = true,
+            hiddenControls,
             downloadName,
             strings,
             trailing,
@@ -232,6 +246,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
     // would tear down + reinstall all 11 listeners on every render and
     // race the user's volume drag during the re-sync block below.
     const callbacksRef = useRef({ onPlay, onPause, onEnded, onTimeUpdate, onError });
+    /** Laeuft gerade die Dauer-Ermittlung? (siehe `dauerErmitteln`) */
+    const dauerMessungRef = useRef(false);
     callbacksRef.current = { onPlay, onPause, onEnded, onTimeUpdate, onError };
 
     // Side-effect: wire audio element events to local status. We keep this
@@ -242,14 +258,65 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
         const el = audioEl;
         if (!el) return;
 
+        // Eine frisch aufgenommene Datei hat KEINE Dauer im Kopf.
+        //
+        // `MediaRecorder` schreibt WebM als Datenstrom: Zum Zeitpunkt des
+        // Kopfes ist die Laenge noch unbekannt, und sie wird spaeter nicht
+        // nachgetragen. Der Browser meldet deshalb `duration === Infinity`.
+        // Der frueher hier stehende Ausdruck machte daraus schlicht `0` — und
+        // genau so sah es aus: Eine gerade verschickte Sprachnachricht zeigte
+        // als Gesamtlaenge dauerhaft „0:00", bis die Seite neu geladen wurde.
+        //
+        // Der uebliche Weg, die echte Laenge zu erfahren: einmal weit hinter
+        // das Ende springen. Der Browser muss dann bis ans Ende lesen, kennt
+        // die Dauer und meldet sie. Danach wird die Abspielposition wieder
+        // zurueckgesetzt.
+        const dauerErmitteln = () => {
+            if (dauerMessungRef.current) return;
+            dauerMessungRef.current = true;
+            const zurueck = el.currentTime;
+            const fertig = () => {
+                el.removeEventListener(`timeupdate`, fertig);
+                dauerMessungRef.current = false;
+                // Zuruecksetzen, bevor der Zustand geschrieben wird — sonst
+                // steht kurz die Sprungposition in der Anzeige.
+                try {
+                    el.currentTime = zurueck;
+                } catch {
+                    // Manche Quellen erlauben kein Springen; dann bleibt die
+                    // Position, wo sie ist. Die Dauer stimmt trotzdem.
+                }
+                setStatus((s) => ({
+                    ...s,
+                    duration: Number.isFinite(el.duration) ? el.duration : 0,
+                    currentTime: el.currentTime,
+                    error: null
+                }));
+            };
+            el.addEventListener(`timeupdate`, fertig);
+            try {
+                el.currentTime = 1e101;
+            } catch {
+                el.removeEventListener(`timeupdate`, fertig);
+                dauerMessungRef.current = false;
+            }
+        };
+
         const onLoaded = () => {
             setStatus((s) => ({
                 ...s,
                 duration: Number.isFinite(el.duration) ? el.duration : 0,
                 error: null
             }));
+            // NUR bei `Infinity` nachmessen. `NaN` heisst „noch nichts
+            // geladen" und klaert sich von selbst; `Infinity` heisst
+            // „Datenstrom ohne Laengenangabe" und klaert sich nie.
+            if (el.duration === Infinity) dauerErmitteln();
         };
         const onTime = () => {
+            // Waehrend der Messung steht in `currentTime` die Sprungposition
+            // (1e101 bzw. das Ende). Die gehoert nicht in die Anzeige.
+            if (dauerMessungRef.current) return;
             setStatus((s) => ({ ...s, currentTime: el.currentTime }));
             callbacksRef.current.onTimeUpdate?.(el.currentTime, el.duration);
         };
@@ -606,13 +673,44 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
         </>
     );
 
-    const volumeControl = (
-        // The mute button is always visible, even on narrow widths — touch
-        // users have no keyboard shortcut to mute. Only the slider hides below
-        // the sm breakpoint so the bar layout stays breathable on small screens.
-        <div className={`flex items-center gap-1`}>
+    const verborgen = (welches: `volume` | `rate` | `download` | `time`): boolean =>
+        hiddenControls?.includes(welches) === true;
+
+    // Der Lautstärkeregler liegt HINTER dem Lautsprecher-Knopf.
+    //
+    // Vorher stand er dauerhaft daneben und verschwand nur unterhalb des
+    // `sm`-Breakpoints. Das ist die falsche Größe: Maßgeblich ist die Breite
+    // des PLAYERS, nicht die des Bildschirms — eine schmale Sprechblase auf
+    // einem großen Monitor zeigte den Regler weiter und nahm der Zeitleiste
+    // den Platz, den sie zum Bedienen braucht.
+    //
+    // Im Popover liegen Stummschalten UND Lautstärke; der Knopf selbst öffnet
+    // nur. Das kostet einen Klick zum Stummschalten und gewinnt dafür an jeder
+    // Breite rund 80 px für die Zeitleiste.
+    const volumeControl = !verborgen(`volume`) && (
+        <Popover>
             <Tooltip>
                 <TooltipTrigger asChild>
+                    <PopoverTrigger asChild>
+                        <Button
+                            type={`button`}
+                            aria-label={t.volume}
+                            size={`icon-sm`}
+                            variant={`ghost`}
+                            data-testid={`audio-volume-trigger`}
+                        >
+                            <VolumeIcon />
+                        </Button>
+                    </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent>{t.volume}</TooltipContent>
+            </Tooltip>
+            <PopoverContent
+                align={`center`}
+                className={`w-auto p-2`}
+                data-testid={`audio-volume-popover`}
+            >
+                <div className={`flex items-center gap-2`}>
                     <Button
                         type={`button`}
                         onClick={toggleMute}
@@ -622,25 +720,22 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
                     >
                         <VolumeIcon />
                     </Button>
-                </TooltipTrigger>
-                <TooltipContent>{muteLabel}</TooltipContent>
-            </Tooltip>
-            <div className={`hidden items-center sm:flex`}>
-                <Slider
-                    aria-label={t.volume}
-                    value={[status.muted ? 0 : status.volume]}
-                    min={0}
-                    max={VOLUME_SLIDER_MAX}
-                    step={0.01}
-                    onValueChange={(v) => setVolume(v[0])}
-                    className={`w-20`}
-                    data-testid={`audio-volume-slider`}
-                />
-            </div>
-        </div>
+                    <Slider
+                        aria-label={t.volume}
+                        value={[status.muted ? 0 : status.volume]}
+                        min={0}
+                        max={VOLUME_SLIDER_MAX}
+                        step={0.01}
+                        onValueChange={(v) => setVolume(v[0])}
+                        className={`w-28`}
+                        data-testid={`audio-volume-slider`}
+                    />
+                </div>
+            </PopoverContent>
+        </Popover>
     );
 
-    const rateControl = (
+    const rateControl = !verborgen(`rate`) && (
         <PlaybackRateControl
             rate={status.playbackRate}
             onChange={setPlaybackRate}
@@ -648,7 +743,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
         />
     );
 
-    const downloadButton = downloadable && src && (
+    const downloadButton = downloadable && !verborgen(`download`) && src && (
         <Tooltip>
             <TooltipTrigger asChild>
                 <Button asChild size={`icon-sm`} variant={`ghost`} aria-label={t.download}>
@@ -661,19 +756,45 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
         </Tooltip>
     );
 
-    const timestamp = (
+    // Zeitanzeige mit RESERVIERTER Breite.
+    //
+    // `tabular-nums` allein reicht nicht: Es setzt nur
+    // `font-variant-numeric`, und ob das wirkt, entscheidet die Schrift.
+    // Libre Franklin (das Standardgesicht in firstdorsal) hat keine
+    // Tabellenziffern — gemessen: „0:00" ist 27,26 px breit, „0:11" nur
+    // 21,91 px. Die Anzeige sprang damit im Sekundentakt um mehr als 5 px,
+    // und mit ihr die ganze Zeile.
+    //
+    // Der Platzhalter hat dieselbe FORM wie der echte Wert, besteht aber nur
+    // aus Nullen — und `0` ist die breiteste Ziffer dieser Schrift (8,26 px
+    // gegen 5,58 px für die `1`). Er ist damit nie schmaler als der Wert, den
+    // er trägt. Beide liegen in derselben Rasterzelle übereinander: Der
+    // unsichtbare bestimmt die Breite, der sichtbare wird darin gezeigt.
+    //
+    // `tabular-nums` bleibt: Wo die Schrift es kann, ist es die bessere
+    // Lösung — der Platzhalter kostet dann schlicht nichts.
+    const zeitFeld = (wert: string, ausrichtung: string) => (
+        <span className={`grid`}>
+            <span aria-hidden className={`invisible col-start-1 row-start-1`}>
+                {wert.replace(/\d/g, `0`)}
+            </span>
+            <span className={cn(`col-start-1 row-start-1`, ausrichtung)}>{wert}</span>
+        </span>
+    );
+
+    const timestamp = !verborgen(`time`) && (
         <span
             className={cn(
-                `tabular-nums text-muted-foreground`,
+                `inline-flex items-center tabular-nums text-muted-foreground`,
                 isCard ? `text-sm` : `text-xs`
             )}
             data-testid={`audio-time`}
         >
-            {formatAudioTimestamp(displayedTime)}
+            {zeitFeld(formatAudioTimestamp(displayedTime), `text-end`)}
             <span aria-hidden className={`mx-1 opacity-50`}>
                 /
             </span>
-            {formatAudioTimestamp(status.duration)}
+            {zeitFeld(formatAudioTimestamp(status.duration), `text-start`)}
         </span>
     );
 
@@ -884,7 +1005,12 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
                 data-variant={`bar`}
                 style={style}
                 className={cn(
-                    `AudioPlayer flex w-full items-center gap-3 rounded-full border bg-card px-2 py-1.5 text-card-foreground shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`,
+                    // `@container`: Die Entscheidung, was bei wenig Platz
+                    // weichen muss, haengt an der Breite des PLAYERS — nicht an
+                    // der des Bildschirms. Ein Player in einer schmalen
+                    // Sprechblase ist schmal, egal wie gross der Monitor ist.
+                    // Genau dieser Denkfehler steckte vorher in `sm:flex`.
+                    `AudioPlayer @container flex w-full items-center gap-3 rounded-full border bg-card px-2 py-1.5 text-card-foreground shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`,
                     className
                 )}
             >
@@ -901,15 +1027,26 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
                             disabled={Boolean(status.error)}
                         />
                     </div>
-                    {timestamp}
+                    {/* Unter 22rem (352px) weicht die Zeitanzeige. Sie belegt
+                        rund 67px fest — bei 320px Gesamtbreite ist das ein
+                        Fuenftel, das der Zeitleiste fehlt. Die Zeit steht
+                        weiterhin im Popover-freien Kartenlayout und ist hier
+                        die entbehrlichste Angabe: Wer scrubben will, braucht
+                        die LEISTE. */}
+                    <div className={`hidden @[22rem]:block`}>{timestamp}</div>
                 </div>
                 {errorRow ? (
                     <div className={`max-w-[40%]`}>{errorRow}</div>
                 ) : (
                     <div className={`flex shrink-0 items-center gap-0.5`}>
-                        {volumeControl}
-                        {rateControl}
-                        {downloadButton}
+                        {/* Unter 16rem (256px) bleibt nur noch Abspielen und
+                            die Leiste. Alles andere ist dann Zierde auf Kosten
+                            der einzigen Bedienung, die hier zaehlt. */}
+                        <div className={`hidden @[16rem]:flex items-center gap-0.5`}>
+                            {volumeControl}
+                            {rateControl}
+                            {downloadButton}
+                        </div>
                     </div>
                 )}
                 {trailing ? <div className={`shrink-0`}>{trailing}</div> : null}

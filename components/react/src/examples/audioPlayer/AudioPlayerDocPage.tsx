@@ -211,67 +211,67 @@ const buildBehaviourEntries = (
         statement: statements.defaultBar,
         testFile: TEST_FILE,
         testName: `renders the bar variant by default`,
-        testLine: 62
+        testLine: 63
     },
     {
         statement: statements.cardVariant,
         testFile: TEST_FILE,
         testName: `renders the card variant when variant="card"`,
-        testLine: 69
+        testLine: 70
     },
     {
         statement: statements.playPauseToggle,
         testFile: TEST_FILE,
         testName: `shows Play when paused and Pause when playing`,
-        testLine: 79
+        testLine: 80
     },
     {
         statement: statements.muteToggle,
         testFile: TEST_FILE,
         testName: `clicking mute toggles the audio element's muted flag`,
-        testLine: 103
+        testLine: 108
     },
     {
         statement: statements.durationLoad,
         testFile: TEST_FILE,
         testName: `renders the duration once metadata is loaded`,
-        testLine: 115
+        testLine: 170
     },
     {
         statement: statements.keyboardSpace,
         testFile: TEST_FILE,
         testName: `Space key on the root toggles playback`,
-        testLine: 125
+        testLine: 180
     },
     {
         statement: statements.keyboardSkip,
         testFile: TEST_FILE,
         testName: `ArrowRight skips forward by the seek step`,
-        testLine: 141
+        testLine: 196
     },
     {
         statement: statements.waveformKeyboard,
         testFile: TEST_FILE,
         testName: `waveform slider is focusable and seeks on arrow / Home / End keys`,
-        testLine: 650
+        testLine: 705
     },
     {
         statement: statements.variantChangeListeners,
         testFile: TEST_FILE,
         testName: `keeps status listeners live after a variant change (no orphaned <audio>)`,
-        testLine: 698
+        testLine: 753
     },
     {
         statement: statements.errorAlert,
         testFile: TEST_FILE,
         testName: `surfaces an error row when the media element emits error`,
-        testLine: 195
+        testLine: 250
     },
     {
         statement: statements.peaksOverride,
         testFile: TEST_FILE,
         testName: `uses provided peaks instead of the procedural waveform`,
-        testLine: 208
+        testLine: 263
     }
 ];
 

@@ -17,8 +17,15 @@ const TooltipContent = React.forwardRef<
     <TooltipPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
+      data-slot={`tooltip-content`}
       className={cn(
-        `z-50 overflow-hidden rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-tooltip-content-transform-origin)`,
+        // Neutral popover tokens (border + shadow), matching Popover /
+        // DropdownMenu, instead of the shadcn default `bg-primary`. The primary
+        // fill made tooltips render as an orange-on-orange block over any
+        // primary-coloured surface (e.g. a chat's own-message bubble), where
+        // the tooltip and the bubble were indistinguishable. Neutral tokens
+        // stay readable over BOTH bubble colours in BOTH themes.
+        `z-50 overflow-hidden rounded-md border bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-tooltip-content-transform-origin)`,
         className
       )}
       {...props}

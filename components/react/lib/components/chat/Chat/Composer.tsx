@@ -5,6 +5,7 @@ import {
     Suspense,
     useCallback,
     useEffect,
+    useId,
     useImperativeHandle,
     useRef,
     useState,
@@ -15,7 +16,12 @@ import { cn } from "@/lib/utils";
 import { Button } from "../../ui/button";
 import { Textarea } from "../../ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 import type { EmojiPickerStrings } from "../../input/emojiPicker/types";
+
+/** Wie in `MessageRow`: nachgeladen, damit der Player nicht im Grundbündel
+ *  liegt. Er wird erst gebraucht, wenn wirklich eine Aufnahme ansteht. */
+const LazyAudioPlayer = lazy(() => import(`../../files/audioPlayer/AudioPlayer`));
 import type {
     ChatAttachmentKind,
     ChatMessage,
@@ -46,6 +52,13 @@ interface ComposerProps {
     readonly enableVoice?: boolean;
     /** Opt-in: emoji button that opens the full EmojiPicker and inserts at the caret. */
     readonly enableEmojiPicker?: boolean;
+    /**
+     * Show the hint line under the input ("Enter to send · …"). Default true.
+     * When false the hint is removed from the layout but stays accessible via
+     * the textarea's `aria-keyshortcuts` / `aria-describedby` and the send
+     * button's tooltip. See {@link ChatProps.showComposerHint}.
+     */
+    readonly showComposerHint?: boolean;
     /** Per-file size guard (bytes); staging refuses larger files. */
     readonly maxAttachmentBytes?: number;
 }
@@ -91,8 +104,12 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
         enableAttachments,
         enableVoice,
         enableEmojiPicker,
+        showComposerHint = true,
         maxAttachmentBytes
     } = props;
+    // Stable id so the hint text can describe the textarea via aria-describedby
+    // even when it is visually hidden (showComposerHint === false).
+    const hintId = useId();
     const [value, setValue] = useState(``);
     const [staged, setStaged] = useState<ReadonlyArray<StagedFile>>([]);
     const [recording, setRecording] = useState(false);
@@ -359,7 +376,13 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                     className={`flex flex-wrap items-center gap-2 py-1`}
                 >
                     {staged.map((item) => (
-                        <div key={item.id} className={`relative`}>
+                        <div
+                            key={item.id}
+                            // Eine Aufnahme bekommt die ganze Zeile: Der Player
+                            // traegt Wellenform und Zeitleiste, und beides ist
+                            // in einer 200-px-Kachel nicht zu bedienen.
+                            className={cn(`relative`, item.kind === `voice` && `w-full`)}
+                        >
                             {item.kind === `image` && (
                                 <img
                                     src={item.url}
@@ -376,13 +399,26 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                                 />
                             )}
                             {item.kind === `voice` && (
-                                <audio
-                                    src={item.url}
-                                    aria-label={item.file.name}
-                                    title={item.file.name}
-                                    controls
-                                    className={`h-10 max-w-[200px]`}
-                                />
+                                // Der gestylte Player, nicht das native
+                                // `<audio controls>`: Die Vorschau soll
+                                // aussehen wie die spaetere Nachricht, sonst
+                                // sieht man vor dem Absenden etwas anderes als
+                                // danach. Herunterladen ergibt hier keinen Sinn
+                                // — die Aufnahme liegt gerade im eigenen
+                                // Browser.
+                                <Suspense fallback={null}>
+                                    <LazyAudioPlayer
+                                        src={item.url}
+                                        variant={`bar`}
+                                        preload={`metadata`}
+                                        // Herunterladen ergibt hier keinen
+                                        // Sinn — die Aufnahme liegt gerade im
+                                        // eigenen Browser. Die Geschwindigkeit
+                                        // braucht beim Nachhören auch niemand.
+                                        hiddenControls={[`download`, `rate`]}
+                                        className={`w-full`}
+                                    />
+                                </Suspense>
                             )}
                             {item.kind === `file` && (
                                 <div
@@ -407,6 +443,20 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                 </div>
             )}
 
+            {/* The buttons use `icon-lg` (40px), not `icon` (36px): exactly the
+                height the input has (`min-h-[40px]`).
+
+                With 36px they sat flush at the bottom and 4px lower at the top,
+                putting their centre 2px below the input's — the row read as if
+                it had less air below than above. Reported from a running app,
+                where it is plainly visible.
+
+                `items-end` stays: the input does NOT auto-grow today (`rows={1}`
+                with no resize logic — it scrolls internally up to `max-h-40`),
+                so end- and centre-alignment are identical at the moment. Should
+                auto-grow ever be added, `items-end` keeps the buttons next to
+                the last line instead of drifting to the middle. Matching the
+                heights is what makes both cases correct. */}
             <div className={`flex items-end gap-2`}>
                 {enableAttachments && (
                     <>
@@ -421,7 +471,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                         <Button
                             type={`button`}
                             variant={`ghost`}
-                            size={`icon`}
+                            size={`icon-lg`}
                             disabled={disabled || recording}
                             onClick={() => fileInputRef.current?.click()}
                             aria-label={strings.attachFiles}
@@ -436,7 +486,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                     <Button
                         type={`button`}
                         variant={recording ? `destructive` : `ghost`}
-                        size={`icon`}
+                        size={`icon-lg`}
                         disabled={disabled}
                         onClick={() => void toggleRecording()}
                         aria-label={recording ? strings.stopRecording : strings.recordVoice}
@@ -452,7 +502,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                             <Button
                                 type={`button`}
                                 variant={`ghost`}
-                                size={`icon`}
+                                size={`icon-lg`}
                                 disabled={disabled || recording}
                                 aria-label={strings.insertEmoji}
                                 title={strings.insertEmoji}
@@ -466,9 +516,29 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                             side={`top`}
                             className={`w-auto border-none p-0 shadow-none`}
                             data-testid={`chat-composer-emoji-popover`}
+                            // Der eigene Fokuswechsel ins Schreibfeld darf das
+                            // Popover NICHT schliessen.
+                            //
+                            // `insertEmoji` setzt den Cursor zurueck ins
+                            // Textfeld — das ist richtig, man will ja
+                            // weiterschreiben. Radix sieht darin aber einen
+                            // Fokus ausserhalb des Popovers und schloss es.
+                            // Ergebnis: Nach JEDEM Emoji war der Picker zu, und
+                            // fuer das zweite musste man ihn neu oeffnen.
+                            //
+                            // Geprueft wird gezielt auf unser eigenes Textfeld:
+                            // Wandert der Fokus wirklich woanders hin (Tab in
+                            // die Seite), soll das Popover weiterhin schliessen.
+                            onFocusOutside={(e) => {
+                                const ziel = (
+                                    e.detail as { originalEvent?: FocusEvent } | undefined
+                                )?.originalEvent?.target;
+                                if (ziel && ziel === textareaRef.current) e.preventDefault();
+                            }}
                         >
-                            {/* Stays open across picks so several emoji can be
-                                inserted in one go; closes on Escape / outside. */}
+                            {/* Bleibt ueber mehrere Auswahlen offen, damit man
+                                mehrere Emoji hintereinander setzen kann;
+                                schliesst bei Escape oder Klick daneben. */}
                             <Suspense
                                 fallback={
                                     <div
@@ -496,30 +566,67 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>((props, ref) => {
                     disabled={disabled || recording}
                     className={cn(`max-h-40 min-h-[40px] resize-none flex-1`)}
                     aria-label={placeholder ?? strings.inputPlaceholder}
+                    // Keyboard behaviour stays discoverable to assistive tech even
+                    // when the visible hint is hidden (showComposerHint === false).
+                    aria-keyshortcuts={`Enter Shift+Enter`}
+                    aria-describedby={hintId}
                 />
-                <Button
-                    type={`button`}
-                    onClick={() => void submit()}
-                    disabled={disabled || recording || sending || nothingToSend}
-                    size={`icon`}
-                    data-testid={`chat-composer-send`}
-                    aria-label={strings.sendButton}
-                    title={strings.sendButton}
-                    aria-busy={sending}
-                >
-                    <Send />
-                </Button>
+                {/* Send button — a tooltip repeats the keyboard behaviour so it is
+                    discoverable on hover/focus when the visible hint is hidden.
+                    Neutral popover tokens (see tooltip.tsx) stay readable over the
+                    composer surface. */}
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            type={`button`}
+                            onClick={() => void submit()}
+                            disabled={disabled || recording || sending || nothingToSend}
+                            size={`icon-lg`}
+                            data-testid={`chat-composer-send`}
+                            aria-label={strings.sendButton}
+                            aria-busy={sending}
+                        >
+                            <Send />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side={`top`}>
+                        <span className={`font-medium`}>{strings.sendButton}</span>
+                        {` · `}
+                        {strings.composerHint}
+                    </TooltipContent>
+                </Tooltip>
             </div>
-            <div
-                className={`text-muted-foreground flex items-center justify-between px-1 text-[10px]`}
+            {/* The hint text is ALWAYS in the DOM (referenced by aria-describedby),
+                but when hidden it is `sr-only` so it contributes NO layout height —
+                that is what lets the composer row's bottom edge sit flush with a
+                neighbouring footer. When shown, it forms the visible hint line. */}
+            <span
+                id={hintId}
+                data-testid={`chat-composer-hint`}
+                className={cn(!showComposerHint && `sr-only`)}
             >
-                <span>{strings.composerHint}</span>
-                {maxBodyLength !== undefined && (
-                    <span data-testid={`chat-composer-counter`} className={`tabular-nums`}>
-                        {value.length} / {maxBodyLength}
-                    </span>
-                )}
-            </div>
+                {strings.composerHint}
+            </span>
+            {/* Visible hint/counter line. Rendered only when there is something to
+                show (the hint text when enabled, and/or the character counter),
+                so hiding the hint on a chat without a length cap adds no empty
+                row. The counter, when present, stays VISIBLE even with the hint
+                hidden — hiding the hint must never hide an active input limit. */}
+            {(showComposerHint || maxBodyLength !== undefined) && (
+                <div
+                    className={cn(
+                        `text-muted-foreground flex items-center px-1 text-[10px]`,
+                        showComposerHint ? `justify-between` : `justify-end`
+                    )}
+                >
+                    {showComposerHint && <span>{strings.composerHint}</span>}
+                    {maxBodyLength !== undefined && (
+                        <span data-testid={`chat-composer-counter`} className={`tabular-nums`}>
+                            {value.length} / {maxBodyLength}
+                        </span>
+                    )}
+                </div>
+            )}
         </div>
     );
 });

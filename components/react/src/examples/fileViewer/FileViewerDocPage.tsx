@@ -63,6 +63,10 @@ const PROPS: PropRow[] = [
     { name: `width`, type: `number`, default: `—`, description: `Forwarded onto <ImageViewer> for non-360 images.` },
     { name: `height`, type: `number`, default: `—`, description: `Forwarded onto <ImageViewer> for non-360 images.` },
     { name: `is360`, type: `boolean`, default: `false`, description: `Render an image/* as a 360° equirectangular panorama. Detection is the consumer's responsibility.` },
+    { name: `ImageViewer: srcSet / sizes`, type: `string`, default: `—`, description: `Direct <ImageViewer> use only: responsive candidates forwarded verbatim onto the underlying <img> (server-generated size ladders in galleries).` },
+    { name: `ImageViewer: placeholder`, type: `ReactNode`, default: `—`, description: `Direct <ImageViewer> use only: rendered under the image while it loads (e.g. a thumbhash canvas); wins over the built-in Skeleton.` },
+    { name: `ImageViewer: interactive`, type: `boolean`, default: `false`, description: `Direct <ImageViewer> use only: zoom/pan mode — wheel + pinch zoom around the pointer, drag pan, double-click 2.5×, keyboard +/−/0; viewport resets on src change.` },
+    { name: `ImageViewer: onScaleChange`, type: `(scale: number) => void`, default: `—`, description: `Direct <ImageViewer> use only: observes the effective zoom factor in interactive mode.` },
     { name: `fallback`, type: `ReactNode`, default: `name`, description: `Custom fallback when no built-in viewer matches.` },
     { name: `className`, type: `string`, default: `—`, description: `Extra classes on the outer wrapper.` },
     { name: `style`, type: `CSSProperties`, default: `—`, description: `Inline style on the outer wrapper.` }

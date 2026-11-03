@@ -44,7 +44,10 @@ export interface SidebarTranslation {
         cssVarApplies: string;
         seedsDefaultWidth: string;
         rendersHandleWhenResizable: string;
+        handleOnByDefault: string;
         noHandleWhenNotResizable: string;
+        noHandleInMobile: string;
+        hiddenWhenIconCollapsed: string;
         dragPersists: string;
         clampsToMax: string;
         clampsToMin: string;
@@ -128,7 +131,10 @@ export const sidebarEn: SidebarTranslation = {
         cssVarApplies: `Uses Tailwind v4 var() syntax so the width custom property actually applies.`,
         seedsDefaultWidth: `Seeds the --sidebar-width custom property from defaultWidthPx on mount.`,
         rendersHandleWhenResizable: `Renders the resize handle when resizable is set.`,
+        handleOnByDefault: `Renders the resize handle by default — every sidebar is resizable unless opted out.`,
         noHandleWhenNotResizable: `Does not render the resize handle when resizable is false.`,
+        noHandleInMobile: `Does not render the resize handle in mobile (sheet) mode.`,
+        hiddenWhenIconCollapsed: `Hides the resize handle while collapsed to the icon strip.`,
         dragPersists: `Updates the width on drag and persists the result to the sidebar_width cookie.`,
         clampsToMax: `Clamps drag to maxWidthPx.`,
         clampsToMin: `Clamps drag to minWidthPx.`,
@@ -218,7 +224,10 @@ export const sidebarDe: SidebarTranslation = {
         cssVarApplies: `Verwendet Tailwind-v4-var()-Syntax, sodass die Breite tatsächlich greift.`,
         seedsDefaultWidth: `Initialisiert --sidebar-width beim Mount aus defaultWidthPx.`,
         rendersHandleWhenResizable: `Rendert den Resize-Griff, wenn resizable gesetzt ist.`,
+        handleOnByDefault: `Rendert den Resize-Griff standardmäßig – jede Sidebar ist ohne Abwahl änderbar.`,
         noHandleWhenNotResizable: `Rendert keinen Resize-Griff, wenn resizable false ist.`,
+        noHandleInMobile: `Rendert im mobilen (Sheet-)Modus keinen Resize-Griff.`,
+        hiddenWhenIconCollapsed: `Blendet den Resize-Griff aus, solange auf den Icon-Streifen eingeklappt.`,
         dragPersists: `Aktualisiert die Breite beim Ziehen und persistiert sie im sidebar_width-Cookie.`,
         clampsToMax: `Klemmt das Ziehen auf maxWidthPx.`,
         clampsToMin: `Klemmt das Ziehen auf minWidthPx.`,

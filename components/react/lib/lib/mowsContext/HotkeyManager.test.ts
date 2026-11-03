@@ -248,3 +248,76 @@ describe(`HotkeyManager`, () => {
         expect(hotkeyManager.getConflictingActionIds(`mod+z`)).toEqual([]);
     });
 });
+
+// Die Befehlspalette liess sich beim Tippen nicht oeffnen — und beim Tippen
+// sucht man Befehle. Ursache war eine PAUSCHALE Sperre: Jedes Ereignis aus
+// einem Eingabefeld fiel heraus, bevor die Kombination ueberhaupt gebildet
+// wurde. Der Schutz ist richtig, aber er gilt der BEARBEITUNG (`mod+z` muss
+// das native Rueckgaengig bleiben), nicht der App-Steuerung.
+//
+// Deshalb entscheidet das jetzt die Action selbst, ueber `allowInEditable`.
+describe(`HotkeyManager – Eingabefelder`, () => {
+    const bauen = (schluessel: string) => {
+        const actionManager = new ActionManager({
+            recentActionsStorageKey: `recent-${schluessel}`,
+            maxRecentActions: 5
+        });
+        const hotkeyManager = new HotkeyManager(actionManager, {
+            configStorageKey: schluessel,
+            defaultHotkeys: {
+                [`app.palette`]: { keyCombinations: [`mod+k`], allowInEditable: true },
+                [`app.undo`]: { keyCombinations: [`mod+z`] }
+            }
+        });
+        const gerufen: string[] = [];
+        actionManager.dispatchAction = ((id: string) => {
+            gerufen.push(id);
+        }) as typeof actionManager.dispatchAction;
+        hotkeyManager.attach();
+        return { hotkeyManager, gerufen };
+    };
+
+    const tippenIn = (el: HTMLElement, key: string) => {
+        const ev = new KeyboardEvent(`keydown`, {
+            key,
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true
+        });
+        Object.defineProperty(ev, `target`, { value: el, configurable: true });
+        document.dispatchEvent(ev);
+        return ev;
+    };
+
+    it(`laesst die Palette auch aus einem Textfeld heraus zu, das Rueckgaengig aber nicht`, () => {
+        const feld = document.createElement(`textarea`);
+        document.body.appendChild(feld);
+        const { gerufen, hotkeyManager } = bauen(`hk-editable-1`);
+
+        tippenIn(feld, `k`);
+        expect(gerufen, `die Palette muss beim Tippen erreichbar sein`).toContain(`app.palette`);
+
+        tippenIn(feld, `z`);
+        expect(
+            gerufen,
+            `mod+z im Textfeld muss das native Rueckgaengig bleiben`
+        ).not.toContain(`app.undo`);
+
+        hotkeyManager.destroy();
+        feld.remove();
+    });
+
+    it(`laesst beide Kombinationen ausserhalb von Eingabefeldern zu`, () => {
+        const div = document.createElement(`div`);
+        document.body.appendChild(div);
+        const { gerufen, hotkeyManager } = bauen(`hk-editable-2`);
+
+        tippenIn(div, `k`);
+        tippenIn(div, `z`);
+        expect(gerufen).toContain(`app.palette`);
+        expect(gerufen).toContain(`app.undo`);
+
+        hotkeyManager.destroy();
+        div.remove();
+    });
+});

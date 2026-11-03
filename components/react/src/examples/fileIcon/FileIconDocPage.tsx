@@ -138,31 +138,31 @@ const buildBehaviourEntries = (
         statement: statements.exactName,
         testFile: TEST_FILE,
         testName: `prefers an exact file-name match over extension`,
-        testLine: 35
+        testLine: 34
     },
     {
         statement: statements.defaultFallback,
         testFile: TEST_FILE,
         testName: `renders the default file icon for unknown extensions`,
-        testLine: 50
+        testLine: 49
     },
     {
         statement: statements.sizeForwarded,
         testFile: TEST_FILE,
         testName: `forwards the size prop to the rendered image`,
-        testLine: 61
+        testLine: 60
     },
     {
         statement: statements.rerendersOnFileName,
         testFile: TEST_FILE,
         testName: `re-resolves when fileName changes`,
-        testLine: 71
+        testLine: 70
     },
     {
         statement: statements.lucideFallback,
         testFile: TEST_FILE,
         testName: `switches to the lucide fallback when the image load fails`,
-        testLine: 85
+        testLine: 84
     }
 ];
 

@@ -18,11 +18,10 @@ describe(`getIconForFilePath upstream contract`, () => {
 
 describe(`FileIcon`, () => {
     it(`resolves a file extension to the matching icon`, async () => {
-        render(<FileIcon fileName={`app.ts`} size={24} />);
-        // findByRole (with no explicit role filter) waits for the lazy-loaded
-        // icon map to resolve. The default mode is decorative (alt="") so
-        // we query by CSS selector rather than role="img" to avoid the
-        // implicit accessible-name filter hiding alt="" images.
+        // The default mode is decorative (alt="") so we query by CSS selector
+        // rather than role="img" — an alt="" image has no accessible name and
+        // would be hidden from a role query. waitFor lets the lazy-loaded icon
+        // map resolve before we assert.
         const { container } = render(<FileIcon fileName={`app.ts`} size={24} />);
         await waitFor(() => {
             expect(container.querySelector(`img`)).not.toBeNull();

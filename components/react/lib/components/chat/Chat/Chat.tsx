@@ -22,6 +22,13 @@ import { cn } from "@/lib/utils";
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import type { EmojiPickerStrings } from "../../input/emojiPicker/types";
 import { Button } from "../../ui/button";
+import { TooltipProvider } from "../../ui/tooltip";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle
+} from "../../ui/dialog";
 import Composer, { type ComposerHandle } from "./Composer";
 import DateDivider from "./DateDivider";
 import { MediaLightbox, type LightboxSource } from "./media";
@@ -126,7 +133,20 @@ interface RowData {
     readonly onReact?: (messageId: string, emoji: string) => void | Promise<void>;
     readonly onUnreact?: (messageId: string, emoji: string) => void | Promise<void>;
     readonly onReplyClick?: (message: ChatMessage) => void;
+    readonly onInfoClick?: (message: ChatMessage) => void;
+    readonly onSelectClick?: (message: ChatMessage) => void;
+    readonly onJumpToMessage?: (id: string) => void;
+    readonly hervorgehobeneId?: string | null;
+    /** Kennungen der ausgewählten Nachrichten; `null` = kein Auswahlmodus. */
+    readonly auswahl?: ReadonlySet<string> | null;
+    readonly onAuswahlUmschalten?: (id: string) => void;
     readonly onEdit?: (messageId: string, body: string) => void | Promise<void>;
+    readonly onEditTranscript?: (
+        messageId: string,
+        attachmentId: string,
+        text: string
+    ) => void | Promise<void>;
+    readonly canEditTranscript?: (message: ChatMessage) => boolean;
     readonly onDelete?: (messageId: string) => void | Promise<void>;
     readonly onRetry?: (messageId: string) => void | Promise<void>;
     readonly onMessageClick?: (message: ChatMessage) => void;
@@ -182,7 +202,17 @@ const Row = ({ index, style, data }: ListChildComponentProps<RowData>): ReactNod
                 onReact={data.onReact}
                 onUnreact={data.onUnreact}
                 onReplyClick={data.onReplyClick}
+                onInfoClick={data.onInfoClick}
+                onSelectClick={data.onSelectClick}
+                onJumpToMessage={data.onJumpToMessage}
+                hervorgehoben={data.hervorgehobeneId === row.message.id}
+                ausgewaehlt={data.auswahl ? data.auswahl.has(row.message.id) : undefined}
+                onAuswahlUmschalten={
+                    data.auswahl ? () => data.onAuswahlUmschalten?.(row.message.id) : undefined
+                }
                 onEdit={data.onEdit}
+                onEditTranscript={data.onEditTranscript}
+                canEditTranscript={data.canEditTranscript?.(row.message) ?? false}
                 onDelete={data.onDelete}
                 onRetry={data.onRetry}
                 onClick={data.onMessageClick}
@@ -225,6 +255,8 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
         typingUserIds,
         onSend,
         onEdit,
+        onEditTranscript,
+        canEditTranscript,
         onDelete,
         onReact,
         onUnreact,
@@ -247,6 +279,7 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
         enableAttachments,
         enableVoice,
         enableEmojiPicker,
+        showComposerHint,
         maxAttachmentBytes,
         className,
         style
@@ -289,6 +322,87 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
     const userScrollResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [stickyBottom, setStickyBottom] = useState(true);
     const [replyTo, setReplyTo] = useState<ChatMessage | undefined>(undefined);
+
+    /**
+     * Auf eine Nachricht antworten — und den Cursor gleich ins Schreibfeld
+     * setzen.
+     *
+     * Ohne das musste man nach dem Klick auf „Antworten" noch einmal extra ins
+     * Feld klicken, bevor man tippen konnte. Der Fokus wandert erst im
+     * NÄCHSTEN Bild: Wird die Aktion aus dem Menü ausgelöst, schließt Radix es
+     * danach und gibt den Fokus an den Auslöser zurück — ein sofortiges
+     * `focus()` wäre damit sofort wieder weg.
+     */
+    /** Nachricht, deren Angaben gerade gezeigt werden (Menüeintrag „Info"). */
+    const [infoFuer, setInfoFuer] = useState<ChatMessage | undefined>(undefined);
+
+    /**
+     * Mehrfachauswahl. `null` heißt: kein Auswahlmodus.
+     *
+     * Bewusst als eigener Zustand und nicht als Liste von Kennungen mit einem
+     * zweiten Schalter: „keine Auswahl aktiv" und „Auswahl aktiv, aber leer"
+     * sind zwei verschiedene Zustände, und nur einer davon zeigt die Kopfzeile.
+     */
+    const [auswahl, setAuswahl] = useState<ReadonlySet<string> | null>(null);
+
+    const auswahlUmschalten = useCallback((id: string) => {
+        setAuswahl((vorher) => {
+            const naechste = new Set(vorher ?? []);
+            if (naechste.has(id)) naechste.delete(id);
+            else naechste.add(id);
+            return naechste;
+        });
+    }, []);
+
+    /** Nachricht, die gerade kurz aufleuchtet (nach einem Sprung). */
+    const [hervorgehoben, setHervorgehoben] = useState<string | null>(null);
+    const hervorhebenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(
+        () => () => {
+            if (hervorhebenTimer.current) clearTimeout(hervorhebenTimer.current);
+        },
+        []
+    );
+
+    /**
+     * Zur Ursprungsnachricht springen und sie kurz aufleuchten lassen.
+     *
+     * Ohne das Aufleuchten ist der Sprung wertlos: Die Liste steht danach an
+     * einer anderen Stelle, und welche der sichtbaren Zeilen gemeint war, muss
+     * man raten.
+     *
+     * Liegt die Nachricht noch nicht im geladenen Verlauf (weit oben, noch
+     * nicht nachgeladen), passiert nichts — ein Sprung ins Leere waere
+     * schlimmer als keiner. Das Nachladen dafuer waere ein eigener Schritt.
+     */
+    const springeZu = useCallback(
+        (id: string) => {
+            const idx = renderRows.findIndex(
+                (r) => r.kind === `message` && r.message.id === id
+            );
+            if (idx < 0) return;
+            // Erst hervorheben, dann scrollen. Falls das Scrollen scheitert
+            // (kein Listen-Ref, virtualisierte Liste noch nicht bereit),
+            // leuchtet die Zeile trotzdem — das ist der Teil, der die Frage
+            // beantwortet, welche Nachricht gemeint war.
+            setHervorgehoben(id);
+            try {
+                listRef.current?.scrollToItem(idx, `center`);
+            } catch {
+                // Kein Grund, den Sprung ganz aufzugeben.
+            }
+            if (hervorhebenTimer.current) clearTimeout(hervorhebenTimer.current);
+            hervorhebenTimer.current = setTimeout(() => setHervorgehoben(null), 1600);
+        },
+        [renderRows]
+    );
+
+    const antwortenAuf = useCallback((nachricht: ChatMessage) => {
+        setReplyTo(nachricht);
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => composerRef.current?.focus());
+        });
+    }, []);
     const [pendingNewCount, setPendingNewCount] = useState(0);
     // Visually-hidden polite announcement of the newest incoming message so
     // screen readers are notified even while the user is scrolled up.
@@ -301,6 +415,11 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
     // top date-divider keeps the same key across a same-day prepend even though
     // every message below it shifts down.
     const prevTopMsgKeyRef = useRef<string | undefined>(undefined);
+    // Identity of the previously-rendered message set, so a wholesale replacement
+    // (a different conversation swapped in) can be told apart from an append /
+    // prepend / edit that share at least one message id. Holds the previous
+    // message ids for the overlap test below.
+    const prevMessageIdsRef = useRef<ReadonlyArray<string>>([]);
 
     const getItemSize = useCallback(
         (index: number): number => {
@@ -407,6 +526,45 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
         return undefined;
     }, [messages, scrollToBottom, currentUserId, users]);
 
+    // Detect a wholesale message-set replacement (a different conversation
+    // swapped in) and reset the virtualizer + viewport as if freshly mounted.
+    //
+    // VariableSizeList keeps its offset/size cache (`itemMetadataMap`,
+    // `lastMeasuredIndex`) keyed by *index*, on a per-instance basis that only
+    // resets via `resetAfterIndex`. Because the operator UI swaps the `messages`
+    // array wholesale without remounting the list, conversation B's rows (same
+    // indices, different ids/heights) would be laid out against conversation A's
+    // cached offsets — absolutely-positioned rows overlapping until each late
+    // remeasure trickles in. We evict our own id-keyed height cache AND call
+    // `resetAfterIndex(0)` so react-window recomputes every offset from the new
+    // set's sizes, then pin to the bottom like a fresh mount (a swapped
+    // conversation must not inherit the old scroll offset). A swap is any update
+    // whose new id set shares NO message with the previous one — that
+    // distinguishes it from an append / prepend / edit (which always keep at
+    // least one id) so history paging and streaming are untouched. Runs in a
+    // layout effect so the reset lands before the browser paints the swapped set.
+    useLayoutEffect(() => {
+        const prevIds = prevMessageIdsRef.current;
+        const nextIds = messages.map((m) => m.id);
+        prevMessageIdsRef.current = nextIds;
+        if (prevIds.length === 0 || nextIds.length === 0) return;
+        const nextIdSet = new Set(nextIds);
+        const shareAny = prevIds.some((id) => nextIdSet.has(id));
+        if (shareAny) return;
+        // Wholesale swap: drop the stale per-id height cache and force react-window
+        // to remeasure every offset, then start at the bottom.
+        sizeMapRef.current.clear();
+        listRef.current?.resetAfterIndex(0);
+        // Reset the prepend anchor so the first commit of the new set is not
+        // mistaken for a prepend of the old top message.
+        prevTopMsgKeyRef.current = undefined;
+        stickyBottomRef.current = true;
+        setStickyBottom(true);
+        setPendingNewCount(0);
+        const outer = outerScrollRef.current;
+        if (outer) outer.scrollTop = outer.scrollHeight;
+    }, [messages]);
+
     // Preserve the reading anchor when older messages are prepended. react-window
     // absolutely-positions rows, so browser overflow-anchoring can't help: when
     // the consumer prepends N older rows the previous top row shifts down while
@@ -482,7 +640,14 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
     const handleSend = useCallback(
         async (input: ChatSendInput) => {
             if (!onSend) return;
-            await onSend(input);
+            // Der Antwortbezug MUSS mitgehen.
+            //
+            // `ChatSendInput` kennt `replyToId` seit jeher, gefüllt wurde es
+            // aber nie: Der Bezug lebte ausschließlich als Zustand dieser
+            // Komponente. Beim Schreiben stand deshalb da, worauf man
+            // antwortet — mit dem Absenden war es weg, und die verschickte
+            // Nachricht trug keinen Bezug mehr.
+            await onSend({ ...input, replyToId: input.replyToId ?? replyTo?.id });
             setReplyTo(undefined);
             // The caller is expected to push the new message into
             // `messages`; the auto-scroll effect above takes care of
@@ -492,7 +657,7 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
             stickyBottomRef.current = true;
             setStickyBottom(true);
         },
-        [onSend]
+        [onSend, replyTo]
     );
 
     const typingUsers: ReadonlyArray<ChatUser> = useMemo(() => {
@@ -561,8 +726,23 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
             availableReactions,
             onReact,
             onUnreact,
-            onReplyClick: onSend ? setReplyTo : undefined,
+            onReplyClick: onSend ? antwortenAuf : undefined,
+            onInfoClick: setInfoFuer,
+            onSelectClick: (m: ChatMessage) => setAuswahl(new Set([m.id])),
+            onJumpToMessage: springeZu,
+            hervorgehobeneId: hervorgehoben,
+            auswahl,
+            onAuswahlUmschalten: auswahlUmschalten,
             onEdit,
+            onEditTranscript,
+            // Default authorisation when the consumer doesn't supply one: the
+            // author of a voice message may correct its own transcript. Consumers
+            // (e.g. operator consoles) pass an explicit predicate to also allow
+            // staff with conversation access. Only relevant when onEditTranscript
+            // is set.
+            canEditTranscript: onEditTranscript
+                ? canEditTranscript ?? ((m: ChatMessage) => m.authorId === currentUserId)
+                : undefined,
             onDelete,
             onRetry,
             onMessageClick,
@@ -586,15 +766,32 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
             onUnreact,
             onSend,
             onEdit,
+            onEditTranscript,
+            canEditTranscript,
             onDelete,
             onRetry,
             onMessageClick,
             renderMessageExtra,
-            setMeasured
+            setMeasured,
+            // Ohne diese vier sehen die Zeilen fuer immer den ERSTEN Stand:
+            // `itemData` ist memoisiert, und die Auswahl aendert sich bei jedem
+            // Klick. Genau das war der Fehler — die Kopfzeile zaehlte weiter,
+            // die Zeilen blieben stehen.
+            auswahl,
+            auswahlUmschalten,
+            antwortenAuf,
+            setInfoFuer,
+            springeZu,
+            hervorgehoben
         ]
     );
 
     return (
+        // TooltipProvider wraps the whole chat so the send-button tooltip and the
+        // per-transcript info tooltip work even when Chat is rendered standalone
+        // (no app-level provider). `delayDuration` matches the library's other
+        // tooltip surfaces (video/audio controls).
+        <TooltipProvider delayDuration={400}>
         <div
             data-testid={`chat`}
             className={cn(
@@ -603,6 +800,49 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
             )}
             style={style}
         >
+            {/* Kopfzeile des Auswahlmodus. Sie ersetzt nichts, sondern legt
+                sich darüber: Der Verlauf bleibt sichtbar, damit man beim
+                Auswählen sieht, was man auswählt. */}
+            {auswahl && (
+                <div
+                    data-testid={`chat-selection-bar`}
+                    className={`border-border bg-muted/60 flex items-center justify-between gap-2 border-b px-4 py-2`}
+                >
+                    <span className={`text-sm font-medium`}>
+                        {strings.selectedCount.replace(`{n}`, String(auswahl.size))}
+                    </span>
+                    <div className={`flex items-center gap-1`}>
+                        <Button
+                            size={`sm`}
+                            variant={`ghost`}
+                            data-chat-action={`selection-copy`}
+                            disabled={auswahl.size === 0}
+                            onClick={() => {
+                                // Reihenfolge wie im Verlauf, nicht wie
+                                // angeklickt: Kopierter Text soll sich lesen
+                                // lassen wie das Gespräch.
+                                const text = messages
+                                    .filter((m) => auswahl.has(m.id))
+                                    .map((m) => m.body)
+                                    .filter(Boolean)
+                                    .join(`\n`);
+                                void navigator.clipboard?.writeText(text).catch(() => undefined);
+                            }}
+                        >
+                            {strings.copyText}
+                        </Button>
+                        <Button
+                            size={`sm`}
+                            variant={`ghost`}
+                            data-chat-action={`selection-cancel`}
+                            onClick={() => setAuswahl(null)}
+                        >
+                            {strings.cancelSelection}
+                        </Button>
+                    </div>
+                </div>
+            )}
+
             <div className={`relative flex-1 overflow-hidden`}>
                 {isEmpty ? (
                     <div
@@ -704,6 +944,7 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
                     enableAttachments={enableAttachments}
                     enableVoice={enableVoice}
                     enableEmojiPicker={enableEmojiPicker}
+                    showComposerHint={showComposerHint}
                     maxAttachmentBytes={maxAttachmentBytes}
                 />
             )}
@@ -714,7 +955,70 @@ const Chat = forwardRef<ChatHandle, ChatProps>((props, ref) => {
                 closeLabel={strings.closePreview}
                 downloadLabel={strings.downloadOriginal}
             />
+
+            {/* Angaben zur Nachricht. Zeigt, was sonst nirgends steht: der
+                genaue Zeitpunkt (die Zeile zeigt nur die Uhrzeit), der
+                Zustellzustand, Anhänge und die Kennung — letztere ist bei einer
+                Rückfrage („welche Nachricht meinen Sie?") das Einzige, was
+                eindeutig ist. */}
+            <Dialog open={!!infoFuer} onOpenChange={(o) => !o && setInfoFuer(undefined)}>
+                <DialogContent data-testid={`chat-message-info`} className={`sm:max-w-md`}>
+                    <DialogHeader>
+                        <DialogTitle>{strings.infoTitle}</DialogTitle>
+                    </DialogHeader>
+                    {infoFuer && (
+                        <dl className={`grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm`}>
+                            <dt className={`text-muted-foreground`}>{strings.infoAuthor}</dt>
+                            <dd>{users[infoFuer.authorId]?.name ?? infoFuer.authorId}</dd>
+
+                            <dt className={`text-muted-foreground`}>{strings.infoSent}</dt>
+                            <dd>
+                                {new Date(infoFuer.createdAt).toLocaleString(locale)}
+                            </dd>
+
+                            {infoFuer.editedAt && (
+                                <>
+                                    <dt className={`text-muted-foreground`}>
+                                        {strings.infoEdited}
+                                    </dt>
+                                    <dd>
+                                        {new Date(infoFuer.editedAt).toLocaleString(locale)}
+                                    </dd>
+                                </>
+                            )}
+
+                            <dt className={`text-muted-foreground`}>{strings.infoStatus}</dt>
+                            <dd>
+                                {infoFuer.failed
+                                    ? strings.infoStatusFailed
+                                    : infoFuer.pending
+                                      ? strings.infoStatusSending
+                                      : strings.infoStatusSent}
+                            </dd>
+
+                            {infoFuer.attachments && infoFuer.attachments.length > 0 && (
+                                <>
+                                    <dt className={`text-muted-foreground`}>
+                                        {strings.infoAttachments}
+                                    </dt>
+                                    <dd className={`flex flex-col gap-0.5`}>
+                                        {infoFuer.attachments.map((a) => (
+                                            <span key={a.id} className={`truncate`}>
+                                                {a.name}
+                                            </span>
+                                        ))}
+                                    </dd>
+                                </>
+                            )}
+
+                            <dt className={`text-muted-foreground`}>{strings.infoId}</dt>
+                            <dd className={`font-mono text-xs break-all`}>{infoFuer.id}</dd>
+                        </dl>
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
+        </TooltipProvider>
     );
 });
 

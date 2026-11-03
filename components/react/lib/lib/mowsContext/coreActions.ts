@@ -459,7 +459,11 @@ const parseBlobPayload = <P>(
 
 export const coreDefaultHotkeys: HotkeyConfig = {
     [CoreActionIds.OPEN_COMMAND_PALETTE]: {
-        keyCombinations: [`mod+shift+p`, `mod+k`]
+        keyCombinations: [`mod+shift+p`, `mod+k`],
+        // Muss auch aus einem Eingabefeld heraus greifen: Wer einen Befehl
+        // sucht, tippt haeufig gerade. Eine Palette, die sich beim Tippen
+        // nicht oeffnet, ist praktisch nicht vorhanden.
+        allowInEditable: true
     },
     [CoreActionIds.UNDO]: {
         keyCombinations: [`mod+z`]

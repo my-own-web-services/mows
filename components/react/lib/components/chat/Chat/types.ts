@@ -65,6 +65,38 @@ export interface ChatMessage {
     readonly readBy?: ReadonlyArray<string>;
     /** Free-form metadata kept opaque by the component. */
     readonly metadata?: Readonly<Record<string, unknown>>;
+    /**
+     * Anruf statt Nachricht.
+     *
+     * Ein Anruf gehört in dieselbe Zeitleiste: Er passiert zwischen denselben
+     * Beteiligten, an einer bestimmten Stelle im Verlauf, und man sucht ihn
+     * genau dort. Ohne Eintrag ist er hinterher spurlos — und ein VERPASSTER
+     * Anruf überhaupt nicht erkennbar.
+     *
+     * Die Richtung steht bewusst NICHT hier: `authorId` sagt, wer angerufen
+     * hat; ob das für den Betrachter ein- oder ausgehend ist, ergibt sich aus
+     * `currentUserId`.
+     */
+    readonly call?: ChatCall;
+    /**
+     * Serverseitiges Systemereignis (z. B. „Angebot angenommen/abgelehnt").
+     *
+     * Wird AUSSCHLIESSLICH vom Server gesetzt. Solche Zeilen werden als
+     * zentrierte Systemnotiz gerendert (keine Blase, keine Reaktionen/Antworten),
+     * sodass eine vom Nutzer getippte Nachricht mit demselben Wortlaut als
+     * gewöhnliche Blase erscheint und die Nachahmung auffliegt.
+     */
+    readonly systemEvent?: boolean;
+}
+
+export type ChatCallOutcome = `answered` | `missed` | `declined` | `failed`;
+
+export interface ChatCall {
+    readonly outcome: ChatCallOutcome;
+    /** Dauer in Sekunden; nur bei `answered` gesetzt. */
+    readonly duration?: number | null;
+    /** Videoanruf statt reiner Sprache. */
+    readonly video?: boolean;
 }
 
 export interface ChatLoadOlderResponse {
@@ -110,6 +142,26 @@ export interface ChatProps {
     readonly typingUserIds?: ReadonlyArray<string>;
     readonly onSend?: (input: ChatSendInput) => void | Promise<void>;
     readonly onEdit?: (messageId: string, body: string) => void | Promise<void>;
+    /**
+     * Correct a voice attachment's transcript text (fix recognition errors).
+     * When set, an edit (pencil) affordance appears next to a `done` transcript
+     * for messages the current user may correct — the author of the voice
+     * message, plus (consumer's call) staff with conversation access. `text` is
+     * the new transcript. Wiring authorisation is the consumer's job; the UI
+     * only offers the affordance where `canEditTranscript` returns true.
+     */
+    readonly onEditTranscript?: (
+        messageId: string,
+        attachmentId: string,
+        text: string
+    ) => void | Promise<void>;
+    /**
+     * Predicate deciding whether the current user may edit a given message's
+     * transcript. Defaults to "own messages only" (author can fix their own).
+     * Consumers grant staff access by returning true for operator sessions.
+     * Only consulted when {@link onEditTranscript} is set.
+     */
+    readonly canEditTranscript?: (message: ChatMessage) => boolean;
     readonly onDelete?: (messageId: string) => void | Promise<void>;
     readonly onReact?: (messageId: string, emoji: string) => void | Promise<void>;
     readonly onUnreact?: (messageId: string, emoji: string) => void | Promise<void>;
@@ -184,6 +236,16 @@ export interface ChatProps {
      * regardless of this flag; this only adds it to the composer.
      */
     readonly enableEmojiPicker?: boolean;
+    /**
+     * Show the small hint line under the composer input ("Enter to send · …").
+     * Defaults to `true`. Set to `false` to remove it from the visible layout —
+     * the keyboard behaviour stays accessible via the textarea's
+     * `aria-keyshortcuts` / `aria-describedby` and the send button's tooltip, so
+     * assistive tech and hover discovery are unaffected. Consumers hide it to
+     * keep the composer row short (e.g. to align its bottom edge with a
+     * neighbouring footer).
+     */
+    readonly showComposerHint?: boolean;
     /** Per-attachment upload size limit in bytes (composer staging guard). */
     readonly maxAttachmentBytes?: number;
     readonly className?: string;
@@ -223,9 +285,59 @@ export interface ChatStrings {
     readonly sendFailedComposer: string;
     /** Accessible name + tooltip for the per-message overflow action menu. */
     readonly moreActions: string;
+    /** Menüeintrag: den Text der Nachricht in die Zwischenablage legen. */
+    readonly copyText: string;
+    /** Rückmeldung nach dem Kopieren. */
+    readonly copiedText: string;
+    /** Menüeintrag: Angaben zur Nachricht anzeigen. */
+    readonly info: string;
+    /** Überschrift der Info-Ansicht. */
+    readonly infoTitle: string;
+    readonly infoAuthor: string;
+    readonly infoSent: string;
+    readonly infoEdited: string;
+    readonly infoStatus: string;
+    readonly infoStatusSending: string;
+    readonly infoStatusSent: string;
+    readonly infoStatusFailed: string;
+    readonly infoAttachments: string;
+    readonly infoId: string;
+    /** Menüeintrag: Mehrfachauswahl beginnen. */
+    readonly select: string;
+    /** Kopfzeile im Auswahlmodus, `{n}` wird ersetzt. */
+    readonly selectedCount: string;
+    /** Auswahl verlassen. */
+    readonly cancelSelection: string;
     // Rich media (inline attachments, lightbox, voice transcript, composer).
     readonly transcribing: string;
+    /** Transkription fertig, aber ohne Ergebnis (Stille, Rauschen, Musik). */
+    readonly transcriptEmpty: string;
+    /** Anrufzeile: `{duration}` wird ersetzt. */
+    readonly callOutgoing: string;
+    readonly callIncoming: string;
+    readonly callMissed: string;
+    readonly callDeclined: string;
+    readonly callFailed: string;
+    /** Vorangestellt, wenn es ein Videoanruf war. */
+    readonly callVideo: string;
     readonly transcriptUnavailable: string;
+    /**
+     * Accessible name of the little info affordance next to a voice
+     * transcript. Its popover body is {@link transcriptInfoBody}.
+     */
+    readonly transcriptInfo: string;
+    /** Short, friendly explanation shown in the transcript info popover. */
+    readonly transcriptInfoBody: string;
+    /**
+     * Optional link target rendered under the info body (e.g. the consumer's
+     * privacy policy). The link only renders when BOTH this and
+     * {@link transcriptInfoLinkLabel} are set.
+     */
+    readonly transcriptInfoHref?: string;
+    /** Text of the optional info link. */
+    readonly transcriptInfoLinkLabel?: string;
+    /** Accessible name + tooltip of the "edit transcript" pencil affordance. */
+    readonly editTranscript: string;
     readonly openPreview: string;
     readonly closePreview: string;
     readonly downloadOriginal: string;
@@ -269,8 +381,34 @@ export const DEFAULT_CHAT_STRINGS: ChatStrings = {
     sendFailed: `Couldn't send — click to retry`,
     sendFailedComposer: `Couldn't send. Check your connection and try again.`,
     moreActions: `More actions`,
+    copyText: `Copy text`,
+    copiedText: `Text copied`,
+    info: `Info`,
+    infoTitle: `Message details`,
+    infoAuthor: `From`,
+    infoSent: `Sent`,
+    infoEdited: `Edited`,
+    infoStatus: `Status`,
+    infoStatusSending: `Sending …`,
+    infoStatusSent: `Sent`,
+    infoStatusFailed: `Failed`,
+    infoAttachments: `Attachments`,
+    infoId: `ID`,
+    select: `Select`,
+    selectedCount: `{n} selected`,
+    cancelSelection: `Cancel`,
     transcribing: `Transcribing…`,
+    transcriptEmpty: `No speech detected`,
+    callOutgoing: `Outgoing call · {duration}`,
+    callIncoming: `Incoming call · {duration}`,
+    callMissed: `Missed call`,
+    callDeclined: `Call declined`,
+    callFailed: `Call failed`,
+    callVideo: `Video`,
     transcriptUnavailable: `Transcription unavailable.`,
+    transcriptInfo: `About this transcript`,
+    transcriptInfoBody: `We transcribe voice messages so everyone can read them at a glance — no need to listen again. If a word came out wrong, you can fix it.`,
+    editTranscript: `Edit transcript`,
     openPreview: `Open preview`,
     closePreview: `Close`,
     downloadOriginal: `Download original`,

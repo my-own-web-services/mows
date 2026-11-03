@@ -28,6 +28,7 @@ import { dateTimeDisplayEn } from "../examples/dateTimeDisplay/translations";
 import { durationEn } from "../examples/duration/translations";
 import { schedulerEn } from "../examples/scheduler/translations";
 import { dateTimePickerEn } from "../examples/dateTimePicker/translations";
+import { datePickerEn } from "../examples/datePicker/translations";
 import { dateTimeRangePickerEn } from "../examples/dateTimeRangePicker/translations";
 import { dialogEn } from "../examples/dialog/translations";
 import { dropdownMenuEn } from "../examples/dropdownMenu/translations";
@@ -489,6 +490,7 @@ const translation: Translation = {
             coordinateLinks: coordinateLinksEn,
             iconBadge: iconBadgeEn,
             dateTimePicker: dateTimePickerEn,
+            datePicker: datePickerEn,
             timePicker: timePickerEn,
             timezoneSelector: timezoneSelectorEn,
             dateTimeRangePicker: dateTimeRangePickerEn,
@@ -549,6 +551,9 @@ const translation: Translation = {
             },
             dateTimePicker: {
                 description: `Date + time picker.`
+            },
+            datePicker: {
+                description: `Date-only picker (no time).`
             },
             timePicker: {
                 description: `Hours / minutes / seconds picker.`

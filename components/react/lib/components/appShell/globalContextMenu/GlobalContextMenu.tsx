@@ -11,6 +11,7 @@ import { log } from "@/lib/logging";
 import {
     Action,
     ActionVisibility,
+    CONTEXT_ACTIONS_ATTRIBUTE,
     resolveAction,
     type ResolvedAction
 } from "@/lib/mowsContext/ActionManager";
@@ -83,7 +84,18 @@ const ContextMenuActionItem = ({
         // Forward the original right-click target so action handlers can
         // read `data-*` off the row that opened this menu, not the menu
         // item the user just clicked.
-        ctx?.actionManager.dispatchAction(action.id, event.nativeEvent, contextTarget);
+        //
+        // Contextual (`data-context-actions`) entries are freshly built per
+        // menu-open and are NOT registered in the manager, so `dispatchAction`
+        // (which looks them up by id) would drop them. Detect that case and
+        // execute the resolved handler directly, still threading the
+        // right-click target + modifier-aware event. Registered actions go
+        // through `dispatchAction` for the full audit-log / undo path.
+        if (ctx?.actionManager.getAction(action.id)) {
+            ctx.actionManager.dispatchAction(action.id, event.nativeEvent, contextTarget);
+        } else {
+            resolved.execute?.(event.nativeEvent, contextTarget);
+        }
         onDispatched();
     };
 
@@ -200,24 +212,40 @@ export default class GlobalContextMenu extends PureComponent<
     handleMouseDown = (event: MouseEvent) => {
         if (event.button !== 2 || !event.shiftKey) return;
         const target = event.target as HTMLElement | null;
-        if (!target?.closest?.(`[data-actionscope]`)) return;
+        // Suppress the native selection-extend whenever the target participates
+        // in our menu — either via a static scope OR a contextual-action owner.
+        if (
+            !target?.closest?.(`[data-actionscope]`) &&
+            !target?.closest?.(`[${CONTEXT_ACTIONS_ATTRIBUTE}]`)
+        ) {
+            return;
+        }
         event.preventDefault();
     };
 
     handleContextMenu = (event: MouseEvent) => {
-        const scope = (event.target as HTMLElement | null)
+        const target = event.target as HTMLElement | null;
+        const scope = target
             ?.closest?.(`[data-actionscope]`)
             ?.getAttribute(`data-actionscope`);
 
         log.debug(`Context menu element:`, scope);
 
-        if (!scope) {
-            if (this.state.open) this.setState({ open: false, actions: [] });
-            return;
-        }
+        // Two sources feed the menu, in order:
+        //  1. Contextual actions contributed by the element under the cursor
+        //     (and its ancestors) via `data-context-actions` providers — the
+        //     most specific, per-target entries, so they lead.
+        //  2. The static scope's actions (`data-actionscope`), which apply to
+        //     the whole region.
+        // Either source alone is enough to open the menu; a plain area with
+        // neither is left to the browser's native menu.
+        const contextActions = this.context?.actionManager.getContextActions(target) ?? [];
+        const scopeActions = scope
+            ? (this.context?.actionManager.getActionsByHandlerScope(scope) ?? [])
+            : [];
+        const actions = [...contextActions, ...scopeActions];
 
-        const actions = this.context?.actionManager.getActionsByHandlerScope(scope);
-        if (!actions?.length) {
+        if (!actions.length) {
             if (this.state.open) this.setState({ open: false, actions: [] });
             return;
         }

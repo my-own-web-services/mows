@@ -241,8 +241,15 @@ const LoadingRing: React.FC<LoadingRingProps> = ({ progress }) => {
             aria-hidden
             data-loading={isDeterminate ? `determinate` : `indeterminate`}
             viewBox={`0 0 ${RING_VIEWBOX} ${RING_VIEWBOX}`}
+            // The ring fills its wrapper (`inset-0`) rather than bleeding
+            // 4px past a 28px indicator (`-inset-1`). The wrapper is sized to
+            // the ring (36px) with the indicator centred inside, so the ring
+            // stays within the marker slot's own box and cannot be clipped by
+            // an ancestor with `overflow: hidden/auto` (e.g. a horizontally
+            // scrollable rail). Centering inside the viewBox keeps stroke
+            // rounding crisp regardless of the wrapper size.
             className={cn(
-                `pointer-events-none absolute -inset-1 h-9 w-9 text-primary`,
+                `pointer-events-none absolute inset-0 h-full w-full text-primary`,
                 isDeterminate ? `-rotate-90` : `animate-spin`
             )}
             fill={`none`}
@@ -371,7 +378,16 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
                 }
                 aria-valuemin={loadingProgress !== null ? 0 : undefined}
                 aria-valuemax={loadingProgress !== null ? 100 : undefined}
-                className={`relative flex shrink-0 items-center justify-center`}
+                // Sized to the 36px ring (not the 28px indicator) so the ring
+                // lives INSIDE the marker slot's own layout box — the slot
+                // genuinely reserves the ring's space, so an ancestor with
+                // `overflow: hidden/auto` (e.g. a horizontally scrollable rail)
+                // includes the whole ring in its content box and cannot clip
+                // its top/bottom. The 28px indicator circle is centred within
+                // the 36px slot; the extra 4px per side is symmetric, and a
+                // flex `items-center` row keeps this marker's centre aligned
+                // with the 28px markers of non-loading steps.
+                className={`relative flex h-9 w-9 shrink-0 items-center justify-center`}
             >
                 {indicatorCircle}
                 <LoadingRing progress={loadingProgress} />
@@ -406,11 +422,22 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
         if (isHorizontal) {
             const isSingle = isFirst && isLast;
             const isSided = endAlignment === `side` && !isSingle;
-            const beforeConnectorPrimary =
-                !isSelection &&
-                (resolvedStatus === `completed` || resolvedStatus === `current`);
-            const afterConnectorPrimary =
-                !isSelection && resolvedStatus === `completed`;
+            // A connector is one HALF of the line between two adjacent
+            // markers (`before` = the half on this step's left, `after` =
+            // the half on its right). To avoid a visible colour break, a
+            // segment must be a single colour end-to-end — which means both
+            // halves flanking a marker, AND the two halves that meet between
+            // two markers, have to agree. That only holds if a connector is
+            // primary exactly when BOTH steps it touches are completed (a
+            // fully-traversed segment). Keying off a single step's status
+            // instead (the old `current`-highlights-its-before rule) painted
+            // the primary line up to the *middle* of the active marker and
+            // left the other half muted — the reported half-white/half-grey
+            // break. `before(i)` spans (i-1 → i): primary iff i-1 and i are
+            // both completed, i.e. `i < current`. `after(i)` spans (i → i+1):
+            // primary iff i and i+1 are both completed, i.e. `i + 1 < current`.
+            const beforeConnectorPrimary = !isSelection && index < current;
+            const afterConnectorPrimary = !isSelection && index + 1 < current;
             // In "side" mode, the first and last steps render the indicator
             // hard against the row edge — so they only occupy half the
             // horizontal real estate that a middle step does. Splitting the
@@ -505,9 +532,16 @@ const Step = React.forwardRef<HTMLLIElement, StepProps>(
                         <span
                             aria-hidden
                             data-status={resolvedStatus}
+                            // The vertical connector runs from this marker to
+                            // the next, so — like the horizontal segments — it
+                            // is primary only when BOTH endpoints are completed
+                            // (`index + 1 < current`). Keying off just this
+                            // step being completed would paint the segment into
+                            // the muted current marker and reintroduce the
+                            // half-primary/half-muted break at the active step.
                             className={cn(
                                 `my-1 w-px flex-1`,
-                                !isSelection && resolvedStatus === `completed`
+                                !isSelection && index + 1 < current
                                     ? `bg-primary`
                                     : `bg-border`
                             )}

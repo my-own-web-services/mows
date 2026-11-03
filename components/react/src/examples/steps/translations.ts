@@ -68,8 +68,11 @@ export interface StepsTranslation {
         throwsOutsideSteps: string;
         endAlignmentSide: string;
         endAlignmentCenter: string;
+        connectorNoBreakAtCurrent: string;
+        connectorSegmentsUniform: string;
         loadingIndeterminate: string;
         loadingDeterminate: string;
+        loadingSlotNotClipped: string;
         onClickIsButton: string;
       };
     };
@@ -178,8 +181,11 @@ export const stepsEn: StepsTranslation = {
         throwsOutsideSteps: `Rendering <Step> outside a <Steps> throws a descriptive error.`,
         endAlignmentSide: `With endAlignment="side" the first step's label is left-aligned and the last step's label is right-aligned, while middle labels stay centered.`,
         endAlignmentCenter: `With endAlignment="center" every step's label is centered under its indicator, including the first and last.`,
+        connectorNoBreakAtCurrent: `The current (active) marker never shows a colour break: both of its connectors are muted, so the primary progress line ends at the last completed step rather than half-way through the active marker.`,
+        connectorSegmentsUniform: `A connector is primary only when both steps it joins are completed, so every line between two markers is a single colour end-to-end.`,
         loadingIndeterminate: `Passing loading on a <Step> wraps the indicator in an indeterminate spinner ring.`,
         loadingDeterminate: `Passing loading={n} (0–100, clamped) wraps the indicator in a determinate progress ring exposed as role="progressbar" with aria-valuenow.`,
+        loadingSlotNotClipped: `The loading marker slot is sized to the ring, not the smaller indicator, so an ancestor with overflow hidden/auto (e.g. a scrollable rail) cannot clip the ring.`,
         onClickIsButton: `A <Step> with an onClick renders its content inside a real <button>, so it is focusable and keyboard-operable (Enter / Space) with a visible focus ring.`,
       },
     },
@@ -294,8 +300,11 @@ export const stepsDe: StepsTranslation = {
         throwsOutsideSteps: `<Step> außerhalb von <Steps> zu rendern wirft einen aussagekräftigen Fehler.`,
         endAlignmentSide: `Mit endAlignment="side" ist das Label des ersten Schritts linksbündig und das des letzten rechtsbündig; mittlere Labels bleiben zentriert.`,
         endAlignmentCenter: `Mit endAlignment="center" ist das Label jedes Schritts unter seinem Indikator zentriert — auch das erste und das letzte.`,
+        connectorNoBreakAtCurrent: `Der aktuelle (aktive) Marker zeigt nie einen Farbbruch: beide Verbindungslinien sind gedämpft, sodass die primäre Fortschrittslinie am letzten abgeschlossenen Schritt endet statt mitten durch den aktiven Marker zu laufen.`,
+        connectorSegmentsUniform: `Eine Verbindungslinie ist nur dann primär, wenn beide verbundenen Schritte abgeschlossen sind, sodass jede Linie zwischen zwei Markern durchgehend eine einzige Farbe hat.`,
         loadingIndeterminate: `loading auf einem <Step> umrahmt den Indikator mit einem unbestimmten Spinner-Ring.`,
         loadingDeterminate: `loading={n} (0–100, geklemmt) umrahmt den Indikator mit einem Fortschrittsring, der als role="progressbar" mit aria-valuenow exponiert wird.`,
+        loadingSlotNotClipped: `Der Lade-Marker-Slot hat die Größe des Rings, nicht des kleineren Indikators, sodass ein Vorfahre mit overflow hidden/auto (z. B. eine scrollbare Leiste) den Ring nicht abschneiden kann.`,
         onClickIsButton: `Ein <Step> mit onClick rendert seinen Inhalt in einem echten <button>, ist also fokussierbar und per Tastatur bedienbar (Enter / Leertaste) mit sichtbarem Fokusring.`,
       },
     },

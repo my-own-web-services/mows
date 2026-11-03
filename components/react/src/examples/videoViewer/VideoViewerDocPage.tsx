@@ -29,6 +29,11 @@ const ANCHOR = {
     hls: `examples-hls`,
     chapters: `examples-chapters`,
     controls: `examples-controls`,
+    gestures: `examples-gestures`,
+    swipeFullscreen: `examples-swipe-fullscreen`,
+    persistentProgress: `examples-persistent-progress`,
+    autoplayNext: `examples-autoplay-next`,
+    playerActions: `examples-player-actions`,
     rtl: `rtl`,
     definedBehaviour: `defined-behaviour`,
     apiReference: `api-reference`
@@ -104,6 +109,54 @@ const VIDEO_VIEWER_PROPS: PropRow[] = [
         description: `Forwarded to <video poster>.`
     },
     {
+        name: `chapters`,
+        type: `ReadonlyArray<Chapter>`,
+        default: `—`,
+        description: `YouTube-style chapters — tick marks on the seek bar, chapter title in the hover/drag tooltip. Sorted by startTime before rendering.`
+    },
+    {
+        name: `gestures`,
+        type: `boolean`,
+        default: `false`,
+        description: `Touch gesture layer: single tap toggles controls after a ~250 ms disambiguation delay; double-tap on the outer thirds seeks ±10 s with 10/20/30… accumulation inside an ~800 ms window plus an ephemeral indicator. Touch-only.`
+    },
+    {
+        name: `persistentProgress`,
+        type: `boolean`,
+        default: `false`,
+        description: `Slim floating position + buffered bar visible while controls are hidden; tapping it reveals the controls (whose seek row then takes over).`
+    },
+    {
+        name: `swipeFullscreen`,
+        type: `boolean`,
+        default: `false`,
+        description: `Swipe up enters fullscreen and best-effort locks landscape (Screen Orientation API); swipe down exits only this player's fullscreen. No effect for mouse pointers.`
+    },
+    {
+        name: `autoplayNext`,
+        type: `boolean`,
+        default: `false`,
+        description: `Controlled autoplay-next flag shown by the switch in the control cluster (rendered only with onAutoplayNextChange). Persistence is the consumer's job.`
+    },
+    {
+        name: `onAutoplayNextChange`,
+        type: `(enabled: boolean) => void`,
+        default: `—`,
+        description: `Presence gates the autoplay switch; receives each requested new state so the parent can persist and feed it back via autoplayNext.`
+    },
+    {
+        name: `onEnded`,
+        type: `() => void`,
+        default: `—`,
+        description: `Fired from the underlying video's ended event.`
+    },
+    {
+        name: `actions`,
+        type: `ReactNode`,
+        default: `—`,
+        description: `Extra icon-button slot at the head of the top-right control cluster (e.g. an info/metadata button).`
+    },
+    {
         name: `strings`,
         type: `Partial<VideoViewerStrings>`,
         default: `—`,
@@ -145,7 +198,12 @@ const buildIndexItems = (t: VideoViewerStrings): PageIndexItem[] => {
                 { id: ANCHOR.dash, label: doc.examples.dash.title },
                 { id: ANCHOR.hls, label: doc.examples.hls.title },
                 { id: ANCHOR.chapters, label: doc.examples.chapters.title },
-                { id: ANCHOR.controls, label: doc.examples.controls.title }
+                { id: ANCHOR.controls, label: doc.examples.controls.title },
+                { id: ANCHOR.gestures, label: doc.examples.gestures.title },
+                { id: ANCHOR.swipeFullscreen, label: doc.examples.swipeFullscreen.title },
+                { id: ANCHOR.persistentProgress, label: doc.examples.persistentProgress.title },
+                { id: ANCHOR.autoplayNext, label: doc.examples.autoplayNext.title },
+                { id: ANCHOR.playerActions, label: doc.examples.playerActions.title }
             ]
         },
         { id: ANCHOR.usage, label: doc.usage.title },
@@ -160,6 +218,8 @@ const COMPONENT_TEST_FILE = `lib/components/files/fileViewer/formats/videoViewer
 const DISPATCH_TEST_FILE = `lib/components/files/fileViewer/FileViewer.test.tsx`;
 const MIMETYPE_TEST_FILE = `lib/components/files/fileViewer/formats/videoViewer/mimeType.test.ts`;
 const KEYBOARD_TEST_FILE = `lib/components/files/fileViewer/formats/videoViewer/keyboard.test.ts`;
+const GESTURES_TEST_FILE = `lib/components/files/fileViewer/formats/videoViewer/gestures.test.ts`;
+const CONTROLBAR_TEST_FILE = `lib/components/files/fileViewer/formats/videoViewer/ControlBar.test.tsx`;
 
 const buildBehaviourEntries = (
     statements: VideoViewerStrings[`doc`][`definedBehaviour`][`statements`]
@@ -186,25 +246,25 @@ const buildBehaviourEntries = (
         statement: statements.constructsOnePlayer,
         testFile: COMPONENT_TEST_FILE,
         testName: `installs Shaka polyfills and constructs one Player per mount`,
-        testLine: 88
+        testLine: 89
     },
     {
         statement: statements.nativeFallback,
         testFile: COMPONENT_TEST_FILE,
         testName: `uses native <video controls> when Shaka is not supported`,
-        testLine: 101
+        testLine: 102
     },
     {
         statement: statements.reusesOnSrcChange,
         testFile: COMPONENT_TEST_FILE,
         testName: `re-uses the same Player when src changes and calls load() again`,
-        testLine: 115
+        testLine: 116
     },
     {
         statement: statements.cleansUpOnUnmount,
         testFile: COMPONENT_TEST_FILE,
         testName: `destroys the Player on unmount`,
-        testLine: 135
+        testLine: 136
     },
     {
         statement: statements.keyboardTogglePlay,
@@ -217,6 +277,78 @@ const buildBehaviourEntries = (
         testFile: KEYBOARD_TEST_FILE,
         testName: `returns null when modifier keys are held (browser shortcuts win)`,
         testLine: 45
+    },
+    {
+        statement: statements.gestureSingleTapToggle,
+        testFile: COMPONENT_TEST_FILE,
+        testName: `toggles control visibility after the disambiguation delay on single tap`,
+        testLine: 380
+    },
+    {
+        statement: statements.gestureDoubleTapAccumulate,
+        testFile: COMPONENT_TEST_FILE,
+        testName: `accumulates consecutive double taps +10/+20/+30 with an ephemeral indicator`,
+        testLine: 469
+    },
+    {
+        statement: statements.gestureBurstResetWindow,
+        testFile: GESTURES_TEST_FILE,
+        testName: `expires the burst after the reset window and restarts with a single tap`,
+        testLine: 97
+    },
+    {
+        statement: statements.gestureSeekKeepsControlsHidden,
+        testFile: COMPONENT_TEST_FILE,
+        testName: `gesture seeks do not re-arm or reset the control auto-hide timer`,
+        testLine: 526
+    },
+    {
+        statement: statements.persistentProgressReveal,
+        testFile: COMPONENT_TEST_FILE,
+        testName: `reveals the controls when the collapsed bar is tapped`,
+        testLine: 858
+    },
+    {
+        statement: statements.persistentProgressSyncsBuffered,
+        testFile: COMPONENT_TEST_FILE,
+        testName: `syncs position and buffered extent from timeupdate / progress events`,
+        testLine: 889
+    },
+    {
+        statement: statements.swipeFullscreenEnterLandscape,
+        testFile: COMPONENT_TEST_FILE,
+        testName: `swipe up enters fullscreen and attempts a landscape lock`,
+        testLine: 634
+    },
+    {
+        statement: statements.swipeFullscreenExitOwnOnly,
+        testFile: COMPONENT_TEST_FILE,
+        testName: `swipe down exits OUR fullscreen but not another element's`,
+        testLine: 663
+    },
+    {
+        statement: statements.autoplaySwitchOnlyWithCallback,
+        testFile: CONTROLBAR_TEST_FILE,
+        testName: `omits the autoplay switch when onAutoplayNextChange is not provided`,
+        testLine: 502
+    },
+    {
+        statement: statements.autoplayControlledRoundtrip,
+        testFile: CONTROLBAR_TEST_FILE,
+        testName: `renders the autoplay switch only when the callback is provided and round-trips controlled state`,
+        testLine: 527
+    },
+    {
+        statement: statements.onEndedFires,
+        testFile: COMPONENT_TEST_FILE,
+        testName: `fires onEnded when the underlying video ends`,
+        testLine: 978
+    },
+    {
+        statement: statements.actionsSlotRendered,
+        testFile: COMPONENT_TEST_FILE,
+        testName: `renders injected action buttons inside the control cluster`,
+        testLine: 995
     }
 ];
 
@@ -303,6 +435,56 @@ export const VideoViewerDocPage = () => {
                     >
                         <ExampleCard
                             example={videoViewerExampleById(`controls`)}
+                            hideHeader
+                        />
+                    </DocSubsection>
+                    <DocSubsection
+                        id={ANCHOR.gestures}
+                        title={doc.examples.gestures.title}
+                        description={doc.examples.gestures.description}
+                    >
+                        <ExampleCard
+                            example={videoViewerExampleById(`gestures`)}
+                            hideHeader
+                        />
+                    </DocSubsection>
+                    <DocSubsection
+                        id={ANCHOR.swipeFullscreen}
+                        title={doc.examples.swipeFullscreen.title}
+                        description={doc.examples.swipeFullscreen.description}
+                    >
+                        <ExampleCard
+                            example={videoViewerExampleById(`swipeFullscreen`)}
+                            hideHeader
+                        />
+                    </DocSubsection>
+                    <DocSubsection
+                        id={ANCHOR.persistentProgress}
+                        title={doc.examples.persistentProgress.title}
+                        description={doc.examples.persistentProgress.description}
+                    >
+                        <ExampleCard
+                            example={videoViewerExampleById(`persistentProgress`)}
+                            hideHeader
+                        />
+                    </DocSubsection>
+                    <DocSubsection
+                        id={ANCHOR.autoplayNext}
+                        title={doc.examples.autoplayNext.title}
+                        description={doc.examples.autoplayNext.description}
+                    >
+                        <ExampleCard
+                            example={videoViewerExampleById(`autoplayNext`)}
+                            hideHeader
+                        />
+                    </DocSubsection>
+                    <DocSubsection
+                        id={ANCHOR.playerActions}
+                        title={doc.examples.playerActions.title}
+                        description={doc.examples.playerActions.description}
+                    >
+                        <ExampleCard
+                            example={videoViewerExampleById(`playerActions`)}
                             hideHeader
                         />
                     </DocSubsection>

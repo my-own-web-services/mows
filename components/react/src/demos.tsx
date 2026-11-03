@@ -45,6 +45,7 @@ import WeatherExpandableDocPage from "./examples/weatherExpandable/WeatherExpand
 import MapStylePickerDocPage from "./examples/mapStylePicker/MapStylePickerDocPage";
 import ThemePickerDocPage from "./examples/themePicker/ThemePickerDocPage";
 import DateTimePickerDocPage from "./examples/dateTimePicker/DateTimePickerDocPage";
+import DatePickerDocPage from "./examples/datePicker/DatePickerDocPage";
 import TimePickerDocPage from "./examples/timePicker/TimePickerDocPage";
 import TimezoneSelectorDocPage from "./examples/timezoneSelector/TimezoneSelectorDocPage";
 import DateTimeRangePickerDocPage from "./examples/dateTimeRangePicker/DateTimeRangePickerDocPage";
@@ -150,6 +151,7 @@ export const demos: DemoEntry[] = [
     { id: `machineMonitor`, name: `MachineMonitor`, groupKey: `console`, render: () => <MachineMonitorDocPage /> },
     { id: `dateTimeDisplay`, name: `DateTimeDisplay`, groupKey: `dateTime`, render: () => <DateTimeDisplayDocPage /> },
     { id: `dateTimePicker`, name: `DateTimePicker`, groupKey: `dateTime`, render: () => <DateTimePickerDocPage /> },
+    { id: `datePicker`, name: `DatePicker`, groupKey: `dateTime`, render: () => <DatePickerDocPage />, searchTags: [`date`, `day`, `calendar`, `due`, `deadline`, `picker`] },
     { id: `timePicker`, name: `TimePicker`, groupKey: `dateTime`, render: () => <TimePickerDocPage /> },
     { id: `timezoneSelector`, name: `TimezoneSelector`, groupKey: `dateTime`, render: () => <TimezoneSelectorDocPage /> },
     { id: `dateTimeRangePicker`, name: `DateTimeRangePicker`, groupKey: `dateTime`, render: () => <DateTimeRangePickerDocPage /> },

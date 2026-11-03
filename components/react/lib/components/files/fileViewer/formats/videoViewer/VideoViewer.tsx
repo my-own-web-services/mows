@@ -1,12 +1,33 @@
 import { AlertTriangle, Loader2, Pause, Play } from "lucide-react";
 import * as React from "react";
-import { PureComponent, createRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import {
+    PureComponent,
+    createRef,
+    type CSSProperties,
+    type KeyboardEvent,
+    type MouseEvent,
+    type PointerEvent,
+    type ReactNode
+} from "react";
 import { cn } from "../../../../../lib/utils";
 import { log } from "../../../../../lib/logging";
 import { MowsContext } from "../../../../../lib/mowsContext/MowsContext";
 import { Button } from "../../../../ui/button";
 import ControlBar from "./ControlBar";
 import { VideoFrameGrabber } from "./frameGrabber";
+import {
+    GESTURE_BURST_RESET_MS,
+    GESTURE_SEEK_STEP_SECONDS,
+    GESTURE_SINGLE_TAP_DELAY_MS,
+    type GestureTrackerState,
+    type SeekSide,
+    initialGestureTrackerState,
+    lockLandscapeIfSupported,
+    resolveGestureAction,
+    resolveVerticalSwipe,
+    unlockOrientationIfSupported
+} from "./gestures";
+import PersistentProgressBar from "./PersistentProgressBar";
 import { resolveVideoKeyAction } from "./keyboard";
 import { isVideoMimeType } from "./mimeType";
 import {
@@ -22,6 +43,11 @@ import {
 import { ensurePolyfills, isShakaSupported, shaka, type ShakaPlayer } from "./shakaModule";
 
 const CONTROL_AUTOHIDE_MS = 2500;
+/** Window after a gesture-consumed touch interaction during which the
+ * browser-synthesised focus/click/dblclick events are ignored by the
+ * desktop surface handlers (covers the ~250 ms single-tap toggle and the
+ * ~500 ms double-click threshold). */
+const GESTURE_CLICK_GUARD_MS = 500;
 const VOLUME_CLAMP_MIN = 0;
 // HTMLMediaElement.volume is hard-capped at 1.0 by spec; anything above
 // is delivered through a Web Audio GainNode. 4.0 (= 400 %) gives enough
@@ -105,6 +131,36 @@ export interface VideoViewerProps {
      * matching chapter title above the timestamp. Sorted by `startTime`
      * before rendering. */
     readonly chapters?: ReadonlyArray<Chapter>;
+    /** Mobile-style touch gesture layer (YouTube app parity). Single tap
+     * toggles control visibility after a ~250 ms disambiguation delay;
+     * double-tapping the outer thirds seeks ±10 s with consecutive taps
+     * accumulating (10/20/30…) inside an ~800 ms window and an ephemeral
+     * indicator on the tapped side. Touch-only — mouse interaction is
+     * untouched. Defaults to false. */
+    readonly gestures?: boolean;
+    /** Slim floating progress bar (position + buffered extent) that stays
+     * visible while the control bar is hidden; tapping it reveals the
+     * controls. The full interactive seek row takes over whenever the
+     * controls are shown. Defaults to false. */
+    readonly persistentProgress?: boolean;
+    /** Vertical touch swipes drive fullscreen: swipe up enters fullscreen
+     * and best-effort locks landscape via the Screen Orientation API
+     * (silently skipped where unsupported); swiping down while THIS player
+     * is in fullscreen exits it again. No effect for mouse pointers.
+     * Defaults to false. */
+    readonly swipeFullscreen?: boolean;
+    /** Controlled autoplay-next flag shown by the switch in the control
+     * cluster. The switch itself renders only when `onAutoplayNextChange` is
+     * provided; persistence is the consumer's job. */
+    readonly autoplayNext?: boolean;
+    /** Presence gates the autoplay-next switch; receives each requested new
+     * state so the parent can persist and feed it back via `autoplayNext`. */
+    readonly onAutoplayNextChange?: (enabled: boolean) => void;
+    /** Fired from the underlying video's `ended` event. */
+    readonly onEnded?: () => void;
+    /** Extra icon-button slot rendered at the head of the top-right control
+     * cluster (consumers inject e.g. an info/metadata button). */
+    readonly actions?: ReactNode;
     /** Override built-in English strings (used by consumers that own translation). */
     readonly strings?: Partial<VideoViewerStrings>;
 }
@@ -129,6 +185,14 @@ interface VideoViewerState {
      * and retry the load so cross-origin sources without CORS headers still
      * play — frame capture degrades gracefully afterwards. */
     readonly disableCaptureCors: boolean;
+    /** Ephemeral "+10 s / −10 s" indicator shown on the tapped side by the
+     * touch gesture layer. Null when no burst is running. */
+    readonly gestureSeekIndicator:
+        | { readonly side: SeekSide; readonly totalSeconds: number; readonly key: number }
+        | null;
+    /** Farthest buffered end (seconds) reported via `progress` /
+     * `timeupdate` — drives the persistent progress bar's buffered fill. */
+    readonly bufferedEnd: number;
 }
 
 const toVariantOption = (track: shaka.extern.Track): VariantOption => ({
@@ -202,6 +266,30 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
      * grabber or to timestamp-only — without spamming `(in promise)`
      * exceptions to the console on every drag tick. */
     private captureBlocked = false;
+    /** Pure classifier state for the touch gesture layer (`gestures`). */
+    private gestureTrackerState: GestureTrackerState = initialGestureTrackerState;
+    /** Pending single-tap timer — fires the delayed control toggle unless a
+     * second tap cancels it first (double-tap disambiguation). */
+    private singleTapTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Fade-out timer for the ephemeral seek indicator (reset window). */
+    private seekIndicatorTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Set when the gesture/swipe layer consumed a touch pointer so the
+     * follow-up synthetic click must not ALSO toggle playback. */
+    private suppressNextSurfaceClick = false;
+    /** Timestamp of the last touch interaction consumed by the gesture/swipe
+     * layer — guards the desktop focus/click/dblclick handlers against the
+     * browser-synthesised event pair that follows a consumed tap. */
+    private lastGestureActionAt = 0;
+    /** Pointer id owning the in-flight touch session; a second finger must
+     * not overwrite or re-classify an active gesture (multi-touch safety). */
+    private swipePointerId: number | null = null;
+    /** Start point of an in-flight touch pointer, for swipe classification. */
+    private swipeStart: { readonly x: number; readonly y: number } | null = null;
+    /** Position the current gesture-seek burst accumulates from. Re-read from
+     * the media element only on burst start — mid-burst commits target
+     * `base + totalSeconds` so rapid taps stack 10/20/30 s even before any
+     * `timeupdate` event confirms the earlier seek landed. */
+    private gestureSeekBase: number | null = null;
 
     state: VideoViewerState = {
         status: initialStatus(),
@@ -213,7 +301,9 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
         error: null,
         splash: null,
         splashKey: 0,
-        disableCaptureCors: false
+        disableCaptureCors: false,
+        gestureSeekIndicator: null,
+        bufferedEnd: 0
     };
 
     componentDidMount = (): void => {
@@ -241,6 +331,20 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
 
     componentDidUpdate = (prev: VideoViewerProps): void => {
         if (prev.src !== this.props.src) this.reload(this.props.src);
+        // Feature flip mid-flight: a pending single-tap toggle or seek
+        // indicator must not fire once `gestures` has been switched off.
+        if (prev.gestures && !this.props.gestures) {
+            this.cancelSingleTapTimer();
+            if (this.seekIndicatorTimer !== null) {
+                clearTimeout(this.seekIndicatorTimer);
+                this.seekIndicatorTimer = null;
+            }
+            this.gestureTrackerState = initialGestureTrackerState;
+            this.gestureSeekBase = null;
+            if (this.state.gestureSeekIndicator !== null) {
+                this.setState({ gestureSeekIndicator: null });
+            }
+        }
     };
 
     private reload = (src: string): void => {
@@ -251,8 +355,12 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
             variants: [],
             textTracks: [],
             imageTracks: [],
-            error: null
+            error: null,
+            bufferedEnd: 0,
+            gestureSeekIndicator: null
         }));
+        this.gestureTrackerState = initialGestureTrackerState;
+        this.gestureSeekBase = null;
         const player = this.player;
         if (!player) {
             videoEl.src = src;
@@ -265,6 +373,8 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
     componentWillUnmount = (): void => {
         this.cancelled = true;
         if (this.hideTimer !== null) clearTimeout(this.hideTimer);
+        if (this.singleTapTimer !== null) clearTimeout(this.singleTapTimer);
+        if (this.seekIndicatorTimer !== null) clearTimeout(this.seekIndicatorTimer);
         document.removeEventListener(`fullscreenchange`, this.handleFullscreenChange);
         const videoEl = this.videoRef.current;
         if (videoEl) {
@@ -475,10 +585,28 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
             status: { ...s.status, playbackRate: videoElement.playbackRate }
         }));
     };
-    private handleEnded = (): void =>
+    private handleEnded = (): void => {
         this.setState((s) => ({
             status: { ...s.status, playing: false, currentTime: s.status.duration }
         }));
+        this.props.onEnded?.();
+    };
+
+    /** Buffered extent for the persistent progress bar. Read from the media
+     * element's own TimeRanges — works identically on the shaka (MSE) and
+     * native fallback paths. Fired alongside timeupdate via React's
+     * onProgress + onTimeUpdate handlers. */
+    private handleProgressEvent = (): void => {
+        const videoElement = this.videoRef.current;
+        if (!videoElement) return;
+        const buffered = videoElement.buffered;
+        const duration = videoElement.duration;
+        if (!buffered || buffered.length === 0 || !Number.isFinite(duration) || duration <= 0) {
+            return;
+        }
+        const end = buffered.end(buffered.length - 1);
+        this.setState((s) => (Math.abs(s.bufferedEnd - end) < 0.01 ? null : { bufferedEnd: end }));
+    };
 
     private handlePipEnter = (): void =>
         this.setState((s) => ({ status: { ...s.status, pictureInPicture: true } }));
@@ -774,8 +902,22 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
         if (!this.state.controlsVisible) this.setState({ controlsVisible: true });
         this.scheduleControlsHide();
     };
-    private handlePointerMove = (): void => this.showControls();
-    private handlePointerLeave = (): void => {
+    /** True when the touch gesture/swipe layer owns the player surface. */
+    private isTouchLayerActive = (): boolean =>
+        Boolean(this.props.gestures || this.props.swipeFullscreen);
+    private handlePointerMove = (e: PointerEvent<HTMLDivElement>): void => {
+        // With the touch layer active, touch "hover" must not reveal the
+        // controls — the tap layer exclusively drives visibility (B6: a
+        // double-tap seek neither shows nor re-arms the auto-hide timer,
+        // and a single-tap reveal must not race a pointermove reveal).
+        if (this.isTouchLayerActive() && e.pointerType === `touch`) return;
+        this.showControls();
+    };
+    private handlePointerLeave = (e: PointerEvent<HTMLDivElement>): void => {
+        // Touch pointers emit an implicit leave right after pointerup; with
+        // the touch layer active that must not hide what the tap layer just
+        // decided (mouse leaving still hides as before).
+        if (this.isTouchLayerActive() && e.pointerType === `touch`) return;
         if (this.state.status.playing && !this.isFocusWithinControls()) {
             this.setState({ controlsVisible: false });
         }
@@ -783,9 +925,219 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
     // Reveal the controls whenever focus lands anywhere inside the player
     // (onFocus bubbles from the control-bar children), and re-arm the
     // auto-hide once focus leaves them.
-    private handleFocus = (): void => this.showControls();
+    private handleFocus = (): void => {
+        // Tapping a tabindex=0 surface focuses it. With the touch layer
+        // active that synthetic focus must not race the delayed single-tap
+        // toggle — otherwise tap-to-reveal flashes the controls and then
+        // hides them again 250 ms later. Keyboard/mouse focus is unaffected.
+        if (this.isTouchLayerActive() && Date.now() - this.lastGestureActionAt < GESTURE_CLICK_GUARD_MS) {
+            return;
+        }
+        this.showControls();
+    };
     private handleBlur = (): void => this.scheduleControlsHide();
+
+    // ------------------------------------------------------------------
+    // Touch gesture layer (`gestures` / `swipeFullscreen`). Both layers
+    // share one pointer pipeline: pointerdown captures the start point,
+    // pointerup classifies the interaction (swipe first, then tap). Mouse
+    // pointers are ignored entirely so desktop behaviour never changes.
+    // ------------------------------------------------------------------
+
+    /** True when the wrapper (or an ancestor/document element) renders
+     * right-to-left. Attribute checks are authoritative and jsdom-safe; the
+     * computed-style probe covers inherited `dir` values in real browsers. */
+    private isRtlSurface = (): boolean => {
+        const wrapper = this.wrapperRef.current;
+        if (!wrapper) return false;
+        if (wrapper.getAttribute(`dir`) === `rtl`) return true;
+        if (
+            typeof document !== `undefined` &&
+            document.documentElement.getAttribute(`dir`) === `rtl`
+        ) {
+            return true;
+        }
+        return typeof window !== `undefined`
+            && typeof window.getComputedStyle === `function`
+            && window.getComputedStyle(wrapper).direction === `rtl`;
+    };
+
+    /** Deliberate control-visibility toggle from a single tap. Hiding also
+     * cancels any pending auto-hide timer so it can't re-hide/fight; showing
+     * goes through showControls() which re-arms the auto-hide clock — the
+     * same contract as every other deliberate reveal. */
+    private toggleControlsVisibility = (): void => {
+        if (this.state.controlsVisible) {
+            if (this.hideTimer !== null) {
+                clearTimeout(this.hideTimer);
+                this.hideTimer = null;
+            }
+            this.setState({ controlsVisible: false });
+            return;
+        }
+        this.showControls();
+    };
+
+    private cancelSingleTapTimer = (): void => {
+        if (this.singleTapTimer === null) return;
+        clearTimeout(this.singleTapTimer);
+        this.singleTapTimer = null;
+    };
+
+    private scheduleSingleTapToggle = (): void => {
+        this.cancelSingleTapTimer();
+        this.singleTapTimer = setTimeout(() => {
+            this.singleTapTimer = null;
+            if (this.cancelled) return;
+            this.toggleControlsVisibility();
+        }, GESTURE_SINGLE_TAP_DELAY_MS);
+    };
+
+    /** Show the ephemeral "+N s / −N s" indicator on the tapped side. The
+     * fade is driven by the burst reset window: every accumulating tap
+     * re-keys the overlay (restarting its CSS animation) and rearms the
+     * clear timer. */
+    private showSeekIndicator = (side: SeekSide, totalSeconds: number): void => {
+        this.setState((s) => ({
+            gestureSeekIndicator: {
+                side,
+                totalSeconds,
+                key: s.gestureSeekIndicator ? s.gestureSeekIndicator.key + 1 : 0
+            }
+        }));
+        if (this.seekIndicatorTimer !== null) clearTimeout(this.seekIndicatorTimer);
+        this.seekIndicatorTimer = setTimeout(() => {
+            this.seekIndicatorTimer = null;
+            if (this.cancelled) return;
+            this.gestureSeekBase = null;
+            this.setState({ gestureSeekIndicator: null });
+        }, GESTURE_BURST_RESET_MS);
+    };
+
+    private enterFullscreenLandscape = (): void => {
+        const wrapper = this.wrapperRef.current;
+        if (!wrapper || document.fullscreenElement) return;
+        void wrapper
+            .requestFullscreen()
+            .then(() => lockLandscapeIfSupported())
+            .catch((err: unknown) => this.handleLoadError(err));
+    };
+
+    /** Exit fullscreen ONLY when it is OUR wrapper that's fullscreen — a
+     * swipe-down must never tear down some other element's fullscreen
+     * session ("stays in player"). */
+    private exitPlayerFullscreen = (): void => {
+        if (document.fullscreenElement !== this.wrapperRef.current) return;
+        unlockOrientationIfSupported();
+        void document.exitFullscreen().catch((err: unknown) => this.handleLoadError(err));
+    };
+
+    private handleTouchPointerDown = (e: PointerEvent<HTMLDivElement>): void => {
+        // A second finger never starts (or resets) a gesture session — the
+        // first pointer owns classification until it goes up or cancels.
+        if (this.swipePointerId !== null) return;
+        // Fresh pointer session — clear any stale suppression left over from
+        // an earlier consumed tap whose synthetic click never fired.
+        this.suppressNextSurfaceClick = false;
+        if (e.pointerType !== `touch`) return;
+        this.swipePointerId = e.pointerId;
+        this.swipeStart = { x: e.clientX, y: e.clientY };
+    };
+
+    private handleTouchPointerUp = (e: PointerEvent<HTMLDivElement>): void => {
+        if (e.pointerType !== `touch`) return;
+        const ownedSession = e.pointerId === this.swipePointerId;
+        const start = this.swipeStart;
+        this.swipeStart = null;
+        this.swipePointerId = null;
+        const wrapper = this.wrapperRef.current;
+        if (!wrapper || !ownedSession || start === null) return;
+        // Taps and swipes on the bare player surface only — events bubbling
+        // out of control-bar widgets belong to those widgets.
+        if (e.target !== e.currentTarget && e.target !== this.videoRef.current) return;
+
+        // 1. Swipe layer: vertical drags past the threshold toggle fullscreen.
+        if (this.props.swipeFullscreen) {
+            const swipe = resolveVerticalSwipe(start.x, start.y, e.clientX, e.clientY);
+            if (swipe === `up`) {
+                this.consumeTouchAction();
+                this.enterFullscreenLandscape();
+                return;
+            }
+            if (swipe === `down`) {
+                this.consumeTouchAction();
+                this.exitPlayerFullscreen();
+                return;
+            }
+        }
+
+        // 2. Tap layer: single/double-tap classification with accumulation.
+        if (!this.props.gestures) return;
+        const rect = wrapper.getBoundingClientRect();
+        const offsetFraction =
+            rect.width > 0 ? Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1) : 0.5;
+        const result = resolveGestureAction(this.gestureTrackerState, {
+            timeStamp: Date.now(),
+            offsetFraction,
+            rtl: this.isRtlSurface()
+        });
+        this.gestureTrackerState = result.state;
+        const action = result.action;
+        if (!action) {
+            this.consumeTouchAction();
+            return;
+        }
+        // The gesture layer owns touch taps — the follow-up click must not
+        // ALSO run the desktop surface-click play/pause path.
+        this.consumeTouchAction();
+        switch (action.kind) {
+            case `singleTap`:
+                this.scheduleSingleTapToggle();
+                return;
+            case `seekTap`:
+                this.cancelSingleTapTimer();
+                // Commit each step immediately (responsive). Mid-burst steps
+                // accumulate from the burst's base position — see
+                // gestureSeekBase — so 10/20/30 lands even when no timeupdate
+                // event has confirmed the earlier seek yet.
+                {
+                    const videoElement = this.videoRef.current;
+                    if (
+                        videoElement &&
+                        (this.gestureSeekBase === null
+                            || Math.abs(action.totalSeconds) === GESTURE_SEEK_STEP_SECONDS)
+                    ) {
+                        this.gestureSeekBase = videoElement.currentTime;
+                    }
+                    if (this.gestureSeekBase !== null) {
+                        this.seekTo(this.gestureSeekBase + action.totalSeconds);
+                    }
+                }
+                this.showSeekIndicator(action.side, action.totalSeconds);
+                return;
+        }
+    };
+
+    /** Record a touch interaction the gesture/swipe layer consumed: the
+     * synthetic click is suppressed AND the desktop focus/dblclick handlers
+     * ignore their browser-synthesised counterparts for a short window. */
+    private consumeTouchAction = (): void => {
+        this.suppressNextSurfaceClick = true;
+        this.lastGestureActionAt = Date.now();
+    };
+
+    private handleTouchPointerCancel = (): void => {
+        this.swipeStart = null;
+        this.swipePointerId = null;
+    };
+
     private handleSurfaceClick = (e: MouseEvent<HTMLDivElement>): void => {
+        // A consumed touch tap/swipe already ran its own action; swallow the
+        // synthetic click so it doesn't double-toggle playback.
+        if (this.suppressNextSurfaceClick) {
+            this.suppressNextSurfaceClick = false;
+            return;
+        }
         if (e.target !== e.currentTarget && e.target !== this.videoRef.current) return;
         // Pick the icon BEFORE toggling: a click while playing transitions
         // into pause, so the splash should show the pause icon.
@@ -796,6 +1148,15 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
     };
     private handleSurfaceDoubleClick = (e: MouseEvent<HTMLDivElement>): void => {
         if (e.target !== e.currentTarget && e.target !== this.videoRef.current) return;
+        // A consumed touch double-tap seek must not ALSO toggle fullscreen
+        // via the browser-synthesised dblclick that can follow the second
+        // click (the suppression flag is already spent on click #2).
+        if (
+            this.isTouchLayerActive()
+            && Date.now() - this.lastGestureActionAt < GESTURE_CLICK_GUARD_MS
+        ) {
+            return;
+        }
         this.toggleFullscreen();
     };
     private handleKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -837,8 +1198,24 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
     };
 
     render = () => {
-        const { src, mimeType, name, autoplay, muted, loop, poster, strings, className, style } =
-            this.props;
+        const {
+            src,
+            mimeType,
+            name,
+            autoplay,
+            muted,
+            loop,
+            poster,
+            strings,
+            className,
+            style,
+            gestures,
+            persistentProgress,
+            swipeFullscreen,
+            autoplayNext,
+            onAutoplayNextChange,
+            actions
+        } = this.props;
         // Strings precedence: explicit prop > MowsContext translation > built-in English.
         const contextStrings = this.context?.t?.videoViewer;
         const t = { ...DEFAULT_STRINGS, ...(contextStrings ?? {}), ...strings };
@@ -847,6 +1224,11 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
         const childStrings: Partial<VideoViewerStrings> = { ...(contextStrings ?? {}), ...strings };
         const useNative = this.state.status.nativeFallback;
         const errorText = this.state.error ? formatVideoError(this.state.error, t) : null;
+        // The gesture/swipe layers share the wrapper's pointer pipeline; only
+        // wire it when at least one of them is enabled.
+        const touchLayerEnabled = Boolean(gestures || swipeFullscreen);
+        const status = this.state.status;
+        const progressDuration = status.duration > 0 ? status.duration : 0;
         return (
             <div
                 ref={this.wrapperRef}
@@ -856,6 +1238,9 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
                 style={style}
                 onPointerMove={this.handlePointerMove}
                 onPointerLeave={this.handlePointerLeave}
+                onPointerDown={touchLayerEnabled ? this.handleTouchPointerDown : undefined}
+                onPointerUp={touchLayerEnabled ? this.handleTouchPointerUp : undefined}
+                onPointerCancel={touchLayerEnabled ? this.handleTouchPointerCancel : undefined}
                 onClick={this.handleSurfaceClick}
                 onDoubleClick={this.handleSurfaceDoubleClick}
                 onKeyDown={this.handleKeyDown}
@@ -863,6 +1248,13 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
                 onBlur={this.handleBlur}
                 className={cn(
                     `VideoViewer relative flex h-full w-full items-center justify-center overflow-hidden bg-black select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`,
+                    // Without owning the touch gestures the browser claims
+                    // vertical swipes for page scroll (firing pointercancel
+                    // before our pointerup) and double-taps for zoom — the
+                    // swipe/gesture layers could never fire on real devices.
+                    // Only applied when the features are on, so legacy
+                    // surfaces keep scrolling/zooming exactly as before.
+                    swipeFullscreen ? `touch-none` : gestures ? `touch-manipulation` : null,
                     className
                 )}
             >
@@ -885,6 +1277,7 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
                     crossOrigin={this.state.disableCaptureCors ? undefined : `anonymous`}
                     aria-label={name ? `${name} (${mimeType})` : mimeType}
                     onTimeUpdate={this.handleTimeUpdate}
+                    onProgress={this.handleProgressEvent}
                     onLoadedMetadata={this.handleLoadedMetadata}
                     onPlay={this.handlePlay}
                     onPause={this.handlePause}
@@ -953,6 +1346,57 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
                     </div>
                 )}
 
+                {gestures && this.state.gestureSeekIndicator && (
+                    <div
+                        key={this.state.gestureSeekIndicator.key}
+                        aria-hidden
+                        className={`pointer-events-none absolute inset-y-0 flex w-1/3 items-center justify-center ${
+                            this.state.gestureSeekIndicator.side === `start` ? `start-0` : `end-0`
+                        }`}
+                        style={{
+                            // Cosmetic fade only — the authoritative clear is
+                            // the reset-window timer in showSeekIndicator.
+                            animation: `mows-video-seek-indicator ${GESTURE_BURST_RESET_MS}ms ease-out forwards`
+                        }}
+                    >
+                        <div
+                            className={`flex h-16 w-16 items-center justify-center rounded-full bg-black/60 text-sm font-semibold tabular-nums text-white`}
+                        >
+                            {interpolate(
+                                this.state.gestureSeekIndicator.side === `start`
+                                    ? t.skipBackSeconds
+                                    : t.skipAheadSeconds,
+                                { seconds: Math.abs(this.state.gestureSeekIndicator.totalSeconds) }
+                            )}
+                        </div>
+                        <style>
+                            {
+                                `@keyframes mows-video-seek-indicator { 0% { opacity: 0; transform: scale(0.8); } 15% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; } }`
+                            }
+                        </style>
+                    </div>
+                )}
+
+                {!useNative && persistentProgress && (
+                    <PersistentProgressBar
+                        visible={
+                            !this.state.controlsVisible
+                            && status.playing
+                            && !this.state.error
+                        }
+                        positionPercent={
+                            progressDuration > 0 ? (status.currentTime / progressDuration) * 100 : 0
+                        }
+                        bufferedPercent={
+                            progressDuration > 0
+                                ? (this.state.bufferedEnd / progressDuration) * 100
+                                : 0
+                        }
+                        onRevealControls={this.showControls}
+                        label={t.showControls}
+                    />
+                )}
+
                 {!useNative && (
                     <ControlBar
                         status={this.state.status}
@@ -968,6 +1412,9 @@ export default class VideoViewer extends PureComponent<VideoViewerProps, VideoVi
                         autoVariantActive={this.state.autoVariantActive}
                         visible={this.state.controlsVisible || !this.state.status.playing}
                         strings={childStrings}
+                        actions={actions}
+                        autoplayNext={autoplayNext}
+                        onAutoplayNextChange={onAutoplayNextChange}
                         onTogglePlay={this.togglePlay}
                         onSeek={this.seekTo}
                         onVolume={this.setVolume}

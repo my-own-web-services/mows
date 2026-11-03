@@ -93,6 +93,16 @@ export {
     type DateTimePickerProps
 } from "./components/dateTime/dateTimePicker/DateTimePicker";
 export {
+    default as DatePicker,
+    type DatePickerProps
+} from "./components/dateTime/datePicker/DatePicker";
+export {
+    useDatePicker,
+    type DatePickerInputError,
+    type UseDatePickerOptions,
+    type UseDatePickerReturn
+} from "./components/dateTime/datePicker/useDatePicker";
+export {
     default as DateTimeInput,
     type DateTimeInputProps
 } from "./components/dateTime/dateTimePicker/DateTimeInput";
@@ -599,6 +609,7 @@ export * from "./lib/mowsContext/HotkeyManager";
 export * from "./lib/mowsContext/MowsContext";
 export * from "./lib/mowsContext/SettingsManager";
 export * from "./lib/mowsContext/useAppSetting";
+export * from "./lib/mowsContext/useContextActions";
 export * from "./lib/mapStyles";
 export * from "./lib/themes";
 export * from "./lib/timezoneUtils";

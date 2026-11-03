@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+    formatDateOnly,
     formatDateTime,
+    getDateFormatString,
+    getDatePlaceholder,
     getFormatString,
     getPlaceholder,
+    parseDateString,
     parseDateTimeString
 } from "./dateTimeUtils";
 
@@ -62,6 +66,46 @@ describe(`dateTimeUtils`, () => {
                 new Date()
             );
             expect(parsed).toBeNull();
+        });
+    });
+
+    describe(`date-only helpers`, () => {
+        it(`getDateFormatString / getDatePlaceholder are the ISO calendar date`, () => {
+            expect(getDateFormatString()).toBe(`yyyy-MM-dd`);
+            expect(getDatePlaceholder()).toBe(`yyyy-MM-dd`);
+        });
+
+        it(`formatDateOnly drops the time part`, () => {
+            expect(formatDateOnly(new Date(2026, 4, 9, 14, 35, 12))).toBe(
+                `2026-05-09`
+            );
+        });
+
+        it(`parseDateString returns a midnight date`, () => {
+            const parsed = parseDateString(`2026-05-09`);
+            expect(parsed?.getFullYear()).toBe(2026);
+            expect(parsed?.getMonth()).toBe(4);
+            expect(parsed?.getDate()).toBe(9);
+            expect(parsed?.getHours()).toBe(0);
+            expect(parsed?.getMinutes()).toBe(0);
+            expect(parsed?.getSeconds()).toBe(0);
+        });
+
+        it(`parseDateString ignores the reference instant's time-of-day`, () => {
+            const parsed = parseDateString(`2026-05-09`, new Date(2020, 0, 1, 23, 59, 59));
+            expect(parsed?.getHours()).toBe(0);
+            expect(parsed?.getDate()).toBe(9);
+        });
+
+        it(`parseDateString returns null for invalid input`, () => {
+            expect(parseDateString(`not a date`)).toBeNull();
+            expect(parseDateString(`2026-13-40`)).toBeNull();
+        });
+
+        it(`formatDateOnly / parseDateString roundtrip`, () => {
+            const formatted = formatDateOnly(new Date(2026, 11, 31, 8, 0));
+            const parsed = parseDateString(formatted);
+            expect(formatDateOnly(parsed!)).toBe(`2026-12-31`);
         });
     });
 });

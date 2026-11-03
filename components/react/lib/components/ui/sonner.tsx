@@ -1,7 +1,7 @@
 import { MowsContext } from "@/lib/mowsContext/MowsContext";
 import { useTheme } from "next-themes";
 import { useContext } from "react";
-import { Toaster as Sonner } from "sonner";
+import { Toaster as Sonner, toast } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
@@ -32,4 +32,9 @@ const Toaster = ({ position, ...props }: ToasterProps) => {
     );
 };
 
-export { Toaster };
+// Re-export sonner's imperative `toast` API from the SAME sonner instance the
+// `<Toaster>` above subscribes to. sonner's dispatcher is a module singleton, so
+// consumers MUST call this `toast` (not a separately-resolved copy of sonner)
+// for their notifications to land in the mounted Toaster. This is the intended
+// way for app code to emit toasts through the MOWS toast/notification layer.
+export { Toaster, toast };

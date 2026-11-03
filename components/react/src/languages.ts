@@ -29,6 +29,7 @@ import type { DateTimeDisplayTranslation } from "./examples/dateTimeDisplay/tran
 import type { DurationTranslation } from "./examples/duration/translations";
 import type { SchedulerTranslation } from "./examples/scheduler/translations";
 import type { DateTimePickerTranslation } from "./examples/dateTimePicker/translations";
+import type { DatePickerTranslation } from "./examples/datePicker/translations";
 import type { DateTimeRangePickerTranslation } from "./examples/dateTimeRangePicker/translations";
 import type { DialogTranslation } from "./examples/dialog/translations";
 import type { DropdownMenuTranslation } from "./examples/dropdownMenu/translations";
@@ -365,6 +366,7 @@ declare module "../lib/lib/languages" {
                 coordinateLinks: CoordinateLinksTranslation;
                 iconBadge: IconBadgeTranslation;
                 dateTimePicker: DateTimePickerTranslation;
+                datePicker: DatePickerTranslation;
                 timePicker: TimePickerTranslation;
                 timezoneSelector: TimezoneSelectorTranslation;
                 dateTimeRangePicker: DateTimeRangePickerTranslation;
@@ -424,6 +426,9 @@ declare module "../lib/lib/languages" {
                     utcLabel: string;
                 };
                 dateTimePicker: {
+                    description: string;
+                };
+                datePicker: {
                     description: string;
                 };
                 timePicker: {

@@ -37,6 +37,16 @@ export interface PrimaryMenuUser {
     readonly id?: string | null;
 }
 
+/** Built-in menu sections an app can hide when they do not apply (e.g. a
+ * photo gallery has no code editor, so `codeTheme` is noise there). */
+export type PrimaryMenuSection =
+    | `language`
+    | `theme`
+    | `codeTheme`
+    | `keyboardShortcuts`
+    | `settings`
+    | `devTools`;
+
 export interface PrimaryMenuProps {
     readonly className?: string;
     readonly style?: CSSProperties;
@@ -46,6 +56,9 @@ export interface PrimaryMenuProps {
     readonly user?: PrimaryMenuUser;
     readonly loading?: boolean;
     readonly showSwitchUser?: boolean;
+    /** Sections to omit entirely (labels and separators included). All
+     * sections render by default. */
+    readonly hiddenSections?: ReadonlyArray<PrimaryMenuSection>;
     readonly extraItems?: ReactNode;
 }
 
@@ -154,6 +167,8 @@ export default class PrimaryMenu extends PureComponent<PrimaryMenuProps, Primary
 
         const mowsContext = this.context!;
         const { t } = mowsContext;
+        const show = (section: PrimaryMenuSection): boolean =>
+            !this.props.hiddenSections?.includes(section);
         const authConfigured = mowsContext.authConfigured;
         const loggedIn = authConfigured && !!mowsContext.auth?.isAuthenticated;
         const userName = this.props.user?.displayName ?? undefined;
@@ -322,85 +337,109 @@ export default class PrimaryMenu extends PureComponent<PrimaryMenuProps, Primary
                             )
                             .exhaustive()}
                         {(loggedIn || authConfigured) && <DropdownMenuSeparator />}
-                        <DropdownMenuLabel className={`select-none`}>
-                            {t.primaryMenu.language}
-                        </DropdownMenuLabel>
-                        <DropdownMenuItem
-                            onSelect={(e) => {
-                                e.preventDefault();
-                                this.setState({ languagePickerOpen: true });
-                            }}
-                            asChild
-                        >
-                            <LanguagePicker
-                                defaultOpen={this.state.languagePickerOpen}
-                                onOpenChange={(open) => {
-                                    if (!open) this.setState({ languagePickerOpen: false });
+                        {show(`language`) && (
+                            <>
+                                <DropdownMenuLabel className={`select-none`}>
+                                    {t.primaryMenu.language}
+                                </DropdownMenuLabel>
+                                <DropdownMenuItem
+                                    onSelect={(e) => {
+                                        e.preventDefault();
+                                        this.setState({ languagePickerOpen: true });
+                                    }}
+                                    asChild
+                                >
+                                    <LanguagePicker
+                                        defaultOpen={this.state.languagePickerOpen}
+                                        onOpenChange={(open) => {
+                                            if (!open) this.setState({ languagePickerOpen: false });
+                                        }}
+                                    />
+                                </DropdownMenuItem>
+                            </>
+                        )}
+                        {show(`theme`) && (
+                            <>
+                                {show(`language`) && <DropdownMenuSeparator />}
+                                <DropdownMenuLabel className={`select-none`}>
+                                    {t.primaryMenu.theme}
+                                </DropdownMenuLabel>
+                                <DropdownMenuItem
+                                    onSelect={(e) => {
+                                        e.preventDefault();
+                                        this.setState({ themePickerOpen: true });
+                                    }}
+                                    asChild
+                                >
+                                    <ThemePicker
+                                        defaultOpen={this.state.themePickerOpen}
+                                        onOpenChange={(open) => {
+                                            if (!open) this.setState({ themePickerOpen: false });
+                                        }}
+                                    />
+                                </DropdownMenuItem>
+                            </>
+                        )}
+                        {show(`codeTheme`) && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuLabel className={`select-none`}>
+                                    {t.codeThemePicker.label}
+                                </DropdownMenuLabel>
+                                <DropdownMenuItem
+                                    onSelect={(e) => {
+                                        e.preventDefault();
+                                        this.setState({ codeThemePickerOpen: true });
+                                    }}
+                                    asChild
+                                >
+                                    <CodeThemePicker
+                                        defaultOpen={this.state.codeThemePickerOpen}
+                                        onValueChange={() =>
+                                            this.setState({ codeThemePickerOpen: false })
+                                        }
+                                    />
+                                </DropdownMenuItem>
+                            </>
+                        )}
+                        {(show(`keyboardShortcuts`) || show(`settings`) || show(`devTools`)) && (
+                            <DropdownMenuSeparator />
+                        )}
+                        {show(`keyboardShortcuts`) && (
+                            <DropdownMenuItem
+                                className={`cursor-pointer`}
+                                onClick={() => {
+                                    mowsContext.changeActiveModal(
+                                        CoreModalTypes.keyboardShortcutEditor
+                                    );
                                 }}
-                            />
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel className={`select-none`}>
-                            {t.primaryMenu.theme}
-                        </DropdownMenuLabel>
-                        <DropdownMenuItem
-                            onSelect={(e) => {
-                                e.preventDefault();
-                                this.setState({ themePickerOpen: true });
-                            }}
-                            asChild
-                        >
-                            <ThemePicker
-                                defaultOpen={this.state.themePickerOpen}
-                                onOpenChange={(open) => {
-                                    if (!open) this.setState({ themePickerOpen: false });
+                            >
+                                <LiaKeyboard />
+                                <span>{t.keyboardShortcuts.label}</span>
+                            </DropdownMenuItem>
+                        )}
+                        {show(`settings`) && (
+                            <DropdownMenuItem
+                                className={`cursor-pointer`}
+                                onClick={() => {
+                                    mowsContext.changeActiveModal(CoreModalTypes.settings);
                                 }}
-                            />
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel className={`select-none`}>
-                            {t.codeThemePicker.label}
-                        </DropdownMenuLabel>
-                        <DropdownMenuItem
-                            onSelect={(e) => {
-                                e.preventDefault();
-                                this.setState({ codeThemePickerOpen: true });
-                            }}
-                            asChild
-                        >
-                            <CodeThemePicker
-                                defaultOpen={this.state.codeThemePickerOpen}
-                                onValueChange={() => this.setState({ codeThemePickerOpen: false })}
-                            />
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className={`cursor-pointer`}
-                            onClick={() => {
-                                mowsContext.changeActiveModal(CoreModalTypes.keyboardShortcutEditor);
-                            }}
-                        >
-                            <LiaKeyboard />
-                            <span>{t.keyboardShortcuts.label}</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            className={`cursor-pointer`}
-                            onClick={() => {
-                                mowsContext.changeActiveModal(CoreModalTypes.settings);
-                            }}
-                        >
-                            <IoSettingsSharp />
-                            <span>{t.settings.title}</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            className={`cursor-pointer`}
-                            onClick={() => {
-                                mowsContext.changeActiveModal(CoreModalTypes.devTools);
-                            }}
-                        >
-                            <Wrench />
-                            <span>{t.primaryMenu.developerTools}</span>
-                        </DropdownMenuItem>
+                            >
+                                <IoSettingsSharp />
+                                <span>{t.settings.title}</span>
+                            </DropdownMenuItem>
+                        )}
+                        {show(`devTools`) && (
+                            <DropdownMenuItem
+                                className={`cursor-pointer`}
+                                onClick={() => {
+                                    mowsContext.changeActiveModal(CoreModalTypes.devTools);
+                                }}
+                            >
+                                <Wrench />
+                                <span>{t.primaryMenu.developerTools}</span>
+                            </DropdownMenuItem>
+                        )}
                         {this.props.extraItems}
                     </DropdownMenuContent>
                 </DropdownMenu>

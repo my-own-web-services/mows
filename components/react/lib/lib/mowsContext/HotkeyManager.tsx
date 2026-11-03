@@ -26,6 +26,24 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
 export interface HotkeyConfig {
     [actionId: string]: {
         keyCombinations?: string[];
+        /**
+         * Darf diese Kombination auch greifen, waehrend der Cursor in einem
+         * Eingabefeld steht?
+         *
+         * Standard ist `false`, und das ist richtig so: `mod+z` in einem
+         * Textfeld muss das native Rueckgaengig bleiben, nicht das der App.
+         *
+         * Fuer App-Steuerung gilt das Gegenteil. Eine Befehlspalette, die sich
+         * beim Tippen NICHT oeffnet, ist praktisch tot — genau dann sucht man
+         * ja einen Befehl. Jede vergleichbare Anwendung (VS Code, Slack,
+         * Linear) oeffnet sie auch aus einem Eingabefeld heraus.
+         *
+         * Die Eigenschaft gehoert zur ACTION, nicht zur Nutzereinstellung:
+         * gelesen wird sie deshalb aus `defaultHotkeys`, nicht aus der
+         * zusammengefuehrten Konfiguration. Wer die Taste umbelegt, aendert
+         * die Taste — nicht, ob sie beim Tippen wirkt.
+         */
+        allowInEditable?: boolean;
     };
 }
 
@@ -108,9 +126,20 @@ export class HotkeyManager {
             // (text field / textarea / contenteditable). Otherwise app-wide
             // hotkeys like `mod+z` would steal native undo from inputs. App
             // chrome hotkeys still work everywhere else.
-            if (isEditableTarget(event.target)) return;
             const keyCombo = this.formatKeyCombo(event);
             const actionId = this.getActionByHotkey(keyCombo);
+            // Die Sperre fuer Eingabefelder greift jetzt PRO ACTION statt
+            // pauschal. Vorher fiel jedes Ereignis aus einem Textfeld heraus,
+            // bevor die Kombination ueberhaupt gebildet wurde — damit war auch
+            // die Befehlspalette beim Tippen unerreichbar, obwohl sie mit
+            // Bearbeitung nichts zu tun hat.
+            if (
+                actionId &&
+                isEditableTarget(event.target) &&
+                this.config.defaultHotkeys[actionId]?.allowInEditable !== true
+            ) {
+                return;
+            }
             if (actionId) {
                 log.debug(`Hotkey pressed: ${keyCombo}, triggering action: ${actionId}`);
                 event.preventDefault();

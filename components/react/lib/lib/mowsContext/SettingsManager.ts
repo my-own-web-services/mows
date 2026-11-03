@@ -150,6 +150,8 @@ export class SettingsManager {
      * `destroy()` can remove it. Stays undefined when there's no `window`
      * (SSR / tests without jsdom window). */
     private readonly storageEventHandler?: (event: StorageEvent) => void;
+    /** Whether `attach()` currently holds the window `storage` listener. */
+    private storageAttached = false;
 
     constructor(opts: {
         storagePrefix: string;
@@ -205,16 +207,31 @@ export class SettingsManager {
                 this.blob = next;
                 this.notifyAll();
             };
-            try {
-                window.addEventListener(`storage`, this.storageEventHandler);
-            } catch (error) {
-                log.warn(`SettingsManager could not subscribe to cross-tab storage events`, error);
-            }
         }
+        this.attach();
     }
 
+    /**
+     * Subscribe to cross-tab `storage` events. Idempotent — the listener is
+     * held at most once. The constructor calls it, and MowsProvider calls it
+     * again from `componentDidMount`: React StrictMode (dev builds) mounts,
+     * unmounts and re-mounts the SAME provider instance, and the `destroy()`
+     * from that unmount would otherwise leave cross-tab settings sync dead
+     * for the rest of the session while everything else looks alive.
+     */
+    attach = (): void => {
+        if (typeof window === `undefined` || !this.storageEventHandler) return;
+        if (this.storageAttached) return;
+        try {
+            window.addEventListener(`storage`, this.storageEventHandler);
+            this.storageAttached = true;
+        } catch (error) {
+            log.warn(`SettingsManager could not subscribe to cross-tab storage events`, error);
+        }
+    };
+
     /** Remove DOM listeners. Call from `componentWillUnmount` to avoid a
-     * leaked reference when MowsProvider unmounts. */
+     * leaked reference when MowsProvider unmounts. `attach()` undoes it. */
     destroy = (): void => {
         if (typeof window !== `undefined` && this.storageEventHandler) {
             try {
@@ -223,6 +240,7 @@ export class SettingsManager {
                 // Best-effort cleanup; nothing actionable on failure.
             }
         }
+        this.storageAttached = false;
         this.listeners.clear();
     };
 

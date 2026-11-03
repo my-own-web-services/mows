@@ -168,7 +168,11 @@ const SidebarProvider = React.forwardRef<
       defaultOpen = true,
       open: openProp,
       onOpenChange: setOpenProp,
-      resizable = false,
+      // Sidebars are resizable by default across all MOWS apps — the drag
+      // handle on the trailing edge lets the user pick a comfortable width,
+      // persisted per app. Opt out with `resizable={false}` for a fixed-width
+      // sidebar (e.g. a purely icon-driven rail).
+      resizable = true,
       appearance = `default`,
       defaultWidthPx = SIDEBAR_WIDTH_DEFAULT_PX,
       minWidthPx = SIDEBAR_WIDTH_MIN_PX,
@@ -601,13 +605,25 @@ const Sidebar = React.forwardRef<
               onDoubleClick={handleResizeDoubleClick}
               title={strings.dragToResize}
               className={cn(
-                // The visible bar stays 4px, but an `after:` pseudo widens the
-                // actual pointer/touch hit target to ~16px on each side without
-                // shifting layout (the pseudo is absolutely positioned).
-                `absolute inset-y-0 z-20 w-1 cursor-col-resize bg-transparent transition-colors hover:bg-sidebar-border active:bg-sidebar-border`,
-                `after:absolute after:inset-y-0 after:left-1/2 after:w-4 after:-translate-x-1/2 after:content-['']`,
+                // The handle sits FLUSH INSIDE the sidebar's inner edge — it
+                // never straddles the edge, so nothing (hit area, highlight,
+                // focus ring) overflows the scroll container. The element itself
+                // is the 8px pointer/touch hit target, tucked just inside the
+                // edge (`right-0` for a left sidebar, `left-0` for a right one);
+                // the whole box lives within [edge-8px, edge].
+                `absolute inset-y-0 z-20 w-2 cursor-col-resize`,
+                // The visible 2px line hugs the sidebar edge from the inside:
+                // it hover-/active-highlights via the pseudo, and — being pinned
+                // to the box's edge-facing side (`after:right-0` on the left,
+                // `after:left-0` on the right) with no translate — stays wholly
+                // within the box. No `::before`/translate that could poke out.
+                `after:absolute after:inset-y-0 after:w-[2px] after:bg-transparent after:transition-colors after:content-[''] hover:after:bg-sidebar-border active:after:bg-sidebar-border`,
+                // `ring-inset` keeps the focus ring inside the box too, so even
+                // the a11y focus indicator never overflows the edge.
                 `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset`,
-                side === `left` ? `right-0` : `left-0`,
+                side === `left`
+                  ? `right-0 after:right-0`
+                  : `left-0 after:left-0`,
                 `group-data-[collapsible=offcanvas]:hidden group-data-[collapsible=icon]:hidden`
               )}
             />

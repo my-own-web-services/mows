@@ -57,6 +57,38 @@ export const formatDateTime = (date: Date, options: DateTimeFormatOptions): stri
     return format(date, formatStr);
 };
 
+/** The canonical date-only format used by `<DatePicker>` (ISO calendar date). */
+const DATE_ONLY_FORMAT = `yyyy-MM-dd`;
+
+/**
+ * Returns the date-fns format string for a date-only value (no time part).
+ * Kept as a function (rather than a bare constant) so callers mirror the
+ * `getFormatString` shape and a future locale-aware variant stays drop-in.
+ */
+export const getDateFormatString = (): string => DATE_ONLY_FORMAT;
+
+/** Returns the human-readable placeholder for a date-only field. */
+export const getDatePlaceholder = (): string => DATE_ONLY_FORMAT;
+
+/**
+ * Parses a date-only string (`yyyy-MM-dd`). Returns the parsed Date at local
+ * midnight, or `null` if the text is invalid. `referenceDate` supplies the
+ * fields the format does not (its time-of-day is zeroed here so the result is
+ * a clean calendar day regardless of the reference instant).
+ */
+export const parseDateString = (
+    input: string,
+    referenceDate: Date = new Date()
+): Date | null => {
+    const parsed = parse(input.trim(), DATE_ONLY_FORMAT, referenceDate);
+    if (!isValid(parsed)) return null;
+    parsed.setHours(0, 0, 0, 0);
+    return parsed;
+};
+
+/** Formats a Date into a date-only string (`yyyy-MM-dd`). */
+export const formatDateOnly = (date: Date): string => format(date, DATE_ONLY_FORMAT);
+
 /**
  * Detects the user's locale-preferred time format. Falls back to 24h on error.
  */

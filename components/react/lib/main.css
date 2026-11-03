@@ -20,6 +20,7 @@
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
@@ -74,7 +75,12 @@
     --muted-foreground: oklch(0.556 0 0);
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
+    /* Destructive red darkened from L 0.577 -> 0.51 so the on-red text
+     * (destructive-foreground) clears WCAG AA 4.5:1 in the rest and hover
+     * states (button hover:bg-destructive/90, badge hover:bg-destructive/80).
+     * The old value measured 4.56:1 at rest and dipped below 4.5:1 on hover. */
+    --destructive: oklch(0.51 0.245 27.325);
+    --destructive-foreground: oklch(0.985 0 0);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
@@ -110,7 +116,10 @@
     --muted-foreground: oklch(0.71 0 0);
     --accent: oklch(0.3 0 0);
     --accent-foreground: oklch(0.97 0 0);
-    --destructive: oklch(0.62 0.19 22.23);
+    /* Darkened L 0.62 -> 0.575 so on-red text clears WCAG AA 4.5:1
+     * (was 3.83:1). Keeps a vivid red that reads on the dark surface. */
+    --destructive: oklch(0.575 0.2 22.23);
+    --destructive-foreground: oklch(0.985 0 0);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.5 0 0);
@@ -157,7 +166,10 @@
     --muted-foreground: oklch(0.45 0 0);
     --accent: oklch(1 0 0 / 75%);
     --accent-foreground: oklch(0.2 0 0);
-    --destructive: oklch(0.6 0.22 25);
+    /* Darkened L 0.6 -> 0.53 so on-red text clears WCAG AA 4.5:1 at rest
+     * and on the /80 badge-hover tint (was 4.22:1). */
+    --destructive: oklch(0.53 0.22 25);
+    --destructive-foreground: oklch(0.985 0 0);
     --border: oklch(0.5 0 0 / 22%);
     --input: oklch(0.5 0 0 / 22%);
     --ring: oklch(0.4 0 0 / 60%);
@@ -195,7 +207,10 @@
     --muted-foreground: oklch(0.78 0 0);
     --accent: oklch(0.45 0 0 / 70%);
     --accent-foreground: oklch(0.98 0 0);
-    --destructive: oklch(0.7 0.2 22);
+    /* Darkened L 0.7 -> 0.575 so on-red text clears WCAG AA 4.5:1
+     * (was the worst offender at 2.86:1). */
+    --destructive: oklch(0.575 0.21 22);
+    --destructive-foreground: oklch(0.985 0 0);
     --border: oklch(1 0 0 / 22%);
     --input: oklch(1 0 0 / 22%);
     --ring: oklch(0.78 0 0 / 60%);

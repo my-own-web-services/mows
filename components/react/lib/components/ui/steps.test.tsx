@@ -273,6 +273,149 @@ describe(`Steps`, () => {
         expect(container.querySelector(`svg[data-loading]`)).toBeNull();
     });
 
+    it(`the current (active) marker has no colour break — both its connectors are muted`, () => {
+        // This is the reported bug: on the active step the incoming line was
+        // primary and the outgoing line muted, so the spinning marker sat on a
+        // half-white/half-grey line. The active marker must now be uniform: the
+        // primary progress run ends one marker EARLIER (at the last completed
+        // step), so both sides of the current marker are muted. Assert this for
+        // the current step at every interior index so the fix is not
+        // index-specific.
+        const isPrimary = (el: Element | null) =>
+            el ? /bg-primary/.test(el.className) : null;
+        for (const current of [1, 2]) {
+            const { container, unmount } = render(
+                <Steps current={current}>
+                    <Step title={`One`} />
+                    <Step title={`Two`} />
+                    <Step title={`Three`} />
+                    <Step title={`Four`} />
+                </Steps>
+            );
+            const li = container.querySelectorAll(`li`)[current]!;
+            expect(li).toHaveAttribute(`data-status`, `current`);
+            expect(isPrimary(li.querySelector(`[data-connector="before"]`))).toBe(
+                false
+            );
+            expect(isPrimary(li.querySelector(`[data-connector="after"]`))).toBe(
+                false
+            );
+            unmount();
+        }
+    });
+
+    it(`horizontal segment between two markers is a single colour (both half-spans agree)`, () => {
+        // The segment between step i and step i+1 is after(i) + before(i+1).
+        // For an unbroken line the two must match on every adjacent pair.
+        render(
+            <Steps current={2}>
+                <Step title={`One`} />
+                <Step title={`Two`} />
+                <Step title={`Three`} />
+                <Step title={`Four`} />
+            </Steps>
+        );
+        const items = screen.getAllByRole(`listitem`);
+        const isPrimary = (el: Element | null) =>
+            el ? /bg-primary/.test(el.className) : null;
+        for (let i = 0; i < items.length - 1; i++) {
+            const after = isPrimary(items[i]!.querySelector(`[data-connector="after"]`));
+            const before = isPrimary(
+                items[i + 1]!.querySelector(`[data-connector="before"]`)
+            );
+            expect(after).toBe(before);
+        }
+    });
+
+    it(`horizontal: primary connector run covers only fully-completed segments and stops before the current marker`, () => {
+        // current=2 → steps 0,1 completed, step 2 current. The traversed
+        // (primary) line is the single segment 0→1 (both completed). The 1→2
+        // segment (into the current marker) is muted, and the current marker
+        // itself has no primary connector on either side.
+        render(
+            <Steps current={2}>
+                <Step title={`One`} />
+                <Step title={`Two`} />
+                <Step title={`Three`} />
+                <Step title={`Four`} />
+            </Steps>
+        );
+        const items = screen.getAllByRole(`listitem`);
+        const cls = (li: Element, side: string) =>
+            li.querySelector(`[data-connector="${side}"]`)?.className ?? ``;
+        // Segment 0→1: both halves primary.
+        expect(cls(items[0]!, `after`)).toMatch(/bg-primary/);
+        expect(cls(items[1]!, `before`)).toMatch(/bg-primary/);
+        // Segment 1→2 (into current): both halves muted — no partial fill.
+        expect(cls(items[1]!, `after`)).toMatch(/bg-border/);
+        expect(cls(items[2]!, `before`)).toMatch(/bg-border/);
+        // Current marker (step 2) has muted connectors on both sides.
+        expect(cls(items[2]!, `after`)).toMatch(/bg-border/);
+    });
+
+    it(`selection mode keeps every connector muted (no primary progress line)`, () => {
+        render(
+            <Steps current={2} mode={`selection`}>
+                <Step title={`One`} />
+                <Step title={`Two`} />
+                <Step title={`Three`} />
+            </Steps>
+        );
+        const connectors = document.querySelectorAll(`[data-connector]`);
+        expect(connectors.length).toBeGreaterThan(0);
+        for (const c of connectors) {
+            expect(c.className).toMatch(/bg-border/);
+            expect(c.className).not.toMatch(/bg-primary/);
+        }
+    });
+
+    it(`vertical connector is primary only between two completed steps, muted into the current marker`, () => {
+        render(
+            <Steps orientation={`vertical`} current={2}>
+                <Step title={`One`} />
+                <Step title={`Two`} />
+                <Step title={`Three`} />
+                <Step title={`Four`} />
+            </Steps>
+        );
+        const items = screen.getAllByRole(`listitem`);
+        // Vertical connector is the w-px span in each step's indicator column.
+        const conn = (li: Element) => li.querySelector(`span[class*="w-px"]`);
+        // 0→1 (both completed): primary.
+        expect(conn(items[0]!)?.className).toMatch(/bg-primary/);
+        // 1→2 (into current): muted — no primary bleeding into the active step.
+        expect(conn(items[1]!)?.className).toMatch(/bg-border/);
+        // 2→3 (current→upcoming): muted.
+        expect(conn(items[2]!)?.className).toMatch(/bg-border/);
+    });
+
+    it(`loading marker slot reserves the ring's 36px box so an overflow ancestor cannot clip it`, () => {
+        // The clipping bug: the wrapper hugged the 28px indicator, so the 36px
+        // ring poked past it into any ancestor's overflow-clip region. The
+        // wrapper must be sized to the ring (h-9 w-9 = 36px) and the ring must
+        // fill it (inset-0), so the ring lives inside the slot's own layout box.
+        const { container } = render(
+            <Steps current={0}>
+                <Step title={`Upload`} loading />
+                <Step title={`Done`} />
+            </Steps>
+        );
+        const progressbar = screen.getByRole(`progressbar`);
+        // Slot reserves the full ring footprint, not just the 28px indicator.
+        expect(progressbar.className).toMatch(/h-9/);
+        expect(progressbar.className).toMatch(/w-9/);
+        // Ring fills the slot instead of bleeding 4px past it (`-inset-1`).
+        const ring = container.querySelector(`svg[data-loading]`)!;
+        expect(ring.getAttribute(`class`) ?? ``).toMatch(/inset-0/);
+        expect(ring.getAttribute(`class`) ?? ``).not.toMatch(/-inset-1/);
+        // The 28px indicator circle is still present and centred in the slot.
+        const indicator = progressbar.querySelector(`span[data-status]`)!;
+        expect(indicator.className).toMatch(/h-7/);
+        expect(indicator.className).toMatch(/w-7/);
+        expect(progressbar.className).toMatch(/items-center/);
+        expect(progressbar.className).toMatch(/justify-center/);
+    });
+
     it(`throws when <Step> is rendered outside <Steps>`, () => {
         const spy = vi.spyOn(console, `error`).mockImplementation(() => undefined);
         expect(() => render(<Step title={`Orphan`} />)).toThrow(

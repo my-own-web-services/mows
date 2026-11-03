@@ -918,6 +918,105 @@ describe(`Chat bubbles layout`, () => {
         expect(container.querySelector(`[data-message-id="v1"]`)!.contains(transcript)).toBe(true);
     });
 
+    it(`tucks the reaction strip into the bubble's corner (Signal-style overlap)`, () => {
+        const withReactions: ChatMessage[] = [
+            makeMessage({
+                id: `mine`,
+                authorId: `alice`,
+                body: `mine`,
+                reactions: [{ emoji: `🎉`, userIds: [`bob`] }]
+            }),
+            makeMessage({
+                id: `theirs`,
+                authorId: `bob`,
+                body: `theirs`,
+                createdAt: baseTime + 1000,
+                reactions: [{ emoji: `👍`, userIds: [`alice`] }]
+            })
+        ];
+        const { container } = render(
+            <Chat
+                messages={withReactions}
+                users={USERS}
+                currentUserId={`alice`}
+                layout={`bubbles`}
+            />
+        );
+        const mineStrip = container
+            .querySelector(`[data-message-id="mine"]`)!
+            .querySelector(`ul`)!;
+        const theirStrip = container
+            .querySelector(`[data-message-id="theirs"]`)!
+            .querySelector(`ul`)!;
+        // Overlap onto the bubble: negative top margin + a stacking context so the
+        // strip paints on top, and no detached `mt-1` row.
+        expect(mineStrip.className).toMatch(/-mt-2\.5/);
+        expect(mineStrip.className).toMatch(/z-10/);
+        expect(mineStrip.className).not.toMatch(/mt-1/);
+        // Corner inset follows ownership: own → trailing (me-2), other → leading.
+        expect(mineStrip.className).toMatch(/me-2/);
+        expect(theirStrip.className).toMatch(/ms-2/);
+        // Each chip gets a background-coloured ring so the overlap reads as
+        // "punched into" the bubble in both themes.
+        const mineChip = mineStrip.querySelector(`[data-chat-action="reaction-toggle"]`)!;
+        expect(mineChip.className).toMatch(/ring-background/);
+        expect(mineChip.className).toMatch(/ring-2/);
+    });
+
+    it(`paints reaction chips with opaque fills (no bubble bleed-through)`, () => {
+        // Overlapping the bubble edge means translucent tints (bg-primary/15,
+        // bg-muted/60) would let the bubble colour shine through the top half of
+        // the chip — fills must be solid color-mix equivalents instead.
+        const withReactions: ChatMessage[] = [
+            makeMessage({
+                id: `mixed`,
+                authorId: `bob`,
+                body: `hi`,
+                reactions: [
+                    { emoji: `👍`, userIds: [`alice`] },
+                    { emoji: `🎉`, userIds: [`bob`] }
+                ]
+            })
+        ];
+        const { container } = render(
+            <Chat
+                messages={withReactions}
+                users={USERS}
+                currentUserId={`alice`}
+                layout={`bubbles`}
+            />
+        );
+        const chips = container.querySelectorAll(`[data-chat-action="reaction-toggle"]`);
+        expect(chips.length).toBe(2);
+        for (const chip of chips) {
+            expect(chip.className).toMatch(/bg-\[color-mix\(/);
+            expect(chip.className).not.toMatch(/bg-primary\/15/);
+            expect(chip.className).not.toMatch(/bg-muted\/60/);
+        }
+    });
+
+    it(`keeps the rows-layout reaction strip detached (no bubble overlap)`, () => {
+        const withReactions: ChatMessage[] = [
+            makeMessage({
+                id: `r1`,
+                authorId: `bob`,
+                body: `row`,
+                reactions: [{ emoji: `🎉`, userIds: [`alice`] }]
+            })
+        ];
+        const { container } = render(
+            <Chat messages={withReactions} users={USERS} currentUserId={`alice`} />
+        );
+        const strip = container.querySelector(`[data-message-id="r1"]`)!.querySelector(`ul`)!;
+        // The default rows layout stays as before: a plain mt-1 row, no overlap /
+        // stacking / corner-inset / ring styling.
+        expect(strip.className).toMatch(/mt-1/);
+        expect(strip.className).not.toMatch(/-mt-2\.5/);
+        expect(strip.className).not.toMatch(/z-10/);
+        const chip = strip.querySelector(`[data-chat-action="reaction-toggle"]`)!;
+        expect(chip.className).not.toMatch(/ring-background/);
+    });
+
     it(`styles the reply preview per ownership inside the bubble`, () => {
         const withReplies: ChatMessage[] = [
             makeMessage({ id: `r0`, authorId: `bob`, body: `original question` }),
@@ -944,5 +1043,432 @@ describe(`Chat bubbles layout`, () => {
         // own reply preview tints against the primary bubble; other against muted.
         expect(mine.querySelector(`[class*="border-primary-foreground"]`)).not.toBeNull();
         expect(theirs.querySelector(`[class*="border-foreground"]`)).not.toBeNull();
+    });
+
+    // Bug fix: on an OWN (primary/brand-coloured) bubble a `text-muted-foreground`
+    // transcript note is grey-on-orange and unreadable. It must switch to an
+    // on-primary token; on other/neutral bubbles it stays the readable grey.
+    it(`styles the transcript "unavailable" note per ownership (readable on the primary bubble)`, () => {
+        const withFailedVoice: ChatMessage[] = [
+            makeMessage({
+                id: `mine`,
+                authorId: `alice`,
+                body: ``,
+                attachments: [
+                    {
+                        id: `a1`,
+                        kind: `voice`,
+                        transcriptStatus: `failed`,
+                        url: `/mine.ogg`,
+                        name: `mine.ogg`
+                    }
+                ]
+            }),
+            makeMessage({
+                id: `theirs`,
+                authorId: `bob`,
+                body: ``,
+                createdAt: baseTime + 1000,
+                attachments: [
+                    {
+                        id: `a2`,
+                        kind: `voice`,
+                        transcriptStatus: `failed`,
+                        url: `/theirs.ogg`,
+                        name: `theirs.ogg`
+                    }
+                ]
+            })
+        ];
+        const { container } = render(
+            <Chat
+                messages={withFailedVoice}
+                users={USERS}
+                currentUserId={`alice`}
+                layout={`bubbles`}
+                strings={{ transcriptUnavailable: `Transkription nicht möglich.` }}
+            />
+        );
+        const mineNote = within(
+            container.querySelector<HTMLElement>(`[data-message-id="mine"]`)!
+        ).getByText(`Transkription nicht möglich.`);
+        const theirNote = within(
+            container.querySelector<HTMLElement>(`[data-message-id="theirs"]`)!
+        ).getByText(`Transkription nicht möglich.`);
+        // Own bubble is primary-tinted → on-primary foreground, never grey.
+        expect(mineNote.className).toMatch(/text-primary-foreground\/70/);
+        expect(mineNote.className).not.toMatch(/text-muted-foreground/);
+        // Other bubble is neutral → keep the muted-but-readable grey.
+        expect(theirNote.className).toMatch(/text-muted-foreground/);
+        expect(theirNote.className).not.toMatch(/text-primary-foreground/);
+    });
+
+    it(`applies the same ownership tone to the pending transcript note`, () => {
+        const withPendingVoice: ChatMessage[] = [
+            makeMessage({
+                id: `mine`,
+                authorId: `alice`,
+                body: ``,
+                attachments: [
+                    {
+                        id: `a1`,
+                        kind: `voice`,
+                        transcriptStatus: `pending`,
+                        url: `/mine.ogg`,
+                        name: `mine.ogg`
+                    }
+                ]
+            })
+        ];
+        const { container } = render(
+            <Chat
+                messages={withPendingVoice}
+                users={USERS}
+                currentUserId={`alice`}
+                layout={`bubbles`}
+                strings={{ transcribing: `Transkription läuft …` }}
+            />
+        );
+        const note = within(
+            container.querySelector<HTMLElement>(`[data-message-id="mine"]`)!
+        ).getByText(`Transkription läuft …`);
+        expect(note.className).toMatch(/text-primary-foreground\/70/);
+        expect(note.className).not.toMatch(/text-muted-foreground/);
+    });
+
+    it(`keeps the transcript note grey in the rows layout (no on-primary override)`, () => {
+        const withFailedVoice: ChatMessage[] = [
+            makeMessage({
+                id: `mine`,
+                authorId: `alice`,
+                body: ``,
+                attachments: [
+                    {
+                        id: `a1`,
+                        kind: `voice`,
+                        transcriptStatus: `failed`,
+                        url: `/mine.ogg`,
+                        name: `mine.ogg`
+                    }
+                ]
+            })
+        ];
+        // No `layout` → rows: even an own message keeps the muted grey (there is
+        // no primary bubble background to fight for contrast against).
+        const { container } = render(
+            <Chat
+                messages={withFailedVoice}
+                users={USERS}
+                currentUserId={`alice`}
+                strings={{ transcriptUnavailable: `Transkription nicht möglich.` }}
+            />
+        );
+        const note = within(
+            container.querySelector<HTMLElement>(`[data-message-id="mine"]`)!
+        ).getByText(`Transkription nicht möglich.`);
+        expect(note.className).toMatch(/text-muted-foreground/);
+        expect(note.className).not.toMatch(/text-primary-foreground/);
+    });
+
+    // Bug fix: an image with an unusual aspect ratio must FILL the bubble width
+    // (no right-side whitespace strip). Percentage max-widths are IGNORED during
+    // intrinsic (shrink-to-fit) sizing, so the fix is: the image button spans the
+    // bubble (w-full), the img sizes itself (w-auto, max-w-full, max-h-80), and
+    // an explicit aspect-ratio set on load transfers the max-h cap into the
+    // intrinsic width so the w-fit bubble hugs the DRAWN image size.
+    it(`makes an image attachment fill the bubble width (no right-side gap)`, () => {
+        const withImage: ChatMessage[] = [
+            makeMessage({
+                id: `img1`,
+                authorId: `alice`,
+                body: ``,
+                attachments: [
+                    { id: `a1`, kind: `image`, url: `/wide.png`, name: `wide.png` }
+                ]
+            })
+        ];
+        const { container } = render(
+            <Chat messages={withImage} users={USERS} currentUserId={`alice`} layout={`bubbles`} />
+        );
+        const button = container.querySelector<HTMLElement>(
+            `[data-chat-action="attachment-image"]`
+        )!;
+        // In bubbles the button spans the bubble width (w-full), clamped by max-w-full.
+        // `(?<!-)` so `max-w-full` (a substring) doesn't satisfy the `w-full` check.
+        expect(button.className).toMatch(/(?<!-)\bw-full\b/);
+        expect(button.className).toMatch(/max-w-full/);
+        expect(button.className).not.toMatch(/\bw-fit\b/);
+        const img = button.querySelector(`img`)!;
+        // The image sizes itself (w-auto) within the bubble (max-w-full) and the
+        // height cap (max-h-80); object-contain scales rather than crops. The
+        // percentage-min() max-width is gone — it broke intrinsic sizing.
+        expect(img.className).toMatch(/\bw-auto\b/);
+        expect(img.className).toMatch(/max-w-full/);
+        expect(img.className).toMatch(/max-h-80/);
+        expect(img.className).toMatch(/object-contain/);
+        expect(img.className).toMatch(/h-auto/);
+        expect(img.className).not.toMatch(/object-cover/);
+        expect(img.className).not.toMatch(/max-w-\[min/);
+        // On load, the natural dimensions become an explicit aspect-ratio so the
+        // max-h cap transfers into the intrinsic width (bubble hugs drawn size).
+        Object.defineProperty(img, `naturalWidth`, { value: 1200, configurable: true });
+        Object.defineProperty(img, `naturalHeight`, { value: 800, configurable: true });
+        fireEvent.load(img);
+        expect(img.style.aspectRatio).toBe(`1200 / 800`);
+    });
+
+    // Signal behaviour: the image drives the bubble width; a caption must not
+    // widen the bubble past the image (w-0 kills its intrinsic contribution,
+    // min-w-full stretches it back to the image-driven width so it wraps).
+    it(`wraps the caption within the image-driven bubble width`, () => {
+        const withCaption: ChatMessage[] = [
+            makeMessage({
+                id: `cap1`,
+                authorId: `alice`,
+                body: `a rather long caption that would otherwise widen the bubble`,
+                attachments: [
+                    { id: `a1`, kind: `image`, url: `/wide.png`, name: `wide.png` }
+                ]
+            }),
+            makeMessage({
+                id: `plain1`,
+                authorId: `alice`,
+                body: `plain text message`,
+                createdAt: baseTime + 1000
+            })
+        ];
+        const { container } = render(
+            <Chat messages={withCaption} users={USERS} currentUserId={`alice`} layout={`bubbles`} />
+        );
+        const caption = within(
+            container.querySelector<HTMLElement>(`[data-message-id="cap1"]`)!
+        ).getByText(/rather long caption/);
+        expect(caption.className).toMatch(/\bw-0\b/);
+        expect(caption.className).toMatch(/min-w-full/);
+        // A text-only bubble keeps its normal text-driven sizing.
+        const plain = within(
+            container.querySelector<HTMLElement>(`[data-message-id="plain1"]`)!
+        ).getByText(`plain text message`);
+        expect(plain.className).not.toMatch(/\bw-0\b/);
+        expect(plain.className).not.toMatch(/min-w-full/);
+    });
+
+    // Rows layout must be unchanged: w-fit thumbnail with the original fixed
+    // thumbnail box (object-cover crop, 20rem cap) and no aspect-ratio wiring.
+    it(`keeps the rows-layout image thumbnail unchanged (w-fit, original box)`, () => {
+        const withImage: ChatMessage[] = [
+            makeMessage({
+                id: `img1`,
+                authorId: `alice`,
+                body: ``,
+                attachments: [
+                    { id: `a1`, kind: `image`, url: `/wide.png`, name: `wide.png` }
+                ]
+            })
+        ];
+        const { container } = render(
+            <Chat messages={withImage} users={USERS} currentUserId={`alice`} />
+        );
+        const button = container.querySelector<HTMLElement>(
+            `[data-chat-action="attachment-image"]`
+        )!;
+        expect(button.className).toMatch(/\bw-fit\b/);
+        // `(?<!-)` so `max-w-full` (a substring) doesn't falsely match `w-full`.
+        expect(button.className).not.toMatch(/(?<!-)\bw-full\b/);
+        const img = button.querySelector(`img`)!;
+        expect(img.className).toMatch(/object-cover/);
+        expect(img.className).toMatch(/max-h-60/);
+        expect(img.className).toMatch(/max-w-\[min\(20rem,100%\)\]/);
+        // No aspect-ratio handler in rows: a load event leaves the style alone.
+        Object.defineProperty(img, `naturalWidth`, { value: 1200, configurable: true });
+        Object.defineProperty(img, `naturalHeight`, { value: 800, configurable: true });
+        fireEvent.load(img);
+        expect(img.style.aspectRatio).toBe(``);
+    });
+
+    // Image avatars: when a ChatUser carries an avatarUrl and showAvatars is on,
+    // the author avatar renders that image (cropped to the circle) instead of the
+    // initial. Only the non-own author gets an avatar in the bubbles layout.
+    const AVATAR_USERS: Record<string, ChatUser> = {
+        alice: { id: `alice`, name: `Alice`, avatarUrl: `/api/staff/1/avatar` },
+        bob: { id: `bob`, name: `Bob`, avatarUrl: `/api/customers/2/avatar` }
+    };
+
+    it(`renders an image avatar for the other author when showAvatars + avatarUrl are set (bubbles)`, () => {
+        const messages: ChatMessage[] = [
+            makeMessage({ id: `m1`, authorId: `bob`, body: `hi from bob` })
+        ];
+        render(
+            <Chat
+                messages={messages}
+                users={AVATAR_USERS}
+                currentUserId={`alice`}
+                showAvatars
+                layout={`bubbles`}
+            />
+        );
+        // The avatar image is keyed by the author's name (alt).
+        const img = screen.getByAltText(`Bob`);
+        expect(img.tagName).toBe(`IMG`);
+        expect(img).toHaveAttribute(`src`, `/api/customers/2/avatar`);
+        expect(img.className).toMatch(/object-cover/);
+    });
+
+    it(`does not render an avatar for own messages in the bubbles layout`, () => {
+        const messages: ChatMessage[] = [
+            makeMessage({ id: `m1`, authorId: `alice`, body: `mine` })
+        ];
+        render(
+            <Chat
+                messages={messages}
+                users={AVATAR_USERS}
+                currentUserId={`alice`}
+                showAvatars
+                layout={`bubbles`}
+            />
+        );
+        // Own bubbles are right-aligned without an avatar → no Alice image.
+        expect(screen.queryByAltText(`Alice`)).toBeNull();
+    });
+
+    it(`renders image avatars for every author in the rows layout`, () => {
+        const messages: ChatMessage[] = [
+            makeMessage({ id: `m1`, authorId: `alice`, body: `mine` }),
+            makeMessage({ id: `m2`, authorId: `bob`, body: `theirs`, createdAt: baseTime + 60_000 })
+        ];
+        render(
+            <Chat
+                messages={messages}
+                users={AVATAR_USERS}
+                currentUserId={`alice`}
+                showAvatars
+                layout={`rows`}
+            />
+        );
+        // rows layout shows an avatar for both the own and the other author.
+        expect(screen.getByAltText(`Alice`)).toHaveAttribute(`src`, `/api/staff/1/avatar`);
+        expect(screen.getByAltText(`Bob`)).toHaveAttribute(`src`, `/api/customers/2/avatar`);
+    });
+
+    it(`falls back to the initial when a user has no avatarUrl`, () => {
+        const messages: ChatMessage[] = [
+            makeMessage({ id: `m1`, authorId: `carol`, body: `no picture` })
+        ];
+        const { container } = render(
+            <Chat
+                messages={messages}
+                users={USERS}
+                currentUserId={`alice`}
+                showAvatars
+                layout={`bubbles`}
+            />
+        );
+        // No image avatar; the initial "C" renders instead.
+        expect(screen.queryByAltText(`Carol`)).toBeNull();
+        expect(within(container).getByText(`C`)).toBeInTheDocument();
+    });
+});
+
+// TODO 19 — composer hint visibility control (flush footer alignment).
+describe(`Chat — composer hint control`, () => {
+    it(`shows the visible hint line by default`, () => {
+        render(<Chat messages={[]} users={USERS} currentUserId={`alice`} onSend={vi.fn()} />);
+        const hint = screen.getByTestId(`chat-composer-hint`);
+        expect(hint).toBeInTheDocument();
+        // Visible → NOT screen-reader-only.
+        expect(hint.className).not.toContain(`sr-only`);
+        expect(hint).toHaveTextContent(/Enter to send/i);
+    });
+
+    it(`hides the hint from the visible layout when showComposerHint is false, keeping it accessible`, () => {
+        render(
+            <Chat
+                messages={[]}
+                users={USERS}
+                currentUserId={`alice`}
+                onSend={vi.fn()}
+                showComposerHint={false}
+            />
+        );
+        // The hint text stays in the DOM (aria-describedby target) but sr-only so
+        // it contributes no layout height — that is what lets the composer sit
+        // flush with a neighbouring footer.
+        const hint = screen.getByTestId(`chat-composer-hint`);
+        expect(hint).toBeInTheDocument();
+        expect(hint.className).toContain(`sr-only`);
+        // Keyboard behaviour is still exposed on the textarea itself.
+        const textarea = screen.getByTestId(`chat-composer-input`);
+        expect(textarea).toHaveAttribute(`aria-keyshortcuts`, `Enter Shift+Enter`);
+        expect(textarea).toHaveAttribute(`aria-describedby`, hint.id);
+    });
+
+    it(`keeps the character counter visible even when the hint is hidden`, () => {
+        render(
+            <Chat
+                messages={[]}
+                users={USERS}
+                currentUserId={`alice`}
+                onSend={vi.fn()}
+                showComposerHint={false}
+                maxBodyLength={100}
+            />
+        );
+        // Counter must not disappear with the hint — an active input limit stays
+        // visible.
+        const counter = screen.getByTestId(`chat-composer-counter`);
+        expect(counter).toBeInTheDocument();
+        expect(counter).toHaveTextContent(`0 / 100`);
+        // The hint text is still sr-only, not shown.
+        expect(screen.getByTestId(`chat-composer-hint`).className).toContain(`sr-only`);
+    });
+});
+
+describe(`Chat — composer row alignment`, () => {
+    // The composer row is `items-end` so the buttons stay next to the LAST line
+    // once the textarea grows. That only reads as one line when the buttons are
+    // exactly as tall as the single-line field: with `icon` (36px) against a
+    // `min-h-[40px]` field they sat flush at the bottom and 4px lower at the
+    // top, putting their centre 2px below the field's — the row looked like it
+    // had less air below than above.
+    //
+    // jsdom computes no layout, so this asserts the classes that produce the
+    // heights. The rendered geometry is covered downstream by the consuming
+    // app's browser test (firstdorsal-web, e2e/portal-layout.spec.ts).
+    it(`sizes every composer button to the single-line height of the input`, () => {
+        render(
+            <Chat
+                messages={[]}
+                users={USERS}
+                currentUserId={`alice`}
+                onSend={vi.fn()}
+                enableAttachments
+                enableVoice
+                enableEmojiPicker
+            />
+        );
+
+        const input = screen.getByTestId(`chat-composer-input`);
+        expect(input.className, `the single-line height the buttons match`).toContain(
+            `min-h-[40px]`
+        );
+
+        // `size-10` is 40px — the `icon-lg` variant. `h-9 w-9` (the `icon`
+        // variant) would be 36px and put the row out of alignment again.
+        for (const testId of [
+            `chat-composer-attach`,
+            `chat-composer-record`,
+            `chat-composer-emoji`,
+            `chat-composer-send`
+        ]) {
+            const button = screen.queryByTestId(testId);
+            if (!button) continue;
+            expect(
+                button.className,
+                `${testId} must be 40px tall to sit on the input's line`
+            ).toContain(`size-10`);
+            expect(button.className, `${testId} still carries the 36px icon size`).not.toContain(
+                `h-9`
+            );
+        }
     });
 });

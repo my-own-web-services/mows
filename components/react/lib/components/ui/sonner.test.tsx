@@ -13,7 +13,7 @@ import { ActionManager } from "../../lib/mowsContext/ActionManager";
 import { HotkeyManager } from "../../lib/mowsContext/HotkeyManager";
 import { defaultCodeEditorSettings } from "../../lib/mowsContext/MowsContext";
 import { defaultCodeThemes } from "../../lib/codeThemes";
-import { Toaster } from "./sonner";
+import { Toaster, toast as reExportedToast } from "./sonner";
 
 interface BuildOpts {
     readonly toastSettings?: MowsToastSettings;
@@ -132,5 +132,16 @@ describe(`Toaster`, () => {
         render(<Toaster />);
         toast(`hello-from-no-provider`);
         await screen.findByText(`hello-from-no-provider`);
+    });
+
+    it(`re-exports the SAME sonner \`toast\` that the Toaster renders`, async () => {
+        // App code must import \`toast\` from this module (not a separately
+        // resolved copy of sonner) for notifications to reach the mounted
+        // Toaster. Assert the re-exported \`toast\` actually paints in the host —
+        // and that it is literally the same function sonner exports.
+        expect(reExportedToast).toBe(toast);
+        render(<Toaster />);
+        reExportedToast(`hello-from-reexport`);
+        await screen.findByText(`hello-from-reexport`);
     });
 });

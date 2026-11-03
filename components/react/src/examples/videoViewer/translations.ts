@@ -17,6 +17,11 @@ export interface VideoViewerTranslation {
   hls: { title: string; description: string };
   chapters: { title: string; description: string };
   controls: { title: string; description: string };
+  gestures: { title: string; description: string };
+  swipeFullscreen: { title: string; description: string };
+  persistentProgress: { title: string; description: string };
+  autoplayNext: { title: string; description: string };
+  playerActions: { title: string; description: string };
   doc: {
     installation: {
       title: string;
@@ -35,6 +40,11 @@ export interface VideoViewerTranslation {
       hls: { title: string; description: string };
       chapters: { title: string; description: string };
       controls: { title: string; description: string };
+      gestures: { title: string; description: string };
+      swipeFullscreen: { title: string; description: string };
+      persistentProgress: { title: string; description: string };
+      autoplayNext: { title: string; description: string };
+      playerActions: { title: string; description: string };
     };
     definedBehaviour: {
       title: string;
@@ -50,6 +60,18 @@ export interface VideoViewerTranslation {
         cleansUpOnUnmount: string;
         keyboardTogglePlay: string;
         keyboardModifierGuard: string;
+        gestureSingleTapToggle: string;
+        gestureDoubleTapAccumulate: string;
+        gestureBurstResetWindow: string;
+        gestureSeekKeepsControlsHidden: string;
+        persistentProgressReveal: string;
+        persistentProgressSyncsBuffered: string;
+        swipeFullscreenEnterLandscape: string;
+        swipeFullscreenExitOwnOnly: string;
+        autoplaySwitchOnlyWithCallback: string;
+        autoplayControlledRoundtrip: string;
+        onEndedFires: string;
+        actionsSlotRendered: string;
       };
     };
     rtl: { title: string; body: string };
@@ -77,6 +99,26 @@ export const videoViewerEn: VideoViewerTranslation = {
   controls: {
     title: `Controls showcase`,
     description: `Switch between progressive, DASH, and HLS sources to exercise every control. Move the pointer to keep the bar visible; tab into the player and press space, arrows, m, f, p, or c to use the keyboard shortcuts. The playback-rate popover hosts both a continuous slider (0.25× – 3×) and preset chips.`,
+  },
+  gestures: {
+    title: `Touch gestures`,
+    description: `Mobile-style gesture layer. A single tap toggles the controls after a short disambiguation delay; double-tapping the left or right third seeks ∓10 s, and rapid consecutive taps stack up (+10 s, +20 s, +30 s …) with an ephemeral indicator on the tapped side until you pause for a moment. Works while paused and never fights the auto-hide timer.`,
+  },
+  swipeFullscreen: {
+    title: `Swipe fullscreen`,
+    description: `Vertical touch swipes drive fullscreen: swipe up to enter fullscreen (with a best-effort landscape lock via the Screen Orientation API where supported) and swipe down inside this player's fullscreen to return to the page. Mouse pointers are unaffected — desktop behaviour stays exactly as before.`,
+  },
+  persistentProgress: {
+    title: `Persistent progress`,
+    description: `A slim floating bar with position and buffered extent that stays visible even when the full control bar has auto-hidden. Tap it to reveal the controls — the interactive seek row then takes over until they hide again.`,
+  },
+  autoplayNext: {
+    title: `Autoplay next`,
+    description: `<VideoViewer> renders an autoplay switch in the control cluster only when you hand it an onAutoplayNextChange callback; state is controlled via the autoplayNext prop, so persistence is yours — flip it here and watch it round-trip through parent state.`,
+  },
+  playerActions: {
+    title: `Actions slot`,
+    description: `The actions prop injects extra icon buttons at the head of the top-right control cluster. This demo adds a media-info button toggling a consumer-rendered overlay — the same integration point Sharkfin uses for its metadata panel.`,
   },
   doc: {
     installation: {
@@ -117,6 +159,26 @@ export const videoViewerEn: VideoViewerTranslation = {
         title: `Controls showcase`,
         description: `Cycle between progressive, DASH, and HLS sources to exercise every control + keyboard shortcut. The playback-rate popover hosts a continuous slider (0.25× – 3×) alongside preset chips.`,
       },
+      gestures: {
+        title: `Touch gestures`,
+        description: `Enable <VideoViewer gestures> on a touch device: tap toggles the controls (delayed so double-taps can be disambiguated), double-tap the outer thirds to seek ±10 s in 10 s steps with an ephemeral indicator that accumulates while you keep tapping.`,
+      },
+      swipeFullscreen: {
+        title: `Swipe fullscreen`,
+        description: `<VideoViewer swipeFullscreen> maps vertical touch swipes to fullscreen: up enters it and attempts a landscape lock where the Screen Orientation API supports it, down inside this player's fullscreen leaves it. Mouse interaction is untouched.`,
+      },
+      persistentProgress: {
+        title: `Persistent progress`,
+        description: `<VideoViewer persistentProgress> docks a slim position + buffered bar above the bottom edge that survives control auto-hide; tapping it reveals the full interactive controls.`,
+      },
+      autoplayNext: {
+        title: `Autoplay next`,
+        description: `The autoplay switch appears only when an onAutoplayNextChange callback is provided; the autoplayNext prop stays the source of truth so the parent can persist it server-side.`,
+      },
+      playerActions: {
+        title: `Actions slot`,
+        description: `Pass any ReactNode to actions — library buttons, tooltips, menus — and it renders at the head of the top-right cluster next to quality, captions and fullscreen.`,
+      },
     },
     definedBehaviour: {
       title: `Defined behaviour`,
@@ -132,6 +194,18 @@ export const videoViewerEn: VideoViewerTranslation = {
         cleansUpOnUnmount: `Unmounting calls Player.destroy() exactly once.`,
         keyboardTogglePlay: `Space and k toggle play / pause on the focused player.`,
         keyboardModifierGuard: `Keyboard shortcuts ignore modifier-combined presses so browser shortcuts (Cmd+F, Ctrl+R, …) keep working.`,
+        gestureSingleTapToggle: `With gestures enabled, a single touch tap toggles control visibility only after the ~250 ms double-tap disambiguation delay.`,
+        gestureDoubleTapAccumulate: `Consecutive double-taps on an outer third accumulate ±10 s per tap (10/20/30…) with an ephemeral indicator on the tapped side, and work while paused.`,
+        gestureBurstResetWindow: `The accumulation burst resets once no tap arrived within the ~800 ms reset window — the next double-tap starts from a single step again.`,
+        gestureSeekKeepsControlsHidden: `Gesture seeks neither show nor re-arm the 2.5 s auto-hide timer; only a deliberate single-tap toggle changes control visibility.`,
+        persistentProgressReveal: `Tapping the collapsed persistent progress bar reveals the full controls; the slim bar itself stays visible only while playback runs with controls hidden.`,
+        persistentProgressSyncsBuffered: `The persistent progress bar tracks both played position and buffered extent from timeupdate / progress events.`,
+        swipeFullscreenEnterLandscape: `Swiping up on a touch surface enters fullscreen and attempts a landscape lock where the Screen Orientation API supports it.`,
+        swipeFullscreenExitOwnOnly: `Swiping down exits fullscreen only when THIS player owns the fullscreen session, releasing the orientation lock.`,
+        autoplaySwitchOnlyWithCallback: `The autoplay-next switch renders only when an onAutoplayNextChange callback is provided, even if autoplayNext is set.`,
+        autoplayControlledRoundtrip: `The autoplay switch is fully controlled: toggling reports the requested state through the callback and the rendered state follows the autoplayNext prop.`,
+        onEndedFires: `The onEnded callback fires when the underlying video fires its ended event.`,
+        actionsSlotRendered: `Nodes passed to actions render inside the top-right control cluster of the toolbar.`,
       },
     },
     rtl: {
@@ -165,6 +239,26 @@ export const videoViewerDe: VideoViewerTranslation = {
   controls: {
     title: `Steuerungs-Showcase`,
     description: `Wechsle zwischen progressiver, DASH- und HLS-Quelle, um alle Bedienelemente auszuprobieren. Bewege den Zeiger, damit die Leiste sichtbar bleibt; fokussiere den Player und drücke Leertaste, Pfeiltasten, m, f, p oder c für die Tastaturkürzel. Das Wiedergaberate-Popover bietet sowohl einen stufenlosen Schieberegler (0,25× – 3×) als auch Voreinstellungen.`,
+  },
+  gestures: {
+    title: `Touch-Gesten`,
+    description: `Mobile Gestenschicht: Ein einzelner Tipp blendet die Steuerung nach einer kurzen Unterscheidungspause ein bzw. aus; Doppeltippen auf dem linken oder rechten Drittel springt ∓10 s, und schnelle Folge-Tipps stapeln sich (+10 s, +20 s, +30 s …) mit einem flüchtigen Indikator auf der getippten Seite, bis du kurz innehältst. Funktioniert auch pausiert und kollidiert nie mit dem Auto-Hide-Timer.`,
+  },
+  swipeFullscreen: {
+    title: `Wisch-Vollbild`,
+    description: `Vertikale Touch-Wischgesten steuern das Vollbild: nach oben wischen aktiviert es (mit best-effort Landschaftssperre über die Screen Orientation API, wo unterstützt), nach unten wischen verlässt das Vollbild dieses Players wieder zur Seite. Mauszeiger bleiben unberührt — Desktop-Verhalten bleibt exakt wie zuvor.`,
+  },
+  persistentProgress: {
+    title: `Persistente Fortschrittsleiste`,
+    description: `Eine schmale schwebende Leiste mit Position und Pufferstand, die sichtbar bleibt, obwohl die volle Steuerleiste ausgeblendet ist. Antippen zeigt die Steuerung — die interaktive Seek-Zeile übernimmt dann, bis sie sich wieder versteckt.`,
+  },
+  autoplayNext: {
+    title: `Autoplay next`,
+    description: `<VideoViewer> rendert einen Autoplay-Schalter in der Steuergruppe nur, wenn du einen onAutoplayNextChange-Callback übergibst; der Zustand wird über die autoplayNext-Prop gesteuert, Persistenz ist also deine Sache — hier umschalten und den Round-trip durch den Elternzustand beobachten.`,
+  },
+  playerActions: {
+    title: `Actions-Slot`,
+    description: `Die actions-Prop injiziert zusätzliche Icon-Buttons am Kopf der rechtsbündigen Steuergruppe. Diese Demo ergänzt einen Medien-Info-Button mit einem vom Consumer gerenderten Overlay — derselbe Integrationspunkt, den Sharkfin für sein Metadaten-Panel nutzt.`,
   },
   doc: {
     installation: {
@@ -205,6 +299,26 @@ export const videoViewerDe: VideoViewerTranslation = {
         title: `Steuerungs-Showcase`,
         description: `Wechsle zwischen progressiver, DASH- und HLS-Quelle, um alle Bedienelemente und Tastaturkürzel auszuprobieren. Das Wiedergaberate-Popover bietet sowohl einen stufenlosen Schieberegler (0,25× – 3×) als auch Voreinstellungen.`,
       },
+      gestures: {
+        title: `Touch-Gesten`,
+        description: `Aktiviere <VideoViewer gestures> auf einem Touch-Gerät: Tippen blendet die Steuerung um (verzögert, damit Doppeltipps unterscheidbar bleiben), Doppeltipp auf die äußeren Drittel springt ±10 s in 10-s-Schritten mit flüchtigem Indikator, der sich beim Weitertippen aufsummiert.`,
+      },
+      swipeFullscreen: {
+        title: `Wisch-Vollbild`,
+        description: `<VideoViewer swipeFullscreen> bildet vertikale Touch-Wischer auf Vollbild ab: nach oben aktiviert es Vollbild inklusive best-effort Landschaftssperre, wo die Screen Orientation API das unterstützt; nach unten im Vollbild dieses Players verlässt es. Maus-Interaktion bleibt unberührt.`,
+      },
+      persistentProgress: {
+        title: `Persistente Fortschrittsleiste`,
+        description: `<VideoViewer persistentProgress> dockt eine schmale Positions- plus Puffer-Leiste über der Unterkante an, die das Auto-Hide der Steuerung überlebt; Antippen holt die volle interaktive Steuerung zurück.`,
+      },
+      autoplayNext: {
+        title: `Autoplay next`,
+        description: `Der Autoplay-Schalter erscheint nur, wenn ein onAutoplayNextChange-Callback übergeben wird; die autoplayNext-Prop bleibt die Quelle der Wahrheit, damit der Elternteil serverseitig persistieren kann.`,
+      },
+      playerActions: {
+        title: `Actions-Slot`,
+        description: `Übergib beliebige ReactNode an actions — Bibliotheks-Buttons, Tooltips, Menüs — sie rendern am Kopf der rechtsbündigen Gruppe neben Qualität, Untertiteln und Vollbild.`,
+      },
     },
     definedBehaviour: {
       title: `Definiertes Verhalten`,
@@ -220,6 +334,18 @@ export const videoViewerDe: VideoViewerTranslation = {
         cleansUpOnUnmount: `Beim Unmounten wird Player.destroy() genau einmal aufgerufen.`,
         keyboardTogglePlay: `Leertaste und k schalten Wiedergabe/Pause des fokussierten Players um.`,
         keyboardModifierGuard: `Tastaturkürzel ignorieren modifierkombinierte Tasten, damit Browser-Shortcuts (Cmd+F, Strg+R, …) weiterhin funktionieren.`,
+        gestureSingleTapToggle: `Mit aktivierten Gesten schaltet ein einzelner Touch-Tipp die Steuerungssichtbarkeit erst nach der ca. 250-ms-Doppeltipp-Unterscheidungspause um.`,
+        gestureDoubleTapAccumulate: `Aufeinanderfolgende Doppeltipps auf ein äußeres Drittel summieren je Tipp ±10 s (10/20/30 …) mit flüchtigem Indikator auf der getippten Seite — auch im pausierten Zustand.`,
+        gestureBurstResetWindow: `Die Akkumulation setzt zurück, sobald innerhalb des ca. 800-ms-Rücksetzfensters kein Tipp mehr einging — der nächste Doppeltipp beginnt wieder mit einem einzelnen Schritt.`,
+        gestureSeekKeepsControlsHidden: `Gesten-Seek blendet die Steuerung weder ein noch armiert den 2,5-s-Auto-Hide-Timer neu; nur ein bewusster Einzeltipp ändert die Sichtbarkeit.`,
+        persistentProgressReveal: `Antippen der eingeklappten persistenten Fortschrittsleiste holt die volle Steuerung hervor; die schmale Leiste selbst ist nur bei laufender Wiedergabe mit ausgeblendeter Steuerung sichtbar.`,
+        persistentProgressSyncsBuffered: `Die persistente Fortschrittsleiste verfolgt sowohl die Abspielposition als auch den Pufferstand aus timeupdate-/progress-Ereignissen.`,
+        swipeFullscreenEnterLandscape: `Nach-oben-Wischen auf einer Touch-Fläche aktiviert Vollbild und versucht eine Landschaftssperre, wo die Screen Orientation API dies unterstützt.`,
+        swipeFullscreenExitOwnOnly: `Nach-unten-Wischen beendet das Vollbild nur, wenn DIESER Player die Vollbildsitzung besitzt, und gibt die Ausrichtungssperre frei.`,
+        autoplaySwitchOnlyWithCallback: `Der Autoplay-next-Schalter rendert nur, wenn ein onAutoplayNextChange-Callback übergeben wird — selbst bei gesetztem autoplayNext.`,
+        autoplayControlledRoundtrip: `Der Autoplay-Schalter ist vollständig kontrolliert: Umschalten meldet den Wunschzustand über den Callback, der gerenderte Zustand folgt der autoplayNext-Prop.`,
+        onEndedFires: `Der onEnded-Callback feuert, wenn das zugrundeliegende Video sein ended-Ereignis wirft.`,
+        actionsSlotRendered: `An actions übergebene Knoten rendern in der rechtsbündigen Steuergruppe der Toolbar.`,
       },
     },
     rtl: {

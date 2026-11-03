@@ -9,6 +9,7 @@ import { visualizer } from "rollup-plugin-visualizer";
 import { defineConfig, UserConfig } from "vite";
 import dts from "vite-plugin-dts";
 import { libInjectCss } from "vite-plugin-lib-inject-css";
+import { extractCssDataFonts } from "./vite-plugins/extractCssDataFonts";
 import { fileIconsVirtual } from "./vite-plugins/fileIconsVirtual";
 
 const libraryConfig: UserConfig = {
@@ -27,6 +28,10 @@ const libraryConfig: UserConfig = {
         fileIconsVirtual(),
         react(),
         libInjectCss(),
+        // Undo lib-mode's forced inlining of CSS-referenced fonts (Monaco's
+        // codicon TTF) so strict consumer CSPs (`font-src 'self'`) keep
+        // working. See vite-plugins/extractCssDataFonts.ts.
+        extractCssDataFonts(),
         tailwindcssVite(),
         dts({
             // `rollupTypes` is temporarily disabled because api-extractor

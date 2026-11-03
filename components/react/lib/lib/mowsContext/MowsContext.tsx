@@ -404,7 +404,18 @@ export class MowsClientManagerBase extends Component<
     // Guards `setState` calls that resume after an `await` (theme CSS load,
     // lazy translation import). If the provider unmounts mid-flight, the
     // resolution must drop on the floor rather than set state on a dead tree.
-    private isUnmounted = false;
+    //
+    // A generation counter, deliberately NOT a boolean: React StrictMode (dev
+    // builds) mounts a class component, unmounts it and mounts it AGAIN on the
+    // SAME instance (cDM -> cWU -> cDM). A boolean flipped in
+    // componentWillUnmount stays true through that second mount, so every
+    // later `setLanguage` / `setTheme` silently dropped its result — the
+    // translation bundle never swapped and the choice was never persisted,
+    // while `<html lang>` (set before the await) claimed otherwise. Each call
+    // captures the generation before its `await` and applies only if no
+    // unmount happened in between; a remount bumps nothing, so calls issued
+    // after it apply again.
+    private mountGeneration = 0;
     /** OS colour-scheme media query + its bound listener, live only while the
      * provider is mounted. When the active theme is `system`, an OS switch
      * (dusk/dawn auto dark mode) must re-apply the resolved theme class at
@@ -516,6 +527,11 @@ export class MowsClientManagerBase extends Component<
         // constructor) so React StrictMode's double-construction can't
         // double-register it. Idempotent + torn down in componentWillUnmount.
         this.hotkeyManager.attach();
+        // Same for the cross-tab `storage` listener: StrictMode's
+        // mount → unmount → mount on this very instance ran `destroy()` in
+        // between, and without this the second mount would never hear
+        // another tab again.
+        this.settingsManager.attach();
 
         // Keep the `system` theme live: when the OS flips light/dark at
         // runtime, re-resolve and re-apply the theme class. Only acts while the
@@ -558,7 +574,7 @@ export class MowsClientManagerBase extends Component<
     };
 
     componentWillUnmount = () => {
-        this.isUnmounted = true;
+        this.mountGeneration += 1;
         this.unsubscribeSettings?.();
         this.unsubscribeSettings = null;
         if (this.systemThemeMediaQuery && this.systemThemeChangeHandler) {
@@ -699,8 +715,9 @@ export class MowsClientManagerBase extends Component<
         }
 
         root.classList.add(`theme-${theme.id}`);
+        const generation = this.mountGeneration;
         if (theme.url) await loadThemeCSS(theme.url);
-        if (this.isUnmounted) return;
+        if (generation !== this.mountGeneration) return;
         this.setState({ currentTheme: theme });
     };
 
@@ -752,6 +769,7 @@ export class MowsClientManagerBase extends Component<
         // the newest synchronous call wins even if imports resolve later.
         applyDocumentLanguage(languageToSet);
 
+        const generation = this.mountGeneration;
         const translation = await languageToSet.import();
 
         // If the user picked a different language while our import()
@@ -759,7 +777,7 @@ export class MowsClientManagerBase extends Component<
         // resolution on the floor so we don't apply stale strings.
         if (this.pendingLanguageCode !== languageToSet.code) return;
         // Likewise, if the provider unmounted mid-import, don't set state.
-        if (this.isUnmounted) return;
+        if (generation !== this.mountGeneration) return;
 
         this.settingsManager.setCore(`language`, languageToSet.code);
         this.setState({ currentTranslation: translation.default });

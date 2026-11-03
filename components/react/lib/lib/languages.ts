@@ -28,6 +28,15 @@ export interface BaseTranslation {
         pictureInPicture: string;
         fullscreen: string;
         exitFullscreen: string;
+        /** Accessible name of the autoplay-next switch (rendered only when a
+         *  consumer wires `onAutoplayNextChange`). */
+        autoplayNext: string;
+        /** Ephemeral double-tap seek indicator for forward skips, e.g. "+20 s". */
+        skipAheadSeconds: string;
+        /** Ephemeral double-tap seek indicator for backward skips, e.g. "−10 s". */
+        skipBackSeconds: string;
+        /** Accessible name of the persistent progress bar (tap = reveal controls). */
+        showControls: string;
         errorTitle: string;
         errorRetry: string;
         errorShaka: string;
@@ -272,6 +281,18 @@ export interface BaseTranslation {
             invalidInput: string;
             /** Range end was typed before the range start. */
             endBeforeStart: string;
+        };
+    };
+    /** Strings for the date-only `<DatePicker>` (no time-of-day). */
+    datePicker: {
+        /** Accessible label for the text input. */
+        ariaLabel: string;
+        /** Accessible label for the inline clear button (`clearable` fields). */
+        clearDate: string;
+        /** Inline validation message shown below the text input. */
+        errors: {
+            /** Typed text could not be parsed into a date. */
+            invalidInput: string;
         };
     };
     /** Accessible labels for the `<Timeline>` scrubber controls. Callers can

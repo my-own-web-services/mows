@@ -127,6 +127,17 @@ export interface VideoViewerStrings {
     readonly pictureInPicture: string;
     readonly fullscreen: string;
     readonly exitFullscreen: string;
+    /** Accessible name of the autoplay-next switch. The switch is rendered
+     * only when the consumer passes `onAutoplayNextChange`. */
+    readonly autoplayNext: string;
+    /** Ephemeral double-tap seek indicator for forward skips, e.g. "+20 s".
+     * Placeholder `{seconds}` receives the signed cumulative amount. */
+    readonly skipAheadSeconds: string;
+    /** Ephemeral double-tap seek indicator for backward skips, e.g. "−10 s". */
+    readonly skipBackSeconds: string;
+    /** Accessible name of the slim persistent progress bar (tapping it
+     * reveals the full control bar). */
+    readonly showControls: string;
     readonly errorTitle: string;
     readonly errorRetry: string;
     /** Shaka playback error detail. Placeholders `{code}` and `{category}`
@@ -158,6 +169,10 @@ export const DEFAULT_STRINGS: VideoViewerStrings = {
     pictureInPicture: `Picture in picture`,
     fullscreen: `Enter fullscreen`,
     exitFullscreen: `Exit fullscreen`,
+    autoplayNext: `Autoplay next`,
+    skipAheadSeconds: `+{seconds} s`,
+    skipBackSeconds: `−{seconds} s`,
+    showControls: `Show controls`,
     errorTitle: `Playback failed`,
     errorRetry: `Retry`,
     errorShaka: `Shaka error (code {code}, category {category})`,
