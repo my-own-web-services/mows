@@ -68,23 +68,35 @@ pub fn load_variable_file(path: &Path) -> Result<gtmpl::Value, String> {
         return Ok(gtmpl::Value::Object(map));
     }
 
-    // Try JSON first, then YAML
-    if let Ok(json_value) = serde_json::from_str::<serde_json::Value>(&content) {
+    parse_structured_content(&content, path).map(serde_json_value_to_gtmpl_value)
+}
+
+/// Load a JSON or YAML file as a `serde_json::Value`.
+///
+/// Unlike [`load_variable_file`] this keeps the untyped tree, so callers can
+/// still inspect or merge it (e.g. compose values overlays) before converting
+/// it to a template value. `.env` files are not supported here.
+pub fn load_structured_file(path: &Path) -> Result<serde_json::Value, String> {
+    debug!("Loading structured file: {}", path.display());
+    let content = fs::read_to_string(path)
+        .map_err(|e| format!("Failed to read file '{}': {}", path.display(), e))?;
+    parse_structured_content(&content, path)
+}
+
+/// Parse file content as JSON first, then YAML (JSON is a subset of YAML, the
+/// JSON parser just gives better errors for actual JSON files).
+fn parse_structured_content(content: &str, path: &Path) -> Result<serde_json::Value, String> {
+    if let Ok(json_value) = serde_json::from_str::<serde_json::Value>(content) {
         trace!("Parsed as JSON");
-        Ok(serde_json_value_to_gtmpl_value(json_value))
-    } else {
-        // Try YAML with proper error formatting
-        match serde_yaml_neo::from_str::<serde_yaml_neo::Value>(&content) {
-            Ok(yaml_value) => {
-                trace!("Parsed as YAML");
-                // Convert YAML to JSON first, then to gtmpl Value
-                // This works because JSON is a subset of YAML
-                let json_value: serde_json::Value = serde_json::to_value(&yaml_value)
-                    .map_err(|e| format!("Failed to convert YAML to JSON: {}", e))?;
-                Ok(serde_json_value_to_gtmpl_value(json_value))
-            }
-            Err(yaml_err) => Err(format_yaml_error(&content, Some(path), &yaml_err))
+        return Ok(json_value);
+    }
+    match serde_yaml_neo::from_str::<serde_yaml_neo::Value>(content) {
+        Ok(yaml_value) => {
+            trace!("Parsed as YAML");
+            serde_json::to_value(&yaml_value)
+                .map_err(|e| format!("Failed to convert YAML to JSON: {}", e))
         }
+        Err(yaml_err) => Err(format_yaml_error(content, Some(path), &yaml_err)),
     }
 }
 

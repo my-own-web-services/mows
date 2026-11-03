@@ -479,25 +479,39 @@ pub fn clear_secret_values(secrets_path: &Path, key: Option<&str>) -> Result<usi
 /// Regenerate secrets (all or specific key)
 /// This works by clearing the value(s) in generated-secrets.env,
 /// then re-running the render pipeline which will regenerate empty values
-pub fn secrets_regenerate(key: Option<&str>) -> Result<()> {
+///
+/// `values` are `--values` overlay paths, applied exactly as `compose up`
+/// applies them, so a secrets template that reads values renders against the
+/// same environment the deploy uses. A selection that differs from the one
+/// `.results` was last rendered with is refused (there is no reset here:
+/// switching environments is a deploy, `compose up --values-reset`).
+pub fn secrets_regenerate(key: Option<&str>, values: &[std::path::PathBuf]) -> Result<()> {
     use super::find_manifest_dir;
     use super::render::{render_generated_secrets, RenderContext};
+    use super::values::resolve_overlay_paths;
     use tracing::info;
 
     let base_dir = find_manifest_dir()?;
+    let value_overlays = resolve_overlay_paths(values)?;
     // Must match the directory `compose up` renders into (RESULTS_DIR_NAME,
     // i.e. ".results"). A stale hardcoded "results/" here silently broke
     // `secrets regenerate` after the output dir was renamed.
-    let secrets_path = base_dir
-        .join(super::RESULTS_DIR_NAME)
-        .join("generated-secrets.env");
+    let results_dir = base_dir.join(super::RESULTS_DIR_NAME);
+    let secrets_path = results_dir.join("generated-secrets.env");
+
+    // Values first, and refuse a different environment BEFORE any secret is
+    // cleared — a refusal after clearing would lose them.
+    let context = RenderContext::new(&base_dir, &value_overlays)?;
+    context.values_selection.announce(&base_dir);
+    context
+        .values_selection
+        .check_against_record(&base_dir, &results_dir, false)?;
 
     let cleared_count = clear_secret_values(&secrets_path, key)?;
 
     info!("Cleared {} secret(s), re-rendering...", cleared_count);
 
     // Re-run the render to regenerate the secrets
-    let context = RenderContext::new(&base_dir)?;
     render_generated_secrets(&context)?;
 
     if let Some(key_name) = key {
@@ -1002,6 +1016,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1058,6 +1073,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1089,6 +1105,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: None, // No providedSecrets
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1138,6 +1155,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1186,6 +1204,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1228,6 +1247,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1270,6 +1290,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1318,6 +1339,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1370,6 +1392,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: None, // No providedSecrets field
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1409,6 +1432,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1451,6 +1475,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },
@@ -1494,6 +1519,7 @@ COMPLEX="with \"escape\""
                 compose: Some(DeploymentConfig {
                     
                     provided_secrets: Some(provided_secrets),
+                    values_file_path: None,
                     extra: serde_yaml_neo::Value::default(),
                 }),
             },

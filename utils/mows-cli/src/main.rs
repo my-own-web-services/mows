@@ -136,15 +136,17 @@ fn handle_package_manager_command(command: PackageManagerCommands) -> error::Res
 
 fn handle_compose_command(command: ComposeCommands) -> error::Result<()> {
     match command {
-        ComposeCommands::Up { watch, debounce_ms, no_cache, pull } => {
-            compose_up(watch, debounce_ms, no_cache, pull)
+        ComposeCommands::Up { watch, debounce_ms, no_cache, pull, values, values_reset } => {
+            compose_up(watch, debounce_ms, no_cache, pull, &values.files, values_reset)
         }
         ComposeCommands::Init { name } => compose_init(name.as_deref()),
         ComposeCommands::Install { url, target } => compose_install(&url, target.as_deref()),
         ComposeCommands::Update => compose_update(),
         ComposeCommands::Cd { project, instance } => compose_cd(&project, instance.as_deref()),
         ComposeCommands::Secrets { command } => match command {
-            SecretsCommands::Regenerate { key } => secrets_regenerate(key.as_deref()),
+            SecretsCommands::Regenerate { key, values } => {
+                secrets_regenerate(key.as_deref(), &values.files)
+            }
         },
         ComposeCommands::Passthrough(args) => compose_passthrough(&args),
     }

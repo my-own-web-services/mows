@@ -7,10 +7,10 @@ use tracing::{debug, info, trace, warn};
 
 use super::manifest::MowsManifest;
 use super::secrets::{load_secrets_as_map, merge_generated_secrets, write_secret_file};
+use super::values::{load_merged_values, ValuesSelection};
 use crate::error::{IoResultExt, MowsError, Result};
 use crate::template::error::format_template_error;
 use crate::template::render_template_string;
-use crate::template::variables::load_variable_file;
 use crate::tools::{flatten_labels_in_compose, FlattenLabelsError};
 use crate::utils::parse_yaml;
 
@@ -24,6 +24,9 @@ pub struct RenderContext {
     pub manifest: MowsManifest,
     /// Variables from values.yaml
     pub values: gtmpl::Value,
+    /// Which base file and overlays `values` were merged from; written to
+    /// `.results/.mows-values.yaml` by the render pipeline.
+    pub values_selection: ValuesSelection,
     /// The base directory (where mows-manifest.yaml is located)
     pub base_dir: std::path::PathBuf,
     /// The directory where rendered output is written.
@@ -32,16 +35,22 @@ pub struct RenderContext {
 }
 
 impl RenderContext {
-    /// Create a new render context from a directory
-    pub fn new(dir: &Path) -> Result<Self> {
+    /// Create a new render context from a directory.
+    ///
+    /// Values are the project's base values file (`values.yaml`/`.yml`/`.json`,
+    /// or `spec.compose.valuesFilePath` from manifestVersion 0.2 on) with
+    /// `value_overlays` deep-merged on top in order — see [`super::values`]
+    /// for the semantics. Overlay paths must already be resolved (see
+    /// [`super::values::resolve_overlay_paths`]).
+    pub fn new(dir: &Path, value_overlays: &[PathBuf]) -> Result<Self> {
         let manifest = MowsManifest::load(dir)?;
 
-        // Load values.yaml (or custom path from manifest)
-        let values = load_values(dir, &manifest)?;
+        let (values, values_selection) = load_merged_values(dir, &manifest, value_overlays)?;
 
         Ok(RenderContext {
             manifest,
             values,
+            values_selection,
             results_dir: dir.join(super::RESULTS_DIR_NAME),
             base_dir: dir.to_path_buf(),
         })
@@ -52,6 +61,7 @@ impl RenderContext {
         RenderContext {
             manifest: self.manifest.clone(),
             values: self.values.clone(),
+            values_selection: self.values_selection.clone(),
             base_dir: self.base_dir.clone(),
             results_dir,
         }
@@ -113,23 +123,6 @@ impl RenderContext {
 
         gtmpl::Value::Object(root)
     }
-}
-
-/// Load values.yaml from a directory
-fn load_values(dir: &Path, _manifest: &MowsManifest) -> Result<gtmpl::Value> {
-    // Search for standard values files
-    let candidates = ["values.yaml", "values.yml", "values.json"];
-
-    for name in candidates {
-        let path = dir.join(name);
-        if path.is_file() {
-            debug!("Loading values from: {}", path.display());
-            return Ok(load_variable_file(&path)?);
-        }
-    }
-
-    debug!("No values file found, using empty values");
-    Ok(gtmpl::Value::Object(HashMap::new()))
 }
 
 /// Render a single template file
@@ -667,6 +660,12 @@ fn run_render_pipeline_inner(context: &RenderContext) -> Result<()> {
     // Step 6: Render admin-infos.yaml
     render_admin_infos(context)?;
 
+    // Step 7: Record which values the directory was rendered from, so the
+    // next render can refuse a silently different environment.
+    context
+        .values_selection
+        .write_record(&context.base_dir, &context.results_dir)?;
+
     Ok(())
 }
 
@@ -699,7 +698,7 @@ spec:
         let dir = tempdir().unwrap();
         create_test_project(dir.path());
 
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         assert_eq!(context.manifest.project_name(), "test-project");
     }
 
@@ -708,7 +707,7 @@ spec:
         let dir = tempdir().unwrap();
         create_test_project(dir.path());
 
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         let vars = context.get_template_variables();
 
         if let gtmpl::Value::Object(map) = vars {
@@ -718,6 +717,155 @@ spec:
         } else {
             panic!("Expected object");
         }
+    }
+
+    /// Template + values shared by the overlay pipeline tests below.
+    fn write_overlay_project(dir: &Path, manifest_version: &str, values_file_path: &str) {
+        fs::write(
+            dir.join("mows-manifest.yaml"),
+            format!(
+                "manifestVersion: \"{manifest_version}\"\nmetadata:\n  name: overlay-project\nspec:\n  compose:\n    valuesFilePath: {values_file_path}\n"
+            ),
+        )
+        .unwrap();
+        fs::create_dir_all(dir.join("values")).unwrap();
+        let base = r#"routing: local
+devDomain: dev.example
+postgresHostPort: 5544
+web:
+    replicas: 1
+    origins:
+        - http://localhost:5180
+        - https://wyat.dev.example
+"#;
+        fs::write(dir.join("values.yaml"), base).unwrap();
+        fs::write(dir.join("values/base.yaml"), base.replace("routing: local", "routing: base-file")).unwrap();
+        fs::write(
+            dir.join("values/production.yaml"),
+            r#"routing: domain
+devDomain: null
+postgresHostPort: null
+web:
+    replicas: 3
+    origins: []
+"#,
+        )
+        .unwrap();
+        fs::create_dir_all(dir.join("templates/config/web")).unwrap();
+        fs::write(
+            dir.join("templates/docker-compose.yaml"),
+            r#"services:
+    web:
+        image: nginx:latest
+        environment:
+            ROUTING: "{{ .routing }}"
+            REPLICAS: "{{ .web.replicas }}"
+            ORIGINS: "{{ range $i, $o := .web.origins }}{{ if gt $i 0 }},{{ end }}{{ $o }}{{ end }}"
+        {{- if .postgresHostPort }}
+        ports:
+            - "127.0.0.1:{{ .postgresHostPort }}:5432"
+        {{- end }}
+    {{- if ne (.devDomain | default "") "" }}
+    web-dev:
+        image: nginx:latest
+    {{- end }}
+"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("templates/config/web/app.yaml"),
+            "routing: {{ .routing }}\ndev: {{ .devDomain | default \"off\" }}\n",
+        )
+        .unwrap();
+    }
+
+    fn rendered(dir: &Path, file: &str) -> String {
+        fs::read_to_string(dir.join(super::super::RESULTS_DIR_NAME).join(file)).unwrap()
+    }
+
+    /// End to end: base + an environment overlay through the real render
+    /// pipeline, the way `compose up --values` drives it.
+    #[test]
+    fn test_render_pipeline_applies_overlay() {
+        let dir = tempdir().unwrap();
+        write_overlay_project(dir.path(), "0.1", "./values.yaml");
+
+        // Base only: the dev twin and the host port render.
+        let base = RenderContext::new(dir.path(), &[]).unwrap();
+        run_render_pipeline(&base).unwrap();
+        let compose = rendered(dir.path(), "docker-compose.yaml");
+        assert!(compose.contains(r#"ROUTING: "local""#), "{compose}");
+        assert!(compose.contains("web-dev:"), "{compose}");
+        assert!(compose.contains("127.0.0.1:5544:5432"), "{compose}");
+        assert!(compose.contains("http://localhost:5180,https://wyat.dev.example"), "{compose}");
+        let record = rendered(dir.path(), ".mows-values.yaml");
+        assert!(record.contains("base: values.yaml"), "{record}");
+        assert!(record.contains("overlays: []"), "{record}");
+
+        // Base + production overlay.
+        let overlay = dir.path().join("values/production.yaml");
+        let prod = RenderContext::new(dir.path(), &[overlay]).unwrap();
+        run_render_pipeline(&prod).unwrap();
+        let compose = rendered(dir.path(), "docker-compose.yaml");
+        assert!(compose.contains(r#"ROUTING: "domain""#), "{compose}");
+        assert!(compose.contains(r#"REPLICAS: "3""#), "{compose}");
+        // `null` SETS the key to null: present (no `no field` error), and off
+        // in `if` and through `default`, like the base's own nulls.
+        assert!(!compose.contains("web-dev"), "{compose}");
+        assert!(!compose.contains("5544"), "{compose}");
+        assert!(!compose.contains("localhost"), "the list must be replaced, not merged: {compose}");
+        assert!(compose.contains(r#"ORIGINS: """#), "{compose}");
+        let config = rendered(dir.path(), "config/web/app.yaml");
+        assert_eq!(config.trim(), "routing: domain\ndev: off");
+        let record = rendered(dir.path(), ".mows-values.yaml");
+        assert!(record.contains("- values/production.yaml"), "{record}");
+    }
+
+    /// Backwards compatibility through the whole pipeline: a 0.1 project whose
+    /// `valuesFilePath` names another file still renders `values.yaml`, which
+    /// is the file its operators overwrite to pick an environment.
+    #[test]
+    fn test_render_pipeline_0_1_keeps_values_yaml_as_base() {
+        let dir = tempdir().unwrap();
+        write_overlay_project(dir.path(), "0.1", "./values/base.yaml");
+        // The operator's environment switch: overwrite values.yaml.
+        fs::write(dir.path().join("values.yaml"), fs::read_to_string(dir.path().join("values/base.yaml")).unwrap().replace("routing: base-file", "routing: operator-copy")).unwrap();
+
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
+        assert_eq!(context.values_selection.base, Some(dir.path().join("values.yaml")));
+        assert_eq!(
+            context.values_selection.ignored_values_file_path.as_deref(),
+            Some("./values/base.yaml")
+        );
+        run_render_pipeline(&context).unwrap();
+        let compose = rendered(dir.path(), "docker-compose.yaml");
+        assert!(compose.contains(r#"ROUTING: "operator-copy""#), "{compose}");
+    }
+
+    /// From manifestVersion 0.2 the configured file is the base.
+    #[test]
+    fn test_render_pipeline_0_2_honours_values_file_path() {
+        let dir = tempdir().unwrap();
+        write_overlay_project(dir.path(), "0.2", "./values/base.yaml");
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
+        run_render_pipeline(&context).unwrap();
+        let compose = rendered(dir.path(), "docker-compose.yaml");
+        assert!(compose.contains(r#"ROUTING: "base-file""#), "{compose}");
+        let record = rendered(dir.path(), ".mows-values.yaml");
+        assert!(record.contains("base: values/base.yaml"), "{record}");
+    }
+
+    #[test]
+    fn test_render_context_errors_on_missing_values_file_path() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("mows-manifest.yaml"),
+            "manifestVersion: \"0.2\"\nmetadata:\n  name: p\nspec:\n  compose:\n    valuesFilePath: ./values/missing.yaml\n",
+        )
+        .unwrap();
+        fs::write(dir.path().join("values.yaml"), "a: 1\n").unwrap();
+        let err = RenderContext::new(dir.path(), &[]).err().expect("must fail").to_string();
+        assert!(err.contains("valuesFilePath"), "{err}");
     }
 
     #[test]

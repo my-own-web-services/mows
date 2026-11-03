@@ -507,6 +507,197 @@ fi
 cd - > /dev/null
 
 # ============================================================================
+# Values overlays (--values) and the recorded selection
+# ============================================================================
+
+# A project with a production overlay. Rendered with MPM_MOCK_DOCKER=1 so the
+# exit codes are mpm's own (no daemon contact).
+create_overlay_project() {
+    local dir="$1"
+    local version="${2:-0.1}"
+    local values_file_path="${3:-./values.yaml}"
+    mkdir -p "$dir/deployment/templates" "$dir/deployment/values"
+    cat > "$dir/deployment/mows-manifest.yaml" << EOF
+manifestVersion: "$version"
+metadata:
+  name: overlay-e2e
+spec:
+  compose:
+    valuesFilePath: $values_file_path
+EOF
+    cat > "$dir/deployment/values.yaml" << 'EOF'
+routing: local
+devDomain: dev.example
+replicas: 1
+EOF
+    cat > "$dir/deployment/values/production.yaml" << 'EOF'
+routing: domain
+devDomain: null
+replicas: 3
+EOF
+    cat > "$dir/deployment/values/development.yaml" << 'EOF'
+replicas: 2
+EOF
+    cat > "$dir/deployment/templates/docker-compose.yaml" << 'EOF'
+services:
+  web:
+    image: nginx:alpine
+    environment:
+      - ROUTING={{ .routing }}
+      - REPLICAS={{ .replicas }}
+      - DEV={{ .devDomain | default "off" }}
+EOF
+}
+
+log_test "compose up --values: overlay applied, selection printed and recorded"
+TEST_DIR=$(create_test_dir "up-values-overlay")
+create_overlay_project "$TEST_DIR"
+cd "$TEST_DIR/deployment"
+set +e
+OUT=$(MPM_MOCK_DOCKER=1 $MPM_BIN compose up --values values/production.yaml 2>&1)
+CODE=$?
+set -e
+COMPOSE_OUT="$TEST_DIR/deployment/.results/docker-compose.yaml"
+if [[ $CODE -eq 0 ]] \
+    && assert_contains "$OUT" "values: values.yaml + values/production.yaml (--values)" "selection line" \
+    && grep -q "ROUTING=domain" "$COMPOSE_OUT" \
+    && grep -q "REPLICAS=3" "$COMPOSE_OUT" \
+    && grep -q "DEV=off" "$COMPOSE_OUT" \
+    && grep -q -- "- values/production.yaml" "$TEST_DIR/deployment/.results/.mows-values.yaml"; then
+    pass_test "Overlay merged (null sets the key to null), selection printed and recorded"
+else
+    fail_test "compose up --values did not render/print/record the overlay (exit $CODE)"
+    echo "$OUT"
+    cat "$COMPOSE_OUT" 2>/dev/null || true
+fi
+cd - > /dev/null
+
+log_test "compose up: a forgotten --values is refused, the old render is kept"
+TEST_DIR=$(create_test_dir "up-values-forgotten")
+create_overlay_project "$TEST_DIR"
+cd "$TEST_DIR/deployment"
+MPM_MOCK_DOCKER=1 $MPM_BIN compose up --values values/production.yaml > /dev/null 2>&1
+set +e
+OUT=$(MPM_MOCK_DOCKER=1 $MPM_BIN compose up 2>&1)
+CODE=$?
+set -e
+if [[ $CODE -ne 0 ]] \
+    && assert_contains "$OUT" "last render:  values.yaml + values/production.yaml (--values)" "names the recorded selection" \
+    && assert_contains "$OUT" "this command: values.yaml (no overlays)" "names the new selection" \
+    && assert_contains "$OUT" "--values-reset" "names the way out" \
+    && grep -q "ROUTING=domain" "$TEST_DIR/deployment/.results/docker-compose.yaml"; then
+    pass_test "Plain re-render of a production deployment is refused and .results is untouched"
+else
+    fail_test "A forgotten --values was not refused (exit $CODE)"
+    echo "$OUT"
+fi
+cd - > /dev/null
+
+log_test "compose up --values-reset: switches deliberately"
+TEST_DIR=$(create_test_dir "up-values-reset")
+create_overlay_project "$TEST_DIR"
+cd "$TEST_DIR/deployment"
+MPM_MOCK_DOCKER=1 $MPM_BIN compose up --values values/production.yaml > /dev/null 2>&1
+set +e
+OUT=$(MPM_MOCK_DOCKER=1 $MPM_BIN compose up --values values/development.yaml --values-reset 2>&1)
+CODE=$?
+set -e
+if [[ $CODE -eq 0 ]] \
+    && assert_contains "$OUT" "switching from [values.yaml + values/production.yaml (--values)] to [values.yaml + values/development.yaml (--values)]" "switch notice" \
+    && grep -q "ROUTING=local" "$TEST_DIR/deployment/.results/docker-compose.yaml" \
+    && grep -q "REPLICAS=2" "$TEST_DIR/deployment/.results/docker-compose.yaml" \
+    && grep -q -- "- values/development.yaml" "$TEST_DIR/deployment/.results/.mows-values.yaml"; then
+    pass_test "--values-reset re-renders with the new selection and records it"
+else
+    fail_test "--values-reset did not switch (exit $CODE)"
+    echo "$OUT"
+fi
+cd - > /dev/null
+
+log_test "compose secrets regenerate: refuses a different selection before clearing anything"
+TEST_DIR=$(create_test_dir "up-values-secrets")
+create_overlay_project "$TEST_DIR"
+cat > "$TEST_DIR/deployment/templates/generated-secrets.env" << 'EOF'
+TOKEN={{ randAlphaNum 16 }}
+EOF
+cd "$TEST_DIR/deployment"
+MPM_MOCK_DOCKER=1 $MPM_BIN compose up --values values/production.yaml > /dev/null 2>&1
+BEFORE=$(cat "$TEST_DIR/deployment/.results/generated-secrets.env")
+set +e
+OUT=$($MPM_BIN compose secrets regenerate 2>&1)
+CODE=$?
+set -e
+AFTER=$(cat "$TEST_DIR/deployment/.results/generated-secrets.env")
+if [[ $CODE -ne 0 ]] && [[ "$BEFORE" == "$AFTER" ]] && [[ "$BEFORE" == *"TOKEN="?* ]] \
+    && assert_contains "$OUT" "--values-reset" "refusal message"; then
+    pass_test "secrets regenerate without the deploy's --values is refused, secrets untouched"
+else
+    fail_test "secrets regenerate did not refuse cleanly (exit $CODE)"
+    echo "$OUT"; echo "before: $BEFORE"; echo "after: $AFTER"
+fi
+cd - > /dev/null
+
+log_test "compose up: -f is not an alias for --values"
+TEST_DIR=$(create_test_dir "up-values-no-f")
+create_overlay_project "$TEST_DIR"
+cd "$TEST_DIR/deployment"
+set +e
+OUT=$(MPM_MOCK_DOCKER=1 $MPM_BIN compose up -f values/production.yaml 2>&1)
+CODE=$?
+set -e
+if [[ $CODE -ne 0 ]] && [[ ! -e "$TEST_DIR/deployment/.results" ]]; then
+    pass_test "-f is rejected and nothing is rendered"
+else
+    fail_test "-f was accepted (exit $CODE)"
+    echo "$OUT"
+fi
+cd - > /dev/null
+
+log_test "compose up: manifestVersion 0.1 ignores a valuesFilePath pointing elsewhere, loudly"
+TEST_DIR=$(create_test_dir "up-values-legacy")
+create_overlay_project "$TEST_DIR" "0.1" "./values/development.yaml"
+cd "$TEST_DIR/deployment"
+set +e
+OUT=$(MPM_MOCK_DOCKER=1 $MPM_BIN compose up 2>&1)
+CODE=$?
+set -e
+if [[ $CODE -eq 0 ]] \
+    && grep -q "REPLICAS=1" "$TEST_DIR/deployment/.results/docker-compose.yaml" \
+    && assert_contains "$OUT" "values: values.yaml (no overlays)" "selection line" \
+    && assert_contains "$OUT" "valuesFilePath './values/development.yaml' is IGNORED" "warning"; then
+    pass_test "0.1 keeps values.yaml as the base and warns about the inert valuesFilePath"
+else
+    fail_test "0.1 valuesFilePath handling is not backwards compatible (exit $CODE)"
+    echo "$OUT"
+fi
+cd - > /dev/null
+
+log_test "compose up: manifestVersion 0.2 makes valuesFilePath the base"
+TEST_DIR=$(create_test_dir "up-values-0-2")
+create_overlay_project "$TEST_DIR" "0.2" "./values/development.yaml"
+# Under 0.2 the configured file is the WHOLE base, so it must be complete.
+cat > "$TEST_DIR/deployment/values/development.yaml" << 'EOF'
+routing: local
+devDomain: dev.example
+replicas: 2
+EOF
+cd "$TEST_DIR/deployment"
+set +e
+OUT=$(MPM_MOCK_DOCKER=1 $MPM_BIN compose up 2>&1)
+CODE=$?
+set -e
+if [[ $CODE -eq 0 ]] \
+    && grep -q "REPLICAS=2" "$TEST_DIR/deployment/.results/docker-compose.yaml" \
+    && assert_contains "$OUT" "values: values/development.yaml (no overlays)" "selection line" \
+    && assert_not_contains "$OUT" "IGNORED" "no legacy warning"; then
+    pass_test "0.2 renders the configured base"
+else
+    fail_test "0.2 valuesFilePath was not honoured (exit $CODE)"
+    echo "$OUT"
+fi
+cd - > /dev/null
+
+# ============================================================================
 # Summary
 # ============================================================================
 

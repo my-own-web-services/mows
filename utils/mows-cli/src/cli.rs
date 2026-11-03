@@ -156,6 +156,13 @@ pub enum ComposeCommands {
     /// With --watch, after the initial deployment, continuously monitors source
     /// files (templates, values, manifest, provided-secrets, build contexts) for
     /// changes and automatically re-runs the full pipeline on each change.
+    ///
+    /// Values: the base file is the first of values.yaml / values.yml /
+    /// values.json (from manifestVersion "0.2" on: `spec.compose.valuesFilePath`
+    /// when set). Per-environment overlays are applied on top with --values.
+    /// Every render prints the selection and records it in
+    /// .results/.mows-values.yaml; a later render with a different selection
+    /// is refused unless --values-reset is given.
     Up {
         /// Watch source files and re-deploy on changes
         #[arg(short, long)]
@@ -180,6 +187,16 @@ pub enum ComposeCommands {
         /// image-only services). Routine deploys do not pull.
         #[arg(long)]
         pull: bool,
+
+        #[command(flatten)]
+        values: ValuesArgs,
+
+        /// Accept a values selection (base + --values overlays) that differs
+        /// from the one .results was last rendered with. Without it such a
+        /// render is refused, so a forgotten --values cannot silently switch
+        /// a deployment to another environment.
+        #[arg(long)]
+        values_reset: bool,
     },
     /// Initialize a new mows compose project
     ///
@@ -271,7 +288,29 @@ pub enum SecretsCommands {
     Regenerate {
         /// Specific key to regenerate (regenerates all missing if not specified)
         key: Option<String>,
+
+        #[command(flatten)]
+        values: ValuesArgs,
     },
+}
+
+/// Values overlay selection shared by every command that renders templates.
+#[derive(clap::Args, Debug, Default)]
+pub struct ValuesArgs {
+    /// Values overlay file, deep-merged onto the base values (repeatable).
+    ///
+    /// Applied in the order given (a later file wins): mappings are merged
+    /// key by key, recursively; scalars, sequences and `null` REPLACE the
+    /// base value (lists are never concatenated; `null` sets the key to null,
+    /// it never deletes it). A key the base does not have is reported as a
+    /// warning, it is almost always a typo.
+    ///
+    /// Relative paths are resolved against the current directory. Every file
+    /// must exist; docker compose files are rejected. Long form only: `-f`
+    /// means "compose file" to docker compose and is deliberately not an
+    /// alias here.
+    #[arg(long = "values", value_name = "PATH")]
+    pub files: Vec<PathBuf>,
 }
 
 #[derive(Subcommand)]

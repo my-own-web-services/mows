@@ -11,7 +11,9 @@ use tracing::{debug, warn};
 
 use crate::error::{MowsError, Result};
 use super::docker::DockerClient;
-use super::up::{find_compose_file, run_deploy_cycle, BuildPolicy};
+use super::manifest::MowsManifest;
+use super::up::{find_compose_file, run_deploy_cycle, BuildPolicy, ValuesOptions};
+use super::values::{resolve_base_values, DEFAULT_VALUES_CANDIDATES};
 
 /// Find the git repository root for a given directory.
 ///
@@ -122,10 +124,12 @@ fn extract_build_contexts(base_dir: &Path) -> Vec<PathBuf> {
 /// Returns a list of existing paths including:
 /// - `templates/` directory
 /// - `values.yaml`, `values.yml`, `values.json`
+/// - the base values file, when the manifest's `valuesFilePath` (0.2+) names another file
+/// - every values overlay passed via `--values`
 /// - `mows-manifest.yaml`, `mows-manifest.yml`
 /// - `provided-secrets.env`
 /// - Build context directories extracted from the rendered compose file
-fn collect_watch_paths(base_dir: &Path) -> Vec<PathBuf> {
+fn collect_watch_paths(base_dir: &Path, value_overlays: &[PathBuf]) -> Vec<PathBuf> {
     let mut paths = Vec::new();
 
     let templates = base_dir.join("templates");
@@ -133,10 +137,25 @@ fn collect_watch_paths(base_dir: &Path) -> Vec<PathBuf> {
         paths.push(templates);
     }
 
-    for name in &["values.yaml", "values.yml", "values.json"] {
+    // The default candidates are watched even when the manifest points
+    // elsewhere: creating one is harmless, and a manifest that fails to load
+    // (being edited) must not leave the values unwatched.
+    for name in DEFAULT_VALUES_CANDIDATES {
         let path = base_dir.join(name);
         if path.exists() {
             paths.push(path);
+        }
+    }
+    if let Ok(manifest) = MowsManifest::load(base_dir) {
+        if let Ok(Some(path)) = resolve_base_values(base_dir, &manifest).map(|base| base.path) {
+            if !paths.contains(&path) {
+                paths.push(path);
+            }
+        }
+    }
+    for overlay in value_overlays {
+        if overlay.exists() && !paths.contains(overlay) {
+            paths.push(overlay.clone());
         }
     }
 
@@ -318,6 +337,7 @@ pub(super) fn run_watch_loop(
     client: &dyn DockerClient,
     debounce_ms: u64,
     policy: BuildPolicy,
+    values: &ValuesOptions,
 ) -> Result<()> {
     let debounce = Duration::from_millis(debounce_ms);
 
@@ -329,7 +349,7 @@ pub(super) fn run_watch_loop(
         debug!("Could not set Ctrl+C handler (likely already set): {}", e);
     }
 
-    let mut watch_paths = collect_watch_paths(base_dir);
+    let mut watch_paths = collect_watch_paths(base_dir, &values.overlays);
     let mut last_mtimes = snapshot_mtimes(&watch_paths);
     let (mut debouncer, mut rx) = create_watcher(&watch_paths, debounce)?;
 
@@ -390,7 +410,7 @@ pub(super) fn run_watch_loop(
                 // inside a build context rebuilds and recreates without
                 // discarding the layer cache).
                 println!("{} Re-deploying...", "watch:".cyan().bold());
-                match run_deploy_cycle(base_dir, client, &policy) {
+                match run_deploy_cycle(base_dir, client, &policy, values) {
                     Ok(()) => {
                         debug!("Watch: re-deploy completed successfully");
                     }
@@ -404,7 +424,7 @@ pub(super) fn run_watch_loop(
                 }
 
                 // Re-collect paths (build contexts may have changed) and re-create watcher
-                watch_paths = collect_watch_paths(base_dir);
+                watch_paths = collect_watch_paths(base_dir, &values.overlays);
                 last_mtimes = snapshot_mtimes(&watch_paths);
                 let (new_debouncer, new_rx) = create_watcher(&watch_paths, debounce)?;
                 debouncer = new_debouncer;
@@ -470,7 +490,7 @@ spec:
         let dir = tempdir().unwrap();
         create_test_project(dir.path());
 
-        let paths = collect_watch_paths(dir.path());
+        let paths = collect_watch_paths(dir.path(), &[]);
         assert!(
             paths.iter().any(|p| p.ends_with("templates")),
             "Should include templates dir, got: {:?}",
@@ -483,7 +503,7 @@ spec:
         let dir = tempdir().unwrap();
         create_test_project(dir.path());
 
-        let paths = collect_watch_paths(dir.path());
+        let paths = collect_watch_paths(dir.path(), &[]);
         assert!(
             paths.iter().any(|p| p.ends_with("values.yaml")),
             "Should include values.yaml, got: {:?}",
@@ -496,7 +516,7 @@ spec:
         let dir = tempdir().unwrap();
         create_test_project(dir.path());
 
-        let paths = collect_watch_paths(dir.path());
+        let paths = collect_watch_paths(dir.path(), &[]);
         assert!(
             paths.iter().any(|p| p.ends_with("mows-manifest.yaml")),
             "Should include mows-manifest.yaml, got: {:?}",
@@ -510,7 +530,7 @@ spec:
         create_test_project(dir.path());
         fs::write(dir.path().join("provided-secrets.env"), "SECRET=val").unwrap();
 
-        let paths = collect_watch_paths(dir.path());
+        let paths = collect_watch_paths(dir.path(), &[]);
         assert!(
             paths.iter().any(|p| p.ends_with("provided-secrets.env")),
             "Should include provided-secrets.env, got: {:?}",
@@ -527,9 +547,34 @@ spec:
         )
         .unwrap();
 
-        let paths = collect_watch_paths(dir.path());
+        let paths = collect_watch_paths(dir.path(), &[]);
         assert_eq!(paths.len(), 1);
         assert!(paths[0].ends_with("mows-manifest.yaml"));
+    }
+
+    #[test]
+    fn test_collect_watch_paths_includes_values_file_path_and_overlays() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("mows-manifest.yaml"),
+            "manifestVersion: '0.2'\nmetadata:\n  name: test\nspec:\n  compose:\n    valuesFilePath: ./values/base.yaml\n",
+        )
+        .unwrap();
+        fs::create_dir_all(dir.path().join("values")).unwrap();
+        fs::write(dir.path().join("values/base.yaml"), "key: base").unwrap();
+        fs::write(dir.path().join("values/prod.yaml"), "key: prod").unwrap();
+        let overlay = dir.path().join("values/prod.yaml");
+
+        let paths = collect_watch_paths(dir.path(), &[overlay.clone()]);
+        assert!(
+            paths.contains(&dir.path().join("values").join("base.yaml")),
+            "Should include the manifest's valuesFilePath, got: {:?}",
+            paths
+        );
+        assert!(paths.contains(&overlay), "Should include the overlay, got: {:?}", paths);
+        // No duplicates when the overlay is also the base (or listed twice).
+        let twice = collect_watch_paths(dir.path(), &[overlay.clone(), overlay.clone()]);
+        assert_eq!(twice.iter().filter(|p| **p == overlay).count(), 1);
     }
 
     #[test]
@@ -542,7 +587,7 @@ spec:
         .unwrap();
         fs::write(dir.path().join("values.yml"), "key: val").unwrap();
 
-        let paths = collect_watch_paths(dir.path());
+        let paths = collect_watch_paths(dir.path(), &[]);
         assert!(
             paths.iter().any(|p| p.ends_with("values.yml")),
             "Should include values.yml, got: {:?}",
@@ -560,7 +605,7 @@ spec:
         .unwrap();
         fs::write(dir.path().join("values.json"), r#"{"key": "val"}"#).unwrap();
 
-        let paths = collect_watch_paths(dir.path());
+        let paths = collect_watch_paths(dir.path(), &[]);
         assert!(
             paths.iter().any(|p| p.ends_with("values.json")),
             "Should include values.json, got: {:?}",

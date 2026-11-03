@@ -31,7 +31,9 @@ metadata:
   name: my-project           # Required: Project name (used in docker compose -p)
   description: "My app"      # Optional: Human-readable description
   version: "1.0.0"           # Optional: Project version
-spec: {}                     # Reserved for future use
+spec:
+  compose:
+    valuesFilePath: ./values.yaml  # Optional, manifestVersion "0.2"+ only: COMPLETE base values file
 ```
 
 **Implicit defaults:**
@@ -67,11 +69,19 @@ services:
     # image: myregistry/web:latest
 ```
 
-**Supported file names:** `values.yaml`, `values.yml`, `values.json`
+**Supported file names:** `values.yaml`, `values.yml`, `values.json`. From
+`manifestVersion: "0.2"` on, `spec.compose.valuesFilePath` in the manifest can
+name another file (relative to the manifest directory; it must exist and be a
+complete values file). Under `"0.1"` that key is ignored with a warning.
+Per-environment overlays are merged on top at deploy time, see
+[Environment overlays](commands.md#environment-overlays---values).
 
 **Implicit defaults:**
-- If no values file exists, an empty object `{}` is used
-- Missing keys in templates result in empty strings
+- If no values file exists, or it is empty, an empty object `{}` is used
+- A values file whose top level is not a mapping (a list or a scalar) is an
+  error (it used to render with no reachable keys)
+- Reading a key that does not exist fails the render (`no field …`); a key that
+  is present with a `null` value renders through `default`
 
 ### provided-secrets.env
 

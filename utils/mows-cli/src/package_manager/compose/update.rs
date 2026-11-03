@@ -8,6 +8,7 @@ use crate::error::{IoResultExt, MowsError, Result};
 use super::config::MowsConfig;
 use super::{find_manifest_dir, find_manifest_file_from, find_manifest_in_repo};
 use super::manifest::MowsManifest;
+use super::values::resolve_base_values;
 
 /// Backup state for rollback on update failure
 struct UpdateBackup {
@@ -67,11 +68,13 @@ pub fn compose_update() -> Result<()> {
     // Load current manifest to check for custom values path
     let current_manifest = MowsManifest::load(current_manifest_dir)?;
 
-    // Create backup for potential rollback
-    let values_path = find_values_file(current_manifest_dir, &current_manifest)
-        .unwrap_or_else(|_| current_manifest_dir.join("values.yaml"));
-    let values_backup = backup_file(current_manifest_dir, "values.yaml")
-        .or_else(|_| backup_file(current_manifest_dir, "values.yml"))?;
+    // Create backup for potential rollback. The values file is the base the
+    // renderer uses (`values.yaml`/`.yml`/`.json`, or `valuesFilePath` from
+    // manifestVersion 0.2 on), so the merge below preserves the operator's
+    // edits to THAT file.
+    let values_path = find_values_file(current_manifest_dir, &current_manifest)?;
+    let values_backup = fs::read_to_string(&values_path)
+        .io_context(format!("Failed to backup values file '{}'", values_path.display()))?;
 
     let backup = UpdateBackup {
         values_content: values_backup.clone(),
@@ -220,16 +223,12 @@ fn find_repo_root(start: &Path) -> Result<PathBuf> {
     }
 }
 
-/// Find the values file in a directory
-fn find_values_file(dir: &Path, _manifest: &MowsManifest) -> Result<PathBuf> {
-    // Search for standard values files
-    for name in &["values.yaml", "values.yml", "values.json"] {
-        let path = dir.join(name);
-        if path.exists() {
-            return Ok(path);
-        }
-    }
-    Err(MowsError::path(dir, "No values file found"))
+/// The project's base values file, as the renderer resolves it
+/// ([`resolve_base_values`]); `update` needs one to merge into.
+fn find_values_file(dir: &Path, manifest: &MowsManifest) -> Result<PathBuf> {
+    resolve_base_values(dir, manifest)?
+        .path
+        .ok_or_else(|| MowsError::path(dir, "No values file found"))
 }
 
 /// Backup a file's content
@@ -423,6 +422,37 @@ services:
 
         // Should include new nested keys
         assert!(merged.contains("memory"));
+    }
+
+    #[test]
+    fn test_find_values_file_follows_the_renderers_base() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("values.yaml"), "a: 1").unwrap();
+        fs::create_dir_all(dir.path().join("values")).unwrap();
+        fs::write(dir.path().join("values/base.yaml"), "a: 2").unwrap();
+        let parse = |yaml: &str| -> MowsManifest { serde_yaml_neo::from_str(yaml).unwrap() };
+
+        // manifestVersion 0.1: valuesFilePath is inert, update merges into
+        // values.yaml exactly as it always did (the file 0.1 operators edit).
+        let legacy = parse(
+            "manifestVersion: '0.1'\nmetadata:\n  name: t\nspec:\n  compose:\n    valuesFilePath: values/base.yaml\n",
+        );
+        assert_eq!(find_values_file(dir.path(), &legacy).unwrap(), dir.path().join("values.yaml"));
+
+        // 0.2+: the configured file is the base, so it is what update merges.
+        let current = parse(
+            "manifestVersion: '0.2'\nmetadata:\n  name: t\nspec:\n  compose:\n    valuesFilePath: values/base.yaml\n",
+        );
+        assert_eq!(
+            find_values_file(dir.path(), &current).unwrap(),
+            dir.path().join("values/base.yaml")
+        );
+
+        let unset = parse("manifestVersion: '0.1'\nmetadata:\n  name: t\n");
+        assert_eq!(find_values_file(dir.path(), &unset).unwrap(), dir.path().join("values.yaml"));
+
+        let empty = tempfile::tempdir().unwrap();
+        assert!(find_values_file(empty.path(), &unset).is_err());
     }
 
     #[test]

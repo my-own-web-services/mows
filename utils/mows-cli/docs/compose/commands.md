@@ -28,6 +28,54 @@ mows package-manager compose up    # or: mpm compose up
 - Env files are automatically passed: `--env-file results/generated-secrets.env --env-file results/provided-secrets.env`
 - Build context paths are relative to `results/` directory
 
+### Environment overlays (`--values`)
+
+```bash
+mpm compose up --values values/production.yaml
+mpm compose up --values values/production.yaml --values values/site-overrides.yaml
+mpm compose up --values values/development.yaml --values-reset   # switch environment
+```
+
+**Base values file:** the first of `values.yaml`, `values.yml`, `values.json`
+in the manifest directory. From `manifestVersion: "0.2"` on,
+`spec.compose.valuesFilePath` (relative to the manifest directory) selects the
+base instead; it must name a COMPLETE values file, and a configured path that
+does not exist is an error, never a silent fallback. Under
+`manifestVersion: "0.1"` the key is inert, as it always was — mpm prints a
+warning when it names a file other than the base in use.
+
+Each overlay is deep-merged onto the base, in the order given (later wins):
+
+| Base | Overlay | Result |
+|---|---|---|
+| mapping | mapping | merged key by key, recursively |
+| anything | scalar, sequence or `null` | the overlay value replaces it (lists are **not** concatenated) |
+
+`null` **sets** a key to null; it never deletes it. A null value is false in
+`if` and renders through `default`, the usual "off". (Deleting is not offered:
+templates read keys directly, and a missing key fails the render with
+`no field …`.)
+
+- `--values` paths resolve against the **current directory**; every file must
+  exist, and docker compose files (`docker-compose*.y*ml`, `compose*.y*ml`) are
+  rejected. There is no `-f` short form: to docker compose `-f` means "compose
+  file".
+- Every render prints the selection, unconditionally:
+  `values: values.yaml + values/production.yaml (--values)`.
+- A key an overlay sets that the values before it do not have is printed as a
+  `warning:` — a template can only read keys the base declares, so it is almost
+  always a typo that would otherwise silently do nothing.
+- The selection is recorded in `.results/.mows-values.yaml`. A later render
+  with a different selection (other overlays, other order, or none) is
+  **refused** before anything is rendered, naming both selections; pass
+  `--values-reset` to switch deliberately. A `.results` without the record
+  (first render, or rendered by an older mpm) accepts any selection.
+- With `--watch`, the overlay files are watched too and re-merged on every
+  re-deploy.
+- `compose secrets regenerate` accepts the same `--values` and refuses a
+  selection that differs from the recorded one before clearing any secret
+  (switching environments is a deploy: `compose up --values-reset`).
+
 ## mows package-manager compose init
 
 Initialize a new compose project.

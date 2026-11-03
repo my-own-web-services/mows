@@ -6,7 +6,10 @@ mows uses Go templates (via gtmpl) with an extensive function library. This guid
 
 ### Accessing Values
 
-Values from `values.yaml` are available at the root level:
+Values from `values.yaml` (the base values file, see
+[project structure](project-structure.md)), with any `--values` environment
+overlays merged on top (see [Environment overlays](commands.md#environment-overlays---values)),
+are available at the root level:
 
 ```yaml
 # values.yaml

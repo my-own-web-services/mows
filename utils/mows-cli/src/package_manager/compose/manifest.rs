@@ -37,6 +37,14 @@ pub struct DeploymentConfig {
     /// User-provided secrets definitions (key = secret name)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provided_secrets: Option<HashMap<String, ProvidedSecretDef>>,
+    /// Base values file, relative to the manifest directory (an absolute path
+    /// is used as is). Honoured only from `manifestVersion: "0.2"` on; under
+    /// "0.1" it is inert (as it always was) and `values.yaml`, `values.yml`,
+    /// `values.json` are tried in that order. It must name a COMPLETE values
+    /// file, never an environment overlay: overlays are chosen at deploy time
+    /// (`mpm compose up --values …`), see `compose::values`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub values_file_path: Option<String>,
     // Flatten additional fields for forward compatibility
     #[serde(flatten)]
     pub extra: serde_yaml_neo::Value,

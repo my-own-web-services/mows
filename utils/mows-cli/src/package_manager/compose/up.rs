@@ -13,6 +13,15 @@ use colored::Colorize;
 use super::docker::{default_client, ComposeBuildOptions, ComposeUpOptions, DockerClient};
 use super::find_manifest_dir;
 use super::render::{run_render_pipeline, RenderContext};
+use super::values::resolve_overlay_paths;
+
+/// The values overlays of a deploy, and whether a selection that differs from
+/// the recorded one is accepted (`--values-reset`).
+#[derive(Debug, Clone, Default)]
+pub(super) struct ValuesOptions {
+    pub overlays: Vec<std::path::PathBuf>,
+    pub reset: bool,
+}
 use crate::utils::parse_yaml;
 
 /// Maximum time to wait for containers to become ready after `docker compose up`.
@@ -81,11 +90,30 @@ pub(super) fn find_compose_file(dir: &std::path::Path) -> Option<std::path::Path
 ///
 /// When `watch` is true, after the initial deployment the process stays alive
 /// and monitors source files for changes, re-running the full pipeline on each change.
-pub fn compose_up(watch: bool, debounce_ms: u64, no_cache: bool, pull: bool) -> Result<()> {
+///
+/// `values` are the `--values` overlay paths as typed (relative to the
+/// current directory). They are resolved and checked for existence once, up
+/// front, so a watch session keeps rendering the same environment even if the
+/// working directory changes. `values_reset` accepts a selection that differs
+/// from the one `.results` was last rendered with (see
+/// [`super::values::ValuesSelection::check_against_record`]).
+pub fn compose_up(
+    watch: bool,
+    debounce_ms: u64,
+    no_cache: bool,
+    pull: bool,
+    values: &[std::path::PathBuf],
+    values_reset: bool,
+) -> Result<()> {
     let policy = BuildPolicy { no_cache, pull };
     let base_dir = find_manifest_dir()?;
 
     info!("Running compose up in: {}", base_dir.display());
+
+    let values = ValuesOptions {
+        overlays: resolve_overlay_paths(values)?,
+        reset: values_reset,
+    };
 
     // Create Docker client (also checks Docker is available)
     let client = default_client()?;
@@ -93,16 +121,16 @@ pub fn compose_up(watch: bool, debounce_ms: u64, no_cache: bool, pull: bool) -> 
     if watch {
         // In watch mode, a failed initial deploy is not fatal — print the
         // error and enter the watch loop so the user can fix & save.
-        if let Err(e) = run_deploy_cycle(&base_dir, client.as_ref(), &policy) {
+        if let Err(e) = run_deploy_cycle(&base_dir, client.as_ref(), &policy, &values) {
             eprintln!(
                 "\n{} Initial deploy failed: {}\n       Fix the issue and save to retry.",
                 "watch:".red().bold(),
                 e
             );
         }
-        super::watch::run_watch_loop(&base_dir, client.as_ref(), debounce_ms, policy)?;
+        super::watch::run_watch_loop(&base_dir, client.as_ref(), debounce_ms, policy, &values)?;
     } else {
-        run_deploy_cycle(&base_dir, client.as_ref(), &policy)?;
+        run_deploy_cycle(&base_dir, client.as_ref(), &policy, &values)?;
     }
 
     Ok(())
@@ -117,13 +145,29 @@ pub fn compose_up(watch: bool, debounce_ms: u64, no_cache: bool, pull: bool) -> 
 /// path uses [`BuildPolicy::default`] (cache preserved); `--no-cache`/`--pull`
 /// are only set from explicit CLI flags. Whether a container is recreated is
 /// decided afterwards by comparing image IDs, not by the policy.
+///
+/// `values.overlays` are already-resolved values overlay files, merged onto
+/// the base values in order on every cycle (so an edited overlay takes effect
+/// on the next watch re-deploy). Every cycle prints the selection and refuses
+/// one that differs from what `.results` was last rendered with, unless
+/// `values.reset` is set.
 pub(super) fn run_deploy_cycle(
     base_dir: &std::path::Path,
     client: &dyn DockerClient,
     policy: &BuildPolicy,
+    values: &ValuesOptions,
 ) -> Result<()> {
     // Create render context
-    let context = RenderContext::new(base_dir)?;
+    let context = RenderContext::new(base_dir, &values.overlays)?;
+
+    // Say which values this render uses on every run (not through the log
+    // level), and refuse a silent switch of environment.
+    context.values_selection.announce(base_dir);
+    context.values_selection.check_against_record(
+        base_dir,
+        &base_dir.join(super::RESULTS_DIR_NAME),
+        values.reset,
+    )?;
 
     // Fail early with a clear message if the project name is not a valid Docker
     // Compose project name — Compose rejects (does not normalize) such names,
@@ -683,7 +727,7 @@ spec:
         create_minimal_project(dir.path());
 
         // Test the render pipeline directly
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         let result = run_render_pipeline(&context);
         assert!(result.is_ok());
 
@@ -696,7 +740,7 @@ spec:
         let dir = tempdir().unwrap();
         create_minimal_project(dir.path());
 
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         // Create results dir but no docker-compose file
         fs::create_dir_all(dir.path().join(super::super::RESULTS_DIR_NAME)).unwrap();
 
@@ -713,7 +757,7 @@ spec:
         let dir = tempdir().unwrap();
         create_minimal_project(dir.path());
 
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         // Run render pipeline to create docker-compose file
         run_render_pipeline(&context).unwrap();
 
@@ -735,7 +779,7 @@ spec:
         let dir = tempdir().unwrap();
         create_minimal_project(dir.path());
 
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         // Run render pipeline to create docker-compose file
         run_render_pipeline(&context).unwrap();
 
@@ -750,7 +794,7 @@ spec:
         let dir = tempdir().unwrap();
         create_minimal_project(dir.path());
 
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         run_render_pipeline(&context).unwrap();
 
         // Create env files that should be included
@@ -775,7 +819,7 @@ spec:
         let dir = tempdir().unwrap();
         create_minimal_project(dir.path());
 
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         run_render_pipeline(&context).unwrap();
 
         let build_called = Arc::new(AtomicBool::new(false));
@@ -864,7 +908,7 @@ spec:
         )
         .unwrap();
 
-        let result = RenderContext::new(dir.path());
+        let result = RenderContext::new(dir.path(), &[]);
 
         assert!(result.is_err());
         let err = match result {
@@ -907,7 +951,7 @@ spec:
         )
         .unwrap();
 
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         let result = run_render_pipeline(&context);
 
         assert!(result.is_err());
@@ -924,7 +968,7 @@ spec:
         let dir = tempdir().unwrap();
         create_minimal_project(dir.path());
 
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         run_render_pipeline(&context).unwrap();
 
         // Mock client that fails with specific error
@@ -1093,7 +1137,7 @@ spec:
     fn test_verify_and_repair_no_change_does_not_recreate() {
         let dir = tempdir().unwrap();
         create_build_project(dir.path());
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         run_render_pipeline(&context).unwrap();
 
         // Running image already matches the freshly built image.
@@ -1109,7 +1153,7 @@ spec:
     fn test_verify_and_repair_recreates_stale_then_succeeds() {
         let dir = tempdir().unwrap();
         create_build_project(dir.path());
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         run_render_pipeline(&context).unwrap();
 
         let mock = VerifyMock::new("sha256:new", Some("sha256:old"), true);
@@ -1123,7 +1167,7 @@ spec:
     fn test_verify_and_repair_hard_fails_when_recreate_ineffective() {
         let dir = tempdir().unwrap();
         create_build_project(dir.path());
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         run_render_pipeline(&context).unwrap();
 
         // Recreate does not update the running image -> deploy must fail loudly.
@@ -1137,7 +1181,7 @@ spec:
     fn test_verify_and_repair_hard_fails_when_built_image_unresolvable() {
         let dir = tempdir().unwrap();
         create_build_project(dir.path());
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         run_render_pipeline(&context).unwrap();
 
         // A running container exists, but the freshly built image cannot be
@@ -1156,7 +1200,7 @@ spec:
     fn test_verify_and_repair_no_containers_is_noop() {
         let dir = tempdir().unwrap();
         create_build_project(dir.path());
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         run_render_pipeline(&context).unwrap();
 
         // First deploy / profiled-out / replicas=0: no container to compare.
@@ -1169,7 +1213,7 @@ spec:
     fn test_verify_and_repair_image_only_service_is_noop() {
         let dir = tempdir().unwrap();
         create_minimal_project(dir.path()); // nginx image-only service, no build
-        let context = RenderContext::new(dir.path()).unwrap();
+        let context = RenderContext::new(dir.path(), &[]).unwrap();
         run_render_pipeline(&context).unwrap();
 
         let mock = VerifyMock::new("sha256:x", Some("sha256:y"), false);

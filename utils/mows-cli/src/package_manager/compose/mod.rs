@@ -10,6 +10,7 @@ mod render;
 mod secrets;
 mod up;
 mod update;
+mod values;
 mod watch;
 
 pub use cd::compose_cd;
